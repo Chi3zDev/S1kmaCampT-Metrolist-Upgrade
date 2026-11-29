@@ -6,6 +6,10 @@ data class ReleaseVersion(
     val patch: Int,
     val prerelease: List<String>,
 ) : Comparable<ReleaseVersion> {
+    /** A fork release such as `14.0.1-upgrade.2`, as opposed to a beta or release candidate of it. */
+    val isUpgradeRelease: Boolean
+        get() = prerelease.size == 2 && prerelease[0] == "upgrade" && prerelease[1].toIntOrNull() != null
+
     override fun compareTo(other: ReleaseVersion): Int {
         major.compareTo(other.major).takeIf { it != 0 }?.let { return it }
         minor.compareTo(other.minor).takeIf { it != 0 }?.let { return it }
