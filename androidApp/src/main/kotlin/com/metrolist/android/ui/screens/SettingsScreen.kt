@@ -71,6 +71,9 @@ import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.viewmodels.HomeViewModel
 import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_background_choose
+import com.metrolist.shared.generated.resources.app_background_error
+import com.metrolist.shared.generated.resources.app_background_reset
 import com.metrolist.shared.generated.resources.app_font_active
 import com.metrolist.shared.generated.resources.app_font_applied
 import com.metrolist.shared.generated.resources.app_font_checking
@@ -147,6 +150,49 @@ fun SettingsScreen(
         if (searchState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
     }
     val scope = rememberCoroutineScope()
+    val backgroundError = stringResource(Res.string.app_background_error)
+    val backgroundPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                val resolver = context.contentResolver
+                val previous = SharedPreferences.shared.androidAppBackgroundUri
+                runCatching {
+                    resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }.onSuccess {
+                    SharedPreferences.shared.androidAppBackgroundUri = uri.toString()
+                    if (previous.isNotEmpty() && previous != uri.toString()) {
+                        runCatching { resolver.releasePersistableUriPermission(Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                    }
+                }.onFailure {
+                    Toast.makeText(context, backgroundError, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    val backgroundActions =
+        listOf(
+            SettingsHostAction(
+                id = "chooseAppBackground",
+                title = stringResource(Res.string.app_background_choose),
+                onClick = { backgroundPicker.launch(arrayOf("image/*")) },
+            ),
+            SettingsHostAction(
+                id = "resetAppBackground",
+                title = stringResource(Res.string.app_background_reset),
+                enabled = SharedPreferences.shared.androidAppBackgroundUri.isNotEmpty(),
+                onClick = {
+                    val previous = SharedPreferences.shared.androidAppBackgroundUri
+                    SharedPreferences.shared.androidAppBackgroundUri = ""
+                    if (previous.isNotEmpty()) {
+                        runCatching {
+                            context.contentResolver.releasePersistableUriPermission(
+                                Uri.parse(previous),
+                                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                            )
+                        }
+                    }
+                },
+            ),
+        )
     val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
@@ -253,63 +299,65 @@ fun SettingsScreen(
                 },
             ),
         )
-    val bundledFontActions = listOf(
-        QuickFontManager.NUNITO_EXTRABOLD_ID to stringResource(Res.string.app_font_nunito_extrabold),
-        QuickFontManager.NUNITO_BOLD_ID to stringResource(Res.string.app_font_nunito_bold),
-    ).map { (id, label) ->
-        SettingsHostAction(
-            id = "bundledFont:$id",
-            title = label,
-            description = stringResource(if (activeFontId() == id) Res.string.app_font_active else Res.string.app_font_installed),
-            onClick = {
-                SharedPreferences.shared.appFont = FontOption.SYSTEM
-                SharedPreferences.shared.androidActiveFontId = id
-            },
-        )
-    }
-    val fontDownloadActions =
-        bundledFontActions + QuickFontManager.fonts.map { font ->
-            val fontName = stringResource(font.labelRes)
-            val isDownloaded = font.id in installedFontIds.orEmpty()
-            val isActive = activeFontId() == font.id && isDownloaded
+    val bundledFontActions =
+        listOf(
+            QuickFontManager.NUNITO_EXTRABOLD_ID to stringResource(Res.string.app_font_nunito_extrabold),
+            QuickFontManager.NUNITO_BOLD_ID to stringResource(Res.string.app_font_nunito_bold),
+        ).map { (id, label) ->
             SettingsHostAction(
-                id = "downloadFont:${font.id}",
-                title = fontName,
-                description =
-                    when {
-                        downloadingFontId == font.id -> stringResource(Res.string.app_font_downloading, fontName)
-                        installedFontIds == null -> stringResource(Res.string.app_font_checking)
-                        isActive -> stringResource(Res.string.app_font_active)
-                        isDownloaded -> stringResource(Res.string.app_font_installed)
-                        else -> stringResource(Res.string.app_font_download_and_use)
-                    },
-                enabled = installedFontIds != null && downloadingFontId == null,
+                id = "bundledFont:$id",
+                title = label,
+                description = stringResource(if (activeFontId() == id) Res.string.app_font_active else Res.string.app_font_installed),
                 onClick = {
-                    if (isDownloaded) {
-                        SharedPreferences.shared.appFont = FontOption.SYSTEM
-                        SharedPreferences.shared.androidActiveFontId = font.id
-                    } else {
-                        downloadingFontId = font.id
-                        scope.launch {
-                            QuickFontManager
-                                .downloadFonts(context, font.id)
-                                .onSuccess {
-                                    SharedPreferences.shared.appFont = FontOption.SYSTEM
-                                    SharedPreferences.shared.androidActiveFontId = font.id
-                                }.onFailure {
-                                    Toast
-                                        .makeText(
-                                            context,
-                                            getString(Res.string.app_font_download_error, fontName),
-                                            Toast.LENGTH_LONG,
-                                        ).show()
-                                }
-                            downloadingFontId = null
-                        }
-                    }
+                    SharedPreferences.shared.appFont = FontOption.SYSTEM
+                    SharedPreferences.shared.androidActiveFontId = id
                 },
             )
         }
+    val fontDownloadActions =
+        bundledFontActions +
+            QuickFontManager.fonts.map { font ->
+                val fontName = stringResource(font.labelRes)
+                val isDownloaded = font.id in installedFontIds.orEmpty()
+                val isActive = activeFontId() == font.id && isDownloaded
+                SettingsHostAction(
+                    id = "downloadFont:${font.id}",
+                    title = fontName,
+                    description =
+                        when {
+                            downloadingFontId == font.id -> stringResource(Res.string.app_font_downloading, fontName)
+                            installedFontIds == null -> stringResource(Res.string.app_font_checking)
+                            isActive -> stringResource(Res.string.app_font_active)
+                            isDownloaded -> stringResource(Res.string.app_font_installed)
+                            else -> stringResource(Res.string.app_font_download_and_use)
+                        },
+                    enabled = installedFontIds != null && downloadingFontId == null,
+                    onClick = {
+                        if (isDownloaded) {
+                            SharedPreferences.shared.appFont = FontOption.SYSTEM
+                            SharedPreferences.shared.androidActiveFontId = font.id
+                        } else {
+                            downloadingFontId = font.id
+                            scope.launch {
+                                QuickFontManager
+                                    .downloadFonts(context, font.id)
+                                    .onSuccess {
+                                        SharedPreferences.shared.appFont = FontOption.SYSTEM
+                                        SharedPreferences.shared.androidActiveFontId = font.id
+                                    }.onFailure {
+                                        Toast
+                                            .makeText(
+                                                context,
+                                                getString(Res.string.app_font_download_error, fontName),
+                                                Toast.LENGTH_LONG,
+                                            ).show()
+                                    }
+                                downloadingFontId = null
+                            }
+                        }
+                    },
+                )
+            }
     var totalCacheSize by remember { mutableLongStateOf(0L) }
     var freeStorageSize by remember { mutableLongStateOf(0L) }
     var isCalculatingCacheSize by remember { mutableStateOf(true) }
@@ -505,6 +553,7 @@ fun SettingsScreen(
                             homeViewModel.shared.refresh {}
                         }
                     },
+                    backgroundActions = backgroundActions,
                     fontPrimaryActions = fontPrimaryActions,
                     fontDownloadActions = fontDownloadActions,
                     onClearSearchHistory = searchViewModel.shared::clearSearchHistory,

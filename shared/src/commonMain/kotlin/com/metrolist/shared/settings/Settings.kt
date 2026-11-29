@@ -340,11 +340,14 @@ class Settings(
     var androidCustomFontFile by preference(AndroidCustomFontFileKey, "")
     var androidCustomFontName by preference(AndroidCustomFontNameKey, "")
     var androidActiveFontId by preference(AndroidActiveFontIdKey, "")
+
     /** Set a fork default only when Android confirms a fresh installation and no font was stored. */
     fun applyFreshAndroidFontDefault(isFreshInstall: Boolean) {
         if (!isFreshInstall || settings.hasKey(AndroidActiveFontIdKey) || settings.hasKey("appFont") ||
             settings.hasKey(AndroidCustomFontFileKey)
-        ) return
+        ) {
+            return
+        }
         androidActiveFontId = "nunito_extrabold"
     }
 
@@ -443,6 +446,10 @@ class Settings(
     var forceBottomNavBar by preference(ForceBottomNavBarKey, false)
     var slimNavBar by preference(SlimNavBarKey, false)
     var floatingNavBar by preference(FloatingNavBarKey, false)
+
+    // Independent of light/dark and of the existing floating glass controls.
+    var liquidGlassTheme by preference(false)
+    var androidAppBackgroundUri by preference("")
     var glassNavigation by preference(false)
     var glassStyle by preference("BLUR")
     var glassBlurStrength by preference(65f)
@@ -466,6 +473,10 @@ class Settings(
     var glassNavbarMotion by preference("FULL")
     var glassPlayerBelow by preference(false)
     var streakRecoveryJson by preference("")
+    var streakLevelBackgroundEnabled by preference(false)
+    var streakReminderEnabled by preference(false)
+    var streakReminderMinuteOfDay by preference(1200)
+    var streakReminderLastDate by preference("")
     var streakCelebrationEnabled by preference(true)
     var streakCelebrationShownDate by preference("")
     var floatingTopBar by preference(FloatingTopBarKey, false)

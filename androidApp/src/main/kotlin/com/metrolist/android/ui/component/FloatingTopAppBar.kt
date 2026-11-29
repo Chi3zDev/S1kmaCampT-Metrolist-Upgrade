@@ -7,15 +7,17 @@
 
 package com.metrolist.android.ui.component
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -38,24 +40,72 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
+import com.metrolist.shared.ui.components.glassEdgeBrush
 import com.metrolist.shared.ui.navigation.LocalGlassNavigationState
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
-import androidx.compose.ui.unit.dp
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
+import io.github.neoruaa.glasmio.glass.GlassSurface
+import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
+import io.github.neoruaa.glasmio.glass.navigationGlassBackground
+import io.github.neoruaa.glasmio.glass.rememberNavigationInnerShadows
+import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 
 private val FloatingBarElementSize = 48.dp
 private val FloatingBarElementShadow = 4.dp
 
 /** Modifier that makes any 48dp action (such as the account button) look like a floating circle. */
 @Composable
-fun Modifier.floatingBarCircle(): Modifier =
-    this
-        .size(FloatingBarElementSize)
-        .shadow(FloatingBarElementShadow, CircleShape)
-        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+fun Modifier.floatingBarCircle(
+    glass: Boolean = false,
+    glasmioBackdrop: LayerBackdrop? = null,
+): Modifier {
+    val hazeBackdrop = LocalGlassNavigationState.current
+    val style = Settings.shared.glassStyle
+    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    val tint = surface.copy(alpha = (Settings.shared.glassTintStrength / 100f * 0.7f).coerceIn(0.2f, 0.85f))
+    val radius =
+        (
+            Settings.shared.glassBlurStrength.coerceIn(0f, 100f) / 100f *
+                when (style) {
+                    "FROSTED" -> 24f
+                    "CLEAR" -> 8f
+                    else -> 20f
+                }
+        ).dp
+    val base = this.size(FloatingBarElementSize).shadow(FloatingBarElementShadow, CircleShape)
+    if (!glass) return base.background(surface, CircleShape)
+    if (glasmioBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val shadows = rememberNavigationInnerShadows(enabled = style != "CLEAR", renderScale = 0.5f)
+        return base.navigationGlassBackground(
+            backdrop = glasmioBackdrop,
+            shape = { CircleShape },
+            containerColor = tint,
+            navigationMaterial = true,
+            innerShadows = shadows,
+            isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+            appearance = GlassAppearance(),
+            blurRadius = radius,
+            material = if (style == "CLEAR") NavigationGlassMaterial.Clear else NavigationGlassMaterial.RegularSmall,
+        )
+    }
+    val blurStyle = remember(radius) { HazeBlurStyle { blurRadius(radius) } }
+    return base
+        .clip(CircleShape)
+        .then(if (hazeBackdrop != null) Modifier.hazeBlur(HazeInput.Backdrop(hazeBackdrop), blurStyle) else Modifier)
+        .background(tint, CircleShape)
+        .border(BorderStroke(1.dp, glassEdgeBrush(style == "CLEAR")), CircleShape)
+}
 
 /**
  * Icon button used by the top bar. Renders as a plain [IconButton] in the classic top bar,
@@ -67,13 +117,60 @@ fun TopBarIconButton(
     floating: Boolean,
     glass: Boolean = false,
     modifier: Modifier = Modifier,
+    glasmioBackdrop: LayerBackdrop? = null,
     content: @Composable () -> Unit,
 ) {
+    if (floating && Settings.shared.liquidGlassTheme && LocalThemeGlassBackdrop.current != null) {
+        LiquidGlassIconButton(onClick = onClick, modifier = modifier, content = content)
+        return
+    }
     val backdrop = LocalGlassNavigationState.current
-    val radius = (Settings.shared.glassBlurStrength.coerceIn(0f, 100f) / 100f * when (Settings.shared.glassStyle) { "FROSTED" -> 24f; "CLEAR" -> 8f; else -> 20f }).dp
+    val radius =
+        (
+            Settings.shared.glassBlurStrength.coerceIn(0f, 100f) / 100f *
+                when (Settings.shared.glassStyle) {
+                    "FROSTED" -> 24f
+                    "CLEAR" -> 8f
+                    else -> 20f
+                }
+        ).dp
     val blurStyle = remember(radius) { HazeBlurStyle { blurRadius(radius) } }
-    val border = if (glass) BorderStroke(1.dp, Brush.verticalGradient(listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)))) else null
-    val tint = if (glass) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = (Settings.shared.glassTintStrength / 100f * 0.7f).coerceIn(0.2f, 0.85f)) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val border =
+        if (glass) {
+            BorderStroke(
+                1.dp,
+                glassEdgeBrush(Settings.shared.glassStyle == "CLEAR"),
+            )
+        } else {
+            null
+        }
+    val tint =
+        if (glass) {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                alpha = (Settings.shared.glassTintStrength / 100f * 0.7f).coerceIn(0.2f, 0.85f),
+            )
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
+    val useGlasmio = floating && glass && glasmioBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val glassModifier =
+        if (useGlasmio && glasmioBackdrop != null) {
+            val shadows = rememberNavigationInnerShadows(enabled = Settings.shared.glassStyle != "CLEAR", renderScale = 0.5f)
+            Modifier.navigationGlassBackground(
+                backdrop = glasmioBackdrop,
+                shape = { CircleShape },
+                containerColor = tint,
+                navigationMaterial = true,
+                innerShadows = shadows,
+                isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+                appearance = GlassAppearance(),
+                blurRadius = radius,
+                material =
+                    if (Settings.shared.glassStyle == "CLEAR") NavigationGlassMaterial.Clear else NavigationGlassMaterial.RegularSmall,
+            )
+        } else {
+            Modifier
+        }
     if (floating) {
         FilledTonalIconButton(
             onClick = onClick,
@@ -81,12 +178,18 @@ fun TopBarIconButton(
                 modifier
                     .size(FloatingBarElementSize)
                     .shadow(FloatingBarElementShadow, CircleShape)
-                    .then(if (glass && backdrop != null) Modifier.clip(CircleShape).hazeBlur(HazeInput.Backdrop(backdrop), blurStyle) else Modifier)
-                    .then(if (border != null) Modifier.border(border, CircleShape) else Modifier),
+                    .then(glassModifier)
+                    .then(
+                        if (glass && !useGlasmio && backdrop != null) {
+                            Modifier.clip(CircleShape).hazeBlur(HazeInput.Backdrop(backdrop), blurStyle)
+                        } else {
+                            Modifier
+                        },
+                    ).then(if (border != null && !useGlasmio) Modifier.border(border, CircleShape) else Modifier),
             shape = CircleShape,
             colors =
                 IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = tint,
+                    containerColor = if (useGlasmio) Color.Transparent else tint,
                     contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
             content = content,
@@ -110,14 +213,38 @@ fun FloatingTopAppBar(
     title: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     glass: Boolean = false,
+    glasmioBackdrop: LayerBackdrop? = null,
     subtitle: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit,
 ) {
     val backdrop = LocalGlassNavigationState.current
-    val radius = (Settings.shared.glassBlurStrength.coerceIn(0f, 100f) / 100f * when (Settings.shared.glassStyle) { "FROSTED" -> 24f; "CLEAR" -> 8f; else -> 20f }).dp
+    val radius =
+        (
+            Settings.shared.glassBlurStrength.coerceIn(0f, 100f) / 100f *
+                when (Settings.shared.glassStyle) {
+                    "FROSTED" -> 24f
+                    "CLEAR" -> 8f
+                    else -> 20f
+                }
+        ).dp
     val blurStyle = remember(radius) { HazeBlurStyle { blurRadius(radius) } }
-    val border = if (glass) BorderStroke(1.dp, Brush.verticalGradient(listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f), MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)))) else null
-    val tint = if (glass) MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = (Settings.shared.glassTintStrength / 100f * 0.7f).coerceIn(0.2f, 0.85f)) else MaterialTheme.colorScheme.surfaceContainerHigh
+    val border =
+        if (glass) {
+            BorderStroke(
+                1.dp,
+                glassEdgeBrush(Settings.shared.glassStyle == "CLEAR"),
+            )
+        } else {
+            null
+        }
+    val tint =
+        if (glass) {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(
+                alpha = (Settings.shared.glassTintStrength / 100f * 0.7f).coerceIn(0.2f, 0.85f),
+            )
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        }
     Row(
         modifier =
             modifier
@@ -127,14 +254,7 @@ fun FloatingTopAppBar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            modifier = Modifier.weight(1f).height(FloatingBarElementSize).then(if (glass && backdrop != null) Modifier.clip(CircleShape).hazeBlur(HazeInput.Backdrop(backdrop), blurStyle) else Modifier),
-            shape = CircleShape,
-            color = tint,
-            border = border,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            shadowElevation = FloatingBarElementShadow,
-        ) {
+        val titleContent: @Composable () -> Unit = {
             Row(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -144,6 +264,59 @@ fun FloatingTopAppBar(
                     Row(modifier = Modifier.padding(start = 8.dp)) { subtitle() }
                 }
             }
+        }
+        if (Settings.shared.liquidGlassTheme && LocalThemeGlassBackdrop.current != null) {
+            LiquidGlassSurface(
+                radius = FloatingBarElementSize / 2,
+                modifier = Modifier.weight(1f).height(FloatingBarElementSize),
+            ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = CircleShape,
+                    color = tint,
+                    border = border,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ) { titleContent() }
+            }
+        } else if (glass && glasmioBackdrop != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val scheme = MaterialTheme.colorScheme
+            val typography = MaterialTheme.typography
+            val material =
+                if (Settings.shared.glassStyle == "CLEAR") NavigationGlassMaterial.Clear else NavigationGlassMaterial.RegularSmall
+            GlasmioTheme(
+                isDark = scheme.surface.luminance() < 0.5f,
+                colorScheme = scheme,
+                typography = typography,
+                appearance = GlassAppearance(),
+            ) {
+                GlasmioBackdropProvider(glasmioBackdrop) {
+                    GlassSurface(
+                        modifier = Modifier.weight(1f).height(FloatingBarElementSize),
+                        backdrop = glasmioBackdrop,
+                        shape = CircleShape,
+                        material = material,
+                        navigationSurfaceColor = tint,
+                        frostRadius = radius,
+                        contentAlignment = Alignment.CenterStart,
+                    ) { titleContent() }
+                }
+            }
+        } else {
+            Surface(
+                modifier =
+                    Modifier.weight(1f).height(FloatingBarElementSize).then(
+                        if (glass && backdrop != null) {
+                            Modifier.clip(CircleShape).hazeBlur(HazeInput.Backdrop(backdrop), blurStyle)
+                        } else {
+                            Modifier
+                        },
+                    ),
+                shape = CircleShape,
+                color = tint,
+                border = border,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = FloatingBarElementShadow,
+            ) { titleContent() }
         }
         actions()
     }

@@ -10,13 +10,16 @@ package com.metrolist.android.ui.screens
 import android.content.res.Configuration
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -60,7 +63,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -70,13 +72,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.metrolist.android.recap.RecapEntry
-import com.metrolist.android.streak.StreakCard
-import com.metrolist.android.streak.rememberListeningStreak
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.recap.RecapEntry
+import com.metrolist.android.streak.StreakCard
+import com.metrolist.android.streak.rememberListeningStreak
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.component.glassScreenViewport
 import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.android.ui.components.ErrorBox
 import com.metrolist.android.ui.components.handleItemClick
@@ -104,10 +107,15 @@ import com.metrolist.shared.model.isAvailableOffline
 import com.metrolist.shared.settings.LibraryFilterType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
+import com.metrolist.shared.ui.PolishMotion
 import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.HomeLoadingPlaceholder
+import com.metrolist.shared.ui.components.LiquidGlassSurface
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.RefreshIndicator
+import com.metrolist.shared.ui.components.glassEdgeBrush
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import com.metrolist.shared.ui.screens.HomeContent
@@ -142,6 +150,7 @@ fun HomeScreen(
     onNavigateToLibrary: (LibraryFilterType?) -> Unit = {},
     onNavigateToStreak: () -> Unit = {},
     onNavigateToRecap: () -> Unit = {},
+    onNavigateToExperimentalVideo: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
     viewModel: HomeViewModel = koinViewModel<HomeViewModel>(),
@@ -192,13 +201,25 @@ fun HomeScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     val showTopRefreshIndicator = isRefreshing || uiState.isRefreshing
     val isTv = LocalIsTv.current
-    val glassActions = Settings.shared.glassNavigation && Settings.shared.glassFloatingActions
-    val glassActionColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (Settings.shared.glassTintStrength / 100f * 0.7f).coerceIn(0.25f, 0.85f))
-    val glassActionHighlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
-    val glassActionEdge = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)
-    val glassActionBorder = remember(glassActionHighlight, glassActionEdge) {
-        BorderStroke(1.dp, Brush.verticalGradient(listOf(glassActionHighlight, glassActionEdge)))
-    }
+    val themeGlassActions = liquidGlassBackdropReady()
+    val glassActions =
+        themeGlassActions ||
+            (!Settings.shared.liquidGlassTheme && Settings.shared.glassNavigation && Settings.shared.glassFloatingActions)
+    val glassActionTint =
+        when (Settings.shared.glassStyle) {
+            "FROSTED" -> 0.9f
+            "CLEAR" -> 0.45f
+            else -> 0.7f
+        }
+    val glassActionColor =
+        MaterialTheme.colorScheme.surfaceContainer.copy(
+            alpha =
+                (
+                    Settings.shared.glassTintStrength / 100f *
+                        glassActionTint
+                ).coerceIn(0.22f, 0.9f),
+        )
+    val glassActionBorder = BorderStroke(1.dp, glassEdgeBrush(Settings.shared.glassStyle == "CLEAR"))
     var showFloatingActions by remember { mutableStateOf(true) }
     val fabNestedScrollConnection =
         remember {
@@ -297,12 +318,11 @@ fun HomeScreen(
             listState = listState,
             contentPadding =
                 PaddingValues(
-                    top = topPadding,
                     bottom = miniPlayerInset + 16.dp + if (glassActions && !isTv) 148.dp else 0.dp,
                 ),
             modifier =
                 Modifier
-                    .fillMaxSize()
+                    .glassScreenViewport(topPadding)
                     .onGloballyPositioned {
                         startupPresentation?.homeLaidOut = true
                     }.focusGroup()
@@ -313,6 +333,9 @@ fun HomeScreen(
                 }
                 item(key = "recap_entry") {
                     RecapEntry(onNavigateToRecap, Modifier.padding(horizontal = 16.dp))
+                }
+                item(key = "experimental_video") {
+                    VideoEntry(onNavigateToExperimentalVideo, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
                 if (isTv) {
                     item(key = "tv_refresh") {
@@ -407,10 +430,23 @@ fun HomeScreen(
         }
 
         if (!isTv) {
+            val animateActions = floatingActionsMotionAllowed(rootActive, Settings.shared.glassLightMode, LocalPlayerEffectsAllowed.current)
             AnimatedVisibility(
                 visible = (LocalIsTv.current || showFloatingActions),
-                enter = fadeIn() + slideInVertically { it / 2 },
-                exit = fadeOut() + slideOutVertically { it / 2 },
+                enter =
+                    if (animateActions) {
+                        fadeIn(tween(PolishMotion.durationMillis)) +
+                            slideInVertically(tween(PolishMotion.durationMillis)) { it / 2 }
+                    } else {
+                        EnterTransition.None
+                    },
+                exit =
+                    if (animateActions) {
+                        fadeOut(tween(PolishMotion.durationMillis)) +
+                            slideOutVertically(tween(PolishMotion.durationMillis)) { it / 2 }
+                    } else {
+                        ExitTransition.None
+                    },
                 modifier =
                     Modifier
                         .align(Alignment.BottomEnd)
@@ -423,29 +459,35 @@ fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    SmallFloatingActionButton(
-                        onClick = onNavigateToRecognition,
-                        modifier = if (glassActions) Modifier.border(glassActionBorder, RoundedCornerShape(16.dp)) else Modifier,
-                        shape = RoundedCornerShape(if (glassActions) 16.dp else 8.dp),
-                        containerColor = if (glassActions) glassActionColor else MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = if (glassActions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.AudioCapture,
-                            contentDescription = stringResource(Res.string.recognize_music),
-                        )
+                    LiquidGlassSurface(radius = 16.dp, enabled = themeGlassActions) {
+                        SmallFloatingActionButton(
+                            onClick = onNavigateToRecognition,
+                            modifier = if (glassActions) Modifier.border(glassActionBorder, RoundedCornerShape(16.dp)) else Modifier,
+                            shape = RoundedCornerShape(if (glassActions) 16.dp else 8.dp),
+                            containerColor = if (glassActions) glassActionColor else MaterialTheme.colorScheme.primaryContainer,
+                            contentColor =
+                                if (glassActions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Outlined.AudioCapture,
+                                contentDescription = stringResource(Res.string.recognize_music),
+                            )
+                        }
                     }
-                    FloatingActionButton(
-                        onClick = ::shuffleHomeContent,
-                        modifier = if (glassActions) Modifier.border(glassActionBorder, RoundedCornerShape(16.dp)) else Modifier,
-                        shape = RoundedCornerShape(if (glassActions) 16.dp else 12.dp),
-                        containerColor = if (glassActions) glassActionColor else MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = if (glassActions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
-                    ) {
-                        Icon(
-                            imageVector = MetrolistIcons.Rounded.Shuffle,
-                            contentDescription = stringResource(Res.string.shuffle),
-                        )
+                    LiquidGlassSurface(radius = 16.dp, enabled = themeGlassActions) {
+                        FloatingActionButton(
+                            onClick = ::shuffleHomeContent,
+                            modifier = if (glassActions) Modifier.border(glassActionBorder, RoundedCornerShape(16.dp)) else Modifier,
+                            shape = RoundedCornerShape(if (glassActions) 16.dp else 12.dp),
+                            containerColor = if (glassActions) glassActionColor else MaterialTheme.colorScheme.primaryContainer,
+                            contentColor =
+                                if (glassActions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
+                        ) {
+                            Icon(
+                                imageVector = MetrolistIcons.Rounded.Shuffle,
+                                contentDescription = stringResource(Res.string.shuffle),
+                            )
+                        }
                     }
                 }
             }

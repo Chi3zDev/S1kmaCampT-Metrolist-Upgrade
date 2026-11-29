@@ -36,8 +36,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
@@ -81,6 +81,12 @@ import com.metrolist.shared.model.SearchFilter
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.viewmodels.SearchViewModel
@@ -238,6 +244,7 @@ fun SearchBar(
     onRemoveHistoryItem: (String) -> Unit = {},
 ) {
     val isTv = LocalIsTv.current
+    val glass = liquidGlassBackdropReady()
     val textFieldState = rememberTextFieldState(initialText = query)
     val searchBarState = rememberSearchBarState(initialValue = SearchBarValue.Expanded)
     val currentQuery by rememberUpdatedState(query)
@@ -269,12 +276,22 @@ fun SearchBar(
                 .padding(horizontal = 16.dp, vertical = 2.dp),
         contentAlignment = Alignment.Center,
     ) {
+        if (glass) {
+            LocalThemeGlassBackdrop.current?.Background(radius = 28.dp, modifier = Modifier.matchParentSize())
+        }
         val isWide = maxWidth > 480.dp
+        val searchSurface =
+            if (glass) {
+                glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            }
+        val searchBorder = if (glass) glassCardBorder() else null
 
         if (!isWide && !isTv) {
             val searchBarColors =
                 SearchBarDefaults.colors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    containerColor = searchSurface,
                 )
             Surface(
                 shape = SearchBarDefaults.inputFieldShape,
@@ -290,7 +307,7 @@ fun SearchBar(
                         placeholder = { Text(text = placeholder, maxLines = 1, overflow = TextOverflow.Clip) },
                         leadingIcon = {
                             if (isQuerySubmitted) {
-                                IconButton(onClick = onBack, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
+                                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                                     Icon(
                                         imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = backLabel,
@@ -307,14 +324,13 @@ fun SearchBar(
                         },
                         trailingIcon = {
                             if (query.isNotEmpty()) {
-                                IconButton(onClick = onClear, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
+                                IconButton(onClick = onClear, modifier = Modifier.size(48.dp)) {
                                     Icon(imageVector = MetrolistIcons.Default.Clear, contentDescription = clearLabel)
                                 }
                             } else if (onMicrophoneClick != null) {
                                 IconButton(
                                     onClick = onMicrophoneClick,
                                     modifier = Modifier.size(48.dp),
-                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         imageVector = MetrolistIcons.Rounded.Mic,
@@ -329,6 +345,7 @@ fun SearchBar(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 color = searchBarColors.containerColor,
+                border = searchBorder,
                 tonalElevation = 0.dp,
                 shadowElevation = 0.dp,
             )
@@ -342,7 +359,8 @@ fun SearchBar(
                     Modifier
                         .fillMaxWidth()
                         .height(barHeight)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                        .background(searchSurface, CircleShape)
+                        .then(if (searchBorder != null) Modifier.border(searchBorder, CircleShape) else Modifier),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(
@@ -354,7 +372,6 @@ fun SearchBar(
                         IconButton(
                             onClick = onBack,
                             modifier = Modifier.size(barHeight).tvFocusHighlight(CircleShape, scale = 1f),
-                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -449,7 +466,6 @@ fun SearchBar(
                         IconButton(
                             onClick = onClear,
                             modifier = Modifier.size(barHeight).tvFocusHighlight(CircleShape, scale = 1f),
-                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.Default.Clear,
@@ -462,7 +478,6 @@ fun SearchBar(
                         IconButton(
                             onClick = onMicrophoneClick,
                             modifier = Modifier.size(barHeight).tvFocusHighlight(CircleShape, scale = 1f),
-                            shapes = IconButtonDefaults.shapes(),
                         ) {
                             Icon(
                                 imageVector = MetrolistIcons.Rounded.Mic,
@@ -476,54 +491,69 @@ fun SearchBar(
             }
         }
 
+        val menuGlass = liquidGlassBackdropReady()
         DropdownMenu(
             expanded = !isTv && isFocused && history.isNotEmpty() && query.isEmpty(),
             onDismissRequest = { isFocused = false },
             offset = DpOffset(0.dp, 4.dp),
             modifier =
-                Modifier
-                    .width(maxWidth)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp)),
+                if (menuGlass) {
+                    Modifier.width(maxWidth)
+                } else {
+                    Modifier
+                        .width(maxWidth)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(16.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = if (menuGlass) Color.Transparent else MenuDefaults.containerColor,
+            border = if (menuGlass) glassCardBorder() else null,
         ) {
-            Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                history.forEach { historyItem ->
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    onHistoryItemClick(historyItem)
-                                    isFocused = false
-                                }.padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(
-                            MetrolistIcons.Outlined.History,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = historyItem,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        IconButton(
-                            onClick = { onRemoveHistoryItem(historyItem) },
-                            modifier = Modifier.size(48.dp),
-                            shapes = IconButtonDefaults.shapes(),
+            LiquidGlassSurface(radius = 16.dp, modifier = Modifier.fillMaxWidth(), enabled = menuGlass) {
+                Column(
+                    modifier =
+                        Modifier
+                            .background(
+                                if (menuGlass) glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh) else Color.Transparent,
+                            ).padding(vertical = 4.dp),
+                ) {
+                    history.forEach { historyItem ->
+                        Row(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        onHistoryItemClick(historyItem)
+                                        isFocused = false
+                                    }.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                MetrolistIcons.Default.Close,
-                                contentDescription = stringResource(Res.string.remove_recent_search_action),
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                MetrolistIcons.Outlined.History,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            Text(
+                                text = historyItem,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            LiquidGlassIconButton(
+                                onClick = { onRemoveHistoryItem(historyItem) },
+                                modifier = Modifier.size(48.dp),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.Default.Close,
+                                    contentDescription = stringResource(Res.string.remove_recent_search_action),
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                )
+                            }
                         }
                     }
                 }

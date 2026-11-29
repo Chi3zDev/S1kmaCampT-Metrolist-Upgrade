@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,8 +33,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +53,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
@@ -66,6 +65,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -77,33 +77,49 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.about_play_favorite_song
-import com.metrolist.shared.generated.resources.about_upgrade_developer
-import com.metrolist.shared.generated.resources.about_upgrade_version
-import com.metrolist.shared.generated.resources.about_upgrade_beta_version
+import com.metrolist.shared.generated.resources.about_glasmio_credit
+import com.metrolist.shared.generated.resources.about_liquid_glass_android_credit
 import com.metrolist.shared.generated.resources.about_nunito_credit
-import com.metrolist.shared.generated.resources.about_upgrade_whats_new
-import com.metrolist.shared.generated.resources.about_upgrade_note_streak
-import com.metrolist.shared.generated.resources.about_upgrade_note_recap
-import com.metrolist.shared.generated.resources.about_upgrade_note_poster
-import com.metrolist.shared.generated.resources.about_upgrade_note_glass
-import com.metrolist.shared.generated.resources.about_upgrade_note_profile
+import com.metrolist.shared.generated.resources.about_play_favorite_song
+import com.metrolist.shared.generated.resources.about_upgrade_candidate_five
+import com.metrolist.shared.generated.resources.about_upgrade_candidate_four
+import com.metrolist.shared.generated.resources.about_upgrade_candidate_six
+import com.metrolist.shared.generated.resources.about_upgrade_candidate_three
+import com.metrolist.shared.generated.resources.about_upgrade_candidate_two
+import com.metrolist.shared.generated.resources.about_upgrade_developer
 import com.metrolist.shared.generated.resources.about_upgrade_note_about
-import com.metrolist.shared.generated.resources.about_upgrade_note_fonts
 import com.metrolist.shared.generated.resources.about_upgrade_note_defaults
-import com.metrolist.shared.generated.resources.chi3zdev_avatar
+import com.metrolist.shared.generated.resources.about_upgrade_note_fonts
+import com.metrolist.shared.generated.resources.about_upgrade_note_glass
+import com.metrolist.shared.generated.resources.about_upgrade_note_poster
+import com.metrolist.shared.generated.resources.about_upgrade_note_profile
+import com.metrolist.shared.generated.resources.about_upgrade_note_recap
+import com.metrolist.shared.generated.resources.about_upgrade_note_streak
+import com.metrolist.shared.generated.resources.about_upgrade_two_interface
+import com.metrolist.shared.generated.resources.about_upgrade_two_motion
+import com.metrolist.shared.generated.resources.about_upgrade_two_player_poster
+import com.metrolist.shared.generated.resources.about_upgrade_version
+import com.metrolist.shared.generated.resources.about_upgrade_whats_new
 import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.build_type_debug
 import com.metrolist.shared.generated.resources.build_type_release
+import com.metrolist.shared.generated.resources.chi3zdev_avatar
 import com.metrolist.shared.generated.resources.devmode_already_active
 import com.metrolist.shared.generated.resources.devtools_enabled
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.stands_with_palestine
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.GlassScreenFrame
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
+import com.metrolist.shared.ui.components.appPageBackground
 import com.metrolist.shared.ui.components.glassCardBorder
 import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.glassScaffoldViewport
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
 import com.metrolist.shared.ui.utils.toPolygonShape
@@ -132,6 +148,7 @@ fun AboutScreen(
     onPlayFavoriteSong: ((videoId: String) -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val glass = liquidGlassBackdropReady()
     var logoClickCount by rememberSaveable { mutableIntStateOf(0) }
     var devtoolsUnlocked by remember { mutableStateOf(Settings.shared.devtoolsUnlocked) }
     val coroutineScope = rememberCoroutineScope()
@@ -146,7 +163,7 @@ fun AboutScreen(
     var showUpgradeNotes by rememberSaveable { mutableStateOf(false) }
     if (showUpgradeNotes && upgradeNumber != null) {
         NavigationBackHandler(onBack = { showUpgradeNotes = false })
-        UpgradeNotesScreen(bottomInset) { showUpgradeNotes = false }
+        UpgradeNotesScreen(bottomInset, upgradeNumber) { showUpgradeNotes = false }
         return
     }
     val openCommunityLink =
@@ -186,27 +203,43 @@ fun AboutScreen(
             } else {
                 modifier
             },
-        containerColor = if (onNavigateBack == null) Color.Transparent else colorScheme.surface,
+        containerColor = if (onNavigateBack == null) Color.Transparent else appPageBackground(colorScheme.surface),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (onNavigateBack != null) {
-                LargeFlexibleTopAppBar(
-                    title = { Text(text.title) },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack, shapes = IconButtonDefaults.shapes()) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
-                            )
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = colorScheme.surface,
-                            scrolledContainerColor = colorScheme.surfaceContainerHigh,
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
+                LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                    LargeFlexibleTopAppBar(
+                        title = { Text(text.title) },
+                        navigationIcon = {
+                            LiquidGlassIconButton(onClick = onNavigateBack) {
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(Res.string.back),
+                                )
+                            }
+                        },
+                        colors =
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor =
+                                    if (Settings.shared.liquidGlassTheme) {
+                                        glassCardColor(
+                                            colorScheme.surface,
+                                        )
+                                    } else {
+                                        colorScheme.surface
+                                    },
+                                scrolledContainerColor =
+                                    if (Settings.shared.liquidGlassTheme) {
+                                        glassCardColor(
+                                            colorScheme.surfaceContainerHigh,
+                                        )
+                                    } else {
+                                        colorScheme.surfaceContainerHigh
+                                    },
+                            ),
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             }
         },
         snackbarHost = {
@@ -216,11 +249,10 @@ fun AboutScreen(
             )
         },
     ) { paddingValues ->
+        val viewport = if (glass) Modifier.glassScaffoldViewport(paddingValues) else Modifier.fillMaxSize().padding(paddingValues)
         Column(
             modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
+                viewport
                     .verticalScrollWithDrag(rememberScrollState())
                     .padding(contentPadding)
                     .padding(bottom = bottomInset),
@@ -250,16 +282,25 @@ fun AboutScreen(
             }
 
             if (upgradeNumber != null) {
-                Surface(
-                    onClick = { showUpgradeNotes = true },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = glassCardColor(colorScheme.surfaceContainer),
-                    border = glassCardBorder(),
-                ) {
-                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(Res.string.about_upgrade_whats_new), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+                Box(Modifier.fillMaxWidth()) {
+                    if (Settings.shared.liquidGlassTheme) {
+                        LocalThemeGlassBackdrop.current?.Background(radius = 20.dp, modifier = Modifier.matchParentSize())
+                    }
+                    Surface(
+                        onClick = { showUpgradeNotes = true },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = glassCardColor(colorScheme.surfaceContainer),
+                        border = glassCardBorder(),
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(Res.string.about_upgrade_whats_new),
+                                Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Icon(MetrolistIcons.Outlined.ChevronRight, contentDescription = null)
+                        }
                     }
                 }
             }
@@ -312,6 +353,20 @@ fun AboutScreen(
                     textAlign = TextAlign.Center,
                     color = colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    text = stringResource(Res.string.about_glasmio_credit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { uriHandler.openUri("https://github.com/NEORUAA/Glasmio") }.padding(8.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.about_liquid_glass_android_credit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { uriHandler.openUri("https://github.com/QWEA0/Liquid-Glass-Android") }.padding(8.dp),
+                )
             }
 
             Text(
@@ -358,64 +413,92 @@ private fun AppHeaderCard(
     colorScheme: ColorScheme,
     onLogoClick: () -> Unit,
 ) {
-    Card(
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .logoStripes(logo, colorScheme.primary.copy(alpha = 0.08f))
-                    .padding(horizontal = 24.dp, vertical = 28.dp),
+    Box(Modifier.fillMaxWidth()) {
+        if (Settings.shared.liquidGlassTheme) {
+            LocalThemeGlassBackdrop.current?.Background(radius = 28.dp, modifier = Modifier.matchParentSize())
+        }
+        Card(
+            shape = RoundedCornerShape(28.dp),
+            colors = CardDefaults.cardColors(containerColor = glassCardColor(colorScheme.surfaceContainer)),
+            border = glassCardBorder(),
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            Surface(
-                onClick = onLogoClick,
-                shape = RoundedCornerShape(28.dp),
-                color = colorScheme.primaryContainer,
-                modifier = Modifier.size(112.dp),
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .logoStripes(logo, colorScheme.primary.copy(alpha = 0.08f))
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
             ) {
-                Image(
-                    painter = logo,
-                    contentDescription = stringResource(Res.string.app_name),
-                    colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
-                    modifier = Modifier.padding(12.dp),
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = appName.ifBlank { stringResource(Res.string.app_name) },
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
-
-            Spacer(Modifier.height(12.dp))
-
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                InfoBadge(
-                    version,
-                    colorScheme.surfaceContainerHighest,
-                    colorScheme.onSurfaceVariant,
-                )
-                InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
-                if (upgradeNumber != null) {
-                    InfoBadge(stringResource(Res.string.about_upgrade_beta_version, upgradeNumber), colorScheme.secondaryContainer, colorScheme.onSecondaryContainer)
+                Surface(
+                    onClick = onLogoClick,
+                    shape = RoundedCornerShape(28.dp),
+                    color = colorScheme.primaryContainer,
+                    modifier = Modifier.size(112.dp),
+                ) {
+                    Image(
+                        painter = logo,
+                        contentDescription = stringResource(Res.string.app_name),
+                        colorFilter = ColorFilter.tint(colorScheme.onPrimaryContainer, BlendMode.SrcIn),
+                        modifier = Modifier.padding(12.dp),
+                    )
                 }
-                InfoBadge(
-                    stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
-                    colorScheme.secondaryContainer,
-                    colorScheme.onSecondaryContainer,
+
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    text = appName.ifBlank { stringResource(Res.string.app_name) },
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
                 )
+
+                Spacer(Modifier.height(12.dp))
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    InfoBadge(
+                        version,
+                        colorScheme.surfaceContainerHighest,
+                        colorScheme.onSurfaceVariant,
+                    )
+                    InfoBadge(architecture, colorScheme.surfaceContainerHighest, colorScheme.onSurfaceVariant)
+                    if (upgradeNumber != null) {
+                        InfoBadge(
+                            stringResource(
+                                if (isUpgradeCandidateSix(version)) {
+                                    Res.string.about_upgrade_candidate_six
+                                } else if (isUpgradeCandidateFive(version)) {
+                                    Res.string.about_upgrade_candidate_five
+                                } else if (isUpgradeCandidateFour(version)) {
+                                    Res.string.about_upgrade_candidate_four
+                                } else if (isUpgradeCandidateThree(version)) {
+                                    Res.string.about_upgrade_candidate_three
+                                } else if (isUpgradeCandidateTwo(
+                                        version,
+                                    )
+                                ) {
+                                    Res.string.about_upgrade_candidate_two
+                                } else {
+                                    Res.string.about_upgrade_version
+                                },
+                                upgradeNumber,
+                            ),
+                            colorScheme.secondaryContainer,
+                            colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    InfoBadge(
+                        stringResource(if (isDebug) Res.string.build_type_debug else Res.string.build_type_release),
+                        colorScheme.secondaryContainer,
+                        colorScheme.onSecondaryContainer,
+                    )
+                }
             }
         }
     }
@@ -460,50 +543,107 @@ private fun InfoBadge(
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
     }
 }
 
 // Add new version entries here; descriptions are localized resources.
-private val upgradeOneNotes = listOf(
-    Res.string.about_upgrade_note_streak,
-    Res.string.about_upgrade_note_recap,
-    Res.string.about_upgrade_note_poster,
-    Res.string.about_upgrade_note_glass,
-    Res.string.about_upgrade_note_profile,
-    Res.string.about_upgrade_note_about,
-    Res.string.about_upgrade_note_fonts,
-    Res.string.about_upgrade_note_defaults,
-)
+private val upgradeOneNotes =
+    listOf(
+        Res.string.about_upgrade_note_streak,
+        Res.string.about_upgrade_note_recap,
+        Res.string.about_upgrade_note_poster,
+        Res.string.about_upgrade_note_glass,
+        Res.string.about_upgrade_note_profile,
+        Res.string.about_upgrade_note_about,
+        Res.string.about_upgrade_note_fonts,
+        Res.string.about_upgrade_note_defaults,
+    )
+
+private val upgradeTwoNotes =
+    listOf(
+        Res.string.about_upgrade_two_motion,
+        Res.string.about_upgrade_two_player_poster,
+        Res.string.about_upgrade_two_interface,
+    )
+
+internal fun isUpgradeCandidateTwo(version: String): Boolean = version.endsWith("-upgrade.2-rc.2")
+
+internal fun isUpgradeCandidateThree(version: String): Boolean = version.endsWith("-upgrade.2-rc.3")
+
+internal fun upgradeNoteVersions(upgradeNumber: Int): List<Int> = if (upgradeNumber >= 2) listOf(2, 1) else listOf(1)
 
 @Composable
-private fun UpgradeNotesScreen(bottomInset: Dp, onBack: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScrollWithDrag(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 16.dp).padding(bottom = bottomInset),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+private fun UpgradeNotesScreen(
+    bottomInset: Dp,
+    upgradeNumber: Int,
+    onBack: () -> Unit,
+) {
+    Box(Modifier.fillMaxSize().statusBarsPadding()) {
+        GlassScreenFrame(topInset = 0.dp, barHeight = 64.dp, topBar = {
+            LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    color = glassCardColor(MaterialTheme.colorScheme.surface),
+                    border = glassCardBorder(),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        LiquidGlassIconButton(onClick = onBack) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
+                        }
+                        Text(
+                            stringResource(Res.string.about_upgrade_whats_new),
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
-            Text(stringResource(Res.string.about_upgrade_whats_new), style = MaterialTheme.typography.headlineSmall)
-        }
-        Text(stringResource(Res.string.about_upgrade_version, 1), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-        upgradeOneNotes.forEach { note ->
-            Surface(shape = RoundedCornerShape(16.dp), color = glassCardColor(MaterialTheme.colorScheme.surfaceContainer), border = glassCardBorder(), modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(note), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+        }) { viewport ->
+            Column(
+                modifier =
+                    viewport
+                        .verticalScrollWithDrag(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 16.dp)
+                        .padding(bottom = bottomInset),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                upgradeNoteVersions(upgradeNumber).forEach { version ->
+                    Text(
+                        stringResource(Res.string.about_upgrade_version, version),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    val notes = if (version == 2) upgradeTwoNotes else upgradeOneNotes
+                    notes.forEach { note ->
+                        LiquidGlassSurface(radius = 16.dp, modifier = Modifier.fillMaxWidth()) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
+                                border = glassCardBorder(),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(stringResource(note), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun UpgradeDeveloperCard(upgradeNumber: Int, colorScheme: ColorScheme, onClick: () -> Unit) {
+private fun UpgradeDeveloperCard(
+    upgradeNumber: Int,
+    colorScheme: ColorScheme,
+    onClick: () -> Unit,
+) {
     Column(Modifier.fillMaxWidth()) {
         Text(
             text = stringResource(Res.string.about_upgrade_developer),
@@ -511,24 +651,33 @@ private fun UpgradeDeveloperCard(upgradeNumber: Int, colorScheme: ColorScheme, o
             color = colorScheme.primary,
             modifier = Modifier.padding(top = 8.dp, bottom = 12.dp).semantics { heading() },
         )
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = glassCardColor(colorScheme.surfaceContainer),
-            border = glassCardBorder(),
-        ) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Image(
-                    painter = painterResource(Res.drawable.chi3zdev_avatar),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(64.dp).clip(CircleShape),
-                )
-                Column(Modifier.weight(1f)) {
-                    Text("Chi3zDev", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    Text(stringResource(Res.string.about_upgrade_developer), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(Res.string.about_upgrade_version, upgradeNumber), style = MaterialTheme.typography.labelMedium)
+        Box(Modifier.fillMaxWidth()) {
+            if (Settings.shared.liquidGlassTheme) {
+                LocalThemeGlassBackdrop.current?.Background(radius = 20.dp, modifier = Modifier.matchParentSize())
+            }
+            Surface(
+                onClick = onClick,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = glassCardColor(colorScheme.surfaceContainer),
+                border = glassCardBorder(),
+            ) {
+                Row(
+                    Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Image(
+                        painter = painterResource(Res.drawable.chi3zdev_avatar),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(64.dp).clip(CircleShape),
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("Chi3zDev", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(stringResource(Res.string.about_upgrade_developer), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(Res.string.about_upgrade_version, upgradeNumber), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
         }
@@ -588,17 +737,30 @@ private fun CollaboratorsList(
                             border = glassCardBorder(),
                         ) {
                             Column(
-                                modifier = Modifier.fillMaxWidth().combinedClickable(
-                                    onLongClick = onContributorLongClick
-                                        ?.takeIf { contributor.favoriteSongVideoId != null }
-                                        ?.let { { it(contributor) } },
-                                    onClick = { onContributorClick(contributor) },
-                                ).padding(12.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onLongClick =
+                                                onContributorLongClick
+                                                    ?.takeIf { contributor.favoriteSongVideoId != null }
+                                                    ?.let { { it(contributor) } },
+                                            onClick = { onContributorClick(contributor) },
+                                        ).padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 ContributorAvatar(contributor = contributor, size = avatarSize, colorScheme = colorScheme)
-                                Text(contributor.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colorScheme.onSurface)
-                                Text(text.roleLabel(contributor.role), style = MaterialTheme.typography.bodyMedium, color = colorScheme.onSurfaceVariant)
+                                Text(
+                                    contributor.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = colorScheme.onSurface,
+                                )
+                                Text(
+                                    text.roleLabel(contributor.role),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                )
                             }
                         }
                     }
@@ -608,3 +770,9 @@ private fun CollaboratorsList(
         }
     }
 }
+
+internal fun isUpgradeCandidateFour(version: String): Boolean = version.endsWith("-upgrade.2-rc.4")
+
+internal fun isUpgradeCandidateFive(version: String): Boolean = version.endsWith("-upgrade.2-rc.5")
+
+internal fun isUpgradeCandidateSix(version: String): Boolean = version.endsWith("-upgrade.2-rc.6")

@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -27,10 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.ui.component.glassScreenViewport
 import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.auth.AuthManager
@@ -50,7 +48,13 @@ import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.streak_page_title
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.LiquidGlassButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.glassEdgeBrush
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
@@ -67,40 +71,114 @@ fun ProfileScreen(
     onIntegrations: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    val glass = Settings.shared.glassNavigation && Settings.shared.glassProfile
+    val glass =
+        if (Settings.shared.liquidGlassTheme) {
+            liquidGlassBackdropReady()
+        } else {
+            Settings.shared.glassNavigation && Settings.shared.glassProfile
+        }
     val surface = MaterialTheme.colorScheme.surfaceContainerHigh
-    val color = if (glass) surface.copy(alpha = (Settings.shared.glassTintStrength / 100f * 0.7f).coerceIn(0.25f, 0.9f)) else surface
-    val high = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
-    val low = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)
-    val border = remember(high, low, glass) { if (glass) BorderStroke(1.dp, Brush.verticalGradient(listOf(high, low))) else null }
+    val tintMultiplier =
+        when (Settings.shared.glassStyle) {
+            "FROSTED" -> 0.9f
+            "CLEAR" -> 0.45f
+            else -> 0.7f
+        }
+    val color =
+        if (glass) {
+            MaterialTheme.colorScheme.surfaceContainer.copy(
+                alpha =
+                    (
+                        Settings.shared.glassTintStrength / 100f *
+                            tintMultiplier
+                    ).coerceIn(0.22f, 0.9f),
+            )
+        } else {
+            surface
+        }
+    val border = if (glass) BorderStroke(1.dp, glassEdgeBrush(Settings.shared.glassStyle == "CLEAR")) else null
     val shape = RoundedCornerShape(24.dp)
     var confirmLogout by remember { mutableStateOf(false) }
 
     LazyColumn(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = tabContentTopPadding() + 16.dp, bottom = LocalMiniPlayerBottomInset.current + 24.dp),
+        modifier = Modifier.glassScreenViewport(tabContentTopPadding()),
+        contentPadding =
+            PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 16.dp,
+                bottom =
+                    LocalMiniPlayerBottomInset.current + 24.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = color), border = border, shape = shape, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        if (authManager.accountThumbnail.isNotBlank()) {
-                            AsyncImage(url = authManager.accountThumbnail, contentDescription = null, modifier = Modifier.size(56.dp).clip(CircleShape))
-                        } else {
-                            Icon(MetrolistIcons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(56.dp))
+            LiquidGlassSurface(radius = 24.dp, modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = color),
+                    border = border,
+                    shape = shape,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            if (authManager.accountThumbnail.isNotBlank()) {
+                                AsyncImage(
+                                    url = authManager.accountThumbnail,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(56.dp).clip(CircleShape),
+                                )
+                            } else {
+                                Icon(MetrolistIcons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(56.dp))
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    if (authManager.isLoggedIn) {
+                                        authManager.accountName
+                                    } else {
+                                        stringResource(
+                                            Res.string.glass_profile_signed_out,
+                                        )
+                                    },
+                                    style = MaterialTheme.typography.titleLarge,
+                                )
+                                if (authManager.isLoggedIn) {
+                                    Text(
+                                        authManager.accountChannelHandle.ifBlank {
+                                            authManager.accountEmail
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium,
+                                    )
+                                }
+                            }
                         }
-                        Column {
-                            Text(if (authManager.isLoggedIn) authManager.accountName else stringResource(Res.string.glass_profile_signed_out), style = MaterialTheme.typography.titleLarge)
-                            if (authManager.isLoggedIn) Text(authManager.accountChannelHandle.ifBlank { authManager.accountEmail }, style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiquidGlassButton(
+                                onClick = if (authManager.isLoggedIn) onSwitchAccount else onLogin,
+                                modifier = Modifier.weight(1f),
+                            ) {
+                                Text(
+                                    stringResource(
+                                        if (authManager.isLoggedIn) Res.string.menu_switch_account else Res.string.account_sign_in,
+                                    ),
+                                )
+                            }
+                            if (liquidGlassBackdropReady()) {
+                                LiquidGlassButton(onClick = onTokenLogin, modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(Res.string.account_login_with_token))
+                                }
+                            } else {
+                                TextButton(onClick = onTokenLogin, modifier = Modifier.weight(1f)) {
+                                    Text(stringResource(Res.string.account_login_with_token))
+                                }
+                            }
+                        }
+                        if (authManager.isLoggedIn) {
+                            LiquidGlassTextButton(
+                                onClick = { confirmLogout = true },
+                            ) { Text(stringResource(Res.string.action_logout)) }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = if (authManager.isLoggedIn) onSwitchAccount else onLogin) {
-                            Text(stringResource(if (authManager.isLoggedIn) Res.string.menu_switch_account else Res.string.account_sign_in))
-                        }
-                        TextButton(onClick = onTokenLogin) { Text(stringResource(Res.string.account_login_with_token)) }
-                    }
-                    if (authManager.isLoggedIn) TextButton(onClick = { confirmLogout = true }) { Text(stringResource(Res.string.action_logout)) }
                 }
             }
         }
@@ -121,15 +199,33 @@ fun ProfileScreen(
             onDismissRequest = { confirmLogout = false },
             title = { Text(stringResource(Res.string.action_logout)) },
             text = { Text(stringResource(Res.string.account_logout_confirm)) },
-            confirmButton = { TextButton(onClick = { confirmLogout = false; onLogout() }) { Text(stringResource(Res.string.action_logout)) } },
-            dismissButton = { TextButton(onClick = { confirmLogout = false }) { Text(stringResource(Res.string.cancel)) } },
+            confirmButton = {
+                LiquidGlassTextButton(onClick = {
+                    confirmLogout = false
+                    onLogout()
+                }) { Text(stringResource(Res.string.action_logout)) }
+            },
+            dismissButton = { LiquidGlassTextButton(onClick = { confirmLogout = false }) { Text(stringResource(Res.string.cancel)) } },
         )
     }
 }
 
 @Composable
-private fun ProfileRow(title: String, onClick: () -> Unit, color: Color, border: BorderStroke?) {
-    Card(onClick = onClick, colors = CardDefaults.cardColors(containerColor = color), border = border, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-        Text(title, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
+private fun ProfileRow(
+    title: String,
+    onClick: () -> Unit,
+    color: Color,
+    border: BorderStroke?,
+) {
+    LiquidGlassSurface(radius = 20.dp, modifier = Modifier.fillMaxWidth()) {
+        Card(
+            onClick = onClick,
+            colors = CardDefaults.cardColors(containerColor = color),
+            border = border,
+            shape = RoundedCornerShape(20.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(title, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
+        }
     }
 }

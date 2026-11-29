@@ -21,8 +21,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
@@ -30,7 +28,6 @@ import androidx.compose.material3.SplitButtonDefaults
 import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -124,9 +121,15 @@ fun CollectionFilterBar(
             }
     }
 
+    val glass = liquidGlassBackdropReady()
     val searchBarColors =
         SearchBarDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor =
+                if (glass) {
+                    glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
         )
     val filterScrollState = rememberScrollState()
 
@@ -135,39 +138,45 @@ fun CollectionFilterBar(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (showSearch) {
-            Surface(
-                shape = SearchBarDefaults.inputFieldShape,
-                content = {
-                    SearchBarDefaults.InputField(
-                        textFieldState = textFieldState,
-                        searchBarState = searchBarState,
-                        onSearch = { focusManager.clearFocus() },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(text.searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Search,
-                                contentDescription = null,
-                            )
-                        },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Default.Clear,
-                                        contentDescription = stringResource(Res.string.clear_search),
-                                    )
+            Box(Modifier.fillMaxWidth()) {
+                if (glass) {
+                    LocalThemeGlassBackdrop.current?.Background(radius = 28.dp, modifier = Modifier.matchParentSize())
+                }
+                Surface(
+                    shape = SearchBarDefaults.inputFieldShape,
+                    content = {
+                        SearchBarDefaults.InputField(
+                            textFieldState = textFieldState,
+                            searchBarState = searchBarState,
+                            onSearch = { focusManager.clearFocus() },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text(text.searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.Search,
+                                    contentDescription = null,
+                                )
+                            },
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    LiquidGlassIconButton(onClick = { onQueryChange("") }) {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Default.Clear,
+                                            contentDescription = stringResource(Res.string.clear_search),
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        colors = searchBarColors.inputFieldColors,
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                color = searchBarColors.containerColor,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-            )
+                            },
+                            colors = searchBarColors.inputFieldColors,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = searchBarColors.containerColor,
+                    border = if (glass) glassCardBorder() else null,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                )
+            }
         }
         val effectiveSort = resolveCollectionFilterSort(sort, text.sortLabels.keys)
         val controlsRowModifier =
@@ -189,9 +198,14 @@ fun CollectionFilterBar(
                     .then(if (canReorder) Modifier.weight(1f) else Modifier)
                     .trackPressPosition { sortMenuOffset = it.round() },
             ) {
+                if (glass) {
+                    LocalThemeGlassBackdrop.current?.Background(radius = 24.dp, modifier = Modifier.matchParentSize())
+                }
                 SplitButtonLayout(
                     leadingButton = {
                         SplitButtonDefaults.TonalLeadingButton(
+                            colors = liquidGlassTonalColors(),
+                            border = if (glass) glassCardBorder() else null,
                             onClick = { sortExpanded = true },
                             enabled = !reorderMode,
                             modifier =
@@ -216,7 +230,8 @@ fun CollectionFilterBar(
                     },
                     trailingButton = {
                         SplitButtonDefaults.TrailingButton(
-                            colors = ButtonDefaults.filledTonalButtonColors(),
+                            colors = liquidGlassTonalColors(),
+                            border = if (glass) glassCardBorder() else null,
                             elevation = ButtonDefaults.filledTonalButtonElevation(),
                             onClick = {
                                 onSortDirectionChange(
@@ -284,32 +299,41 @@ fun CollectionFilterBar(
                 )
             }
             if (canReorder) {
-                FilledTonalButton(
-                    onClick = { onReorderModeChange(!reorderMode) },
-                    enabled = reorderMode || effectiveSort?.allowsReordering() == true,
-                    modifier = Modifier.tvFocusHighlight(CircleShape).semantics { selected = reorderMode },
-                    colors =
-                        ButtonDefaults.filledTonalButtonColors(
-                            containerColor =
-                                if (reorderMode) {
-                                    MaterialTheme.colorScheme.secondary
-                                } else {
-                                    MaterialTheme.colorScheme.secondaryContainer
-                                },
-                            contentColor =
-                                if (reorderMode) {
-                                    MaterialTheme.colorScheme.onSecondary
-                                } else {
-                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                },
-                        ),
-                    shapes = ButtonDefaults.shapes(),
-                ) {
-                    Text(if (reorderMode) text.lock else text.reorder, maxLines = 1, softWrap = false)
+                LiquidGlassSurface(radius = 24.dp) {
+                    FilledTonalButton(
+                        onClick = { onReorderModeChange(!reorderMode) },
+                        enabled = reorderMode || effectiveSort?.allowsReordering() == true,
+                        modifier = Modifier.tvFocusHighlight(CircleShape).semantics { selected = reorderMode },
+                        colors =
+                            ButtonDefaults.filledTonalButtonColors(
+                                containerColor =
+                                    if (glass && reorderMode) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+                                    } else if (glass) {
+                                        glassCardColor(MaterialTheme.colorScheme.surfaceContainer)
+                                    } else if (reorderMode) {
+                                        MaterialTheme.colorScheme.secondary
+                                    } else {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    },
+                                contentColor =
+                                    if (glass) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else if (reorderMode) {
+                                        MaterialTheme.colorScheme.onSecondary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                    },
+                            ),
+                        border = if (glass) glassCardBorder() else null,
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text(if (reorderMode) text.lock else text.reorder, maxLines = 1, softWrap = false)
+                    }
                 }
             }
             if (onClear != null) {
-                TextButton(onClick = onClear, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = onClear, modifier = Modifier.tvFocusHighlight(CircleShape)) {
                     Text(
                         text = text.clear ?: "",
                         color = MaterialTheme.colorScheme.error,

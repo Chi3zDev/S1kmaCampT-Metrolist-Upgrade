@@ -12,6 +12,7 @@ package com.metrolist.shared.ui.components.lyrics
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -44,14 +45,11 @@ import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -115,8 +113,8 @@ import com.metrolist.shared.api.lyrics.LyricsUtils.lyricsSeekPositionForOffset
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.lyrics_curated_by
-import com.metrolist.shared.generated.resources.lyrics_poster_selection_rule
 import com.metrolist.shared.generated.resources.lyrics_poster_partial_only
+import com.metrolist.shared.generated.resources.lyrics_poster_selection_rule
 import com.metrolist.shared.generated.resources.lyrics_share_selected_count
 import com.metrolist.shared.generated.resources.lyrics_written_by
 import com.metrolist.shared.generated.resources.share
@@ -129,6 +127,8 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.zoomedLyricsTextSize
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.LiquidGlassTonalButton
 import com.metrolist.shared.ui.components.expressiveEntrance
 import com.metrolist.shared.ui.components.lyrics.words.FixedMotionDurationScale
 import com.metrolist.shared.ui.components.lyrics.words.LocalLyricsAnimationVisible
@@ -211,13 +211,11 @@ internal suspend fun animateLyricsItemAppearance(
     manualScrolling: Flow<Boolean>,
 ) {
     manualScrolling.collectLatest { manual ->
-        withContext(FixedMotionDurationScale) {
-            if (manual) {
-                alpha.animateTo(1f, tween(250))
-            } else if (alpha.value < 1f) {
-                delay(100L.milliseconds)
-                alpha.animateTo(1f, tween(200))
-            }
+        if (manual) {
+            alpha.animateTo(1f, tween(180, easing = FastOutSlowInEasing))
+        } else if (alpha.value < 1f) {
+            // Fade new lines in promptly without the visible hold before animation.
+            alpha.animateTo(1f, tween(280, easing = FastOutSlowInEasing))
         }
     }
 }
@@ -340,12 +338,14 @@ fun LyricsView(
             }
 
     val displayLyrics = remember(lyrics) { mergeBackgroundLyricsEntries(lyrics) }
-    val shareableLineCount = remember(displayLyrics) {
-        displayLyrics.indices.count { selectedLyricsText(displayLyrics, setOf(it)).isNotBlank() }
-    }
-    val selectedTextLineCount = remember(displayLyrics, selectedIndices) {
-        selectedLyricsText(displayLyrics, selectedIndices).lines().count { it.isNotBlank() }
-    }
+    val shareableLineCount =
+        remember(displayLyrics) {
+            displayLyrics.indices.count { selectedLyricsText(displayLyrics, setOf(it)).isNotBlank() }
+        }
+    val selectedTextLineCount =
+        remember(displayLyrics, selectedIndices) {
+            selectedLyricsText(displayLyrics, selectedIndices).lines().count { it.isNotBlank() }
+        }
     val unsyncedDisplayLyrics =
         remember(displayLyrics) {
             displayLyrics.mapIndexedNotNull { index, entry ->
@@ -1692,10 +1692,11 @@ fun LyricsView(
                             ),
                             modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                         )
-                        TextButton(onClick = selection::clear, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
-                        TextButton(
-                            enabled = selectedIndices.isNotEmpty() && selectedIndices.size < shareableLineCount &&
-                                selectedTextLineCount in 1..LYRICS_SHARE_LINE_LIMIT,
+                        LiquidGlassTextButton(onClick = selection::clear) { Text(stringResource(Res.string.cancel)) }
+                        LiquidGlassTextButton(
+                            enabled =
+                                selectedIndices.isNotEmpty() && selectedIndices.size < shareableLineCount &&
+                                    selectedTextLineCount in 1..LYRICS_SHARE_LINE_LIMIT,
                             onClick = {
                                 onShareSelection?.invoke(
                                     selectedLyricsText(
@@ -1704,7 +1705,6 @@ fun LyricsView(
                                     ),
                                 )
                             },
-                            shapes = ButtonDefaults.shapes(),
                         ) {
                             Text(stringResource(Res.string.share))
                         }
@@ -1722,12 +1722,11 @@ fun LyricsView(
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 32.dp),
         ) {
-            FilledTonalButton(
+            LiquidGlassTonalButton(
                 onClick = {
                     pendingSeekLineIndex = null
                     isAutoScrollEnabled = true
                 },
-                shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(24.dp)),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.Sync,

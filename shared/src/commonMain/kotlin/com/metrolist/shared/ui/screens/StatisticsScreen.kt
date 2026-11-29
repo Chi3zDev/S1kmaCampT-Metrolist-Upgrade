@@ -34,16 +34,12 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroup
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -52,14 +48,12 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.ripple
@@ -74,6 +68,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -128,14 +123,21 @@ import com.metrolist.shared.generated.resources.statistics_play_count_duration
 import com.metrolist.shared.generated.resources.statistics_plays
 import com.metrolist.shared.generated.resources.statistics_plays_label
 import com.metrolist.shared.generated.resources.statistics_time
-import com.metrolist.shared.ui.components.ExpressiveFilterChip
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.HeaderPlaybackButtons
+import com.metrolist.shared.ui.components.LiquidGlassChip
+import com.metrolist.shared.ui.components.LiquidGlassDropdownMenu
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.ScrollingFabState
+import com.metrolist.shared.ui.components.appPageBackground
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.components.rememberScrollingFabState
-import com.metrolist.shared.ui.components.withStaticCorners
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -291,16 +293,10 @@ fun StatisticsScreen(
                     artistLookupGeneration = artistLookupGeneration,
                 )
             } else {
-                Surface(Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize(), color = appPageBackground(MaterialTheme.colorScheme.surface)) {
                     Box(Modifier.fillMaxSize()) {
                         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                onNavigateBack?.let { BackButton(it) }
-                                Spacer(Modifier.weight(1f))
-                            }
+                            StatisticsBackBar(onNavigateBack)
                             StatisticsRefreshIndicator(state.isLoading && state.hasLoaded)
                             state.errorMessage?.let {
                                 Text(
@@ -361,19 +357,34 @@ fun StatisticsScreen(
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
-                                            Button(
-                                                onClick = { onPlayAll(true) },
-                                                enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxWidth()
-                                                        .height(ButtonDefaults.MediumContainerHeight)
-                                                        .tvFocusHighlight(CircleShape),
-                                                shapes = ButtonDefaults.shapes(),
+                                            LiquidGlassSurface(
+                                                radius = ButtonDefaults.MediumContainerHeight / 2,
+                                                modifier = Modifier.fillMaxWidth(),
                                             ) {
-                                                Icon(MetrolistIcons.Rounded.Shuffle, null)
-                                                Spacer(Modifier.width(8.dp))
-                                                Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
+                                                Button(
+                                                    onClick = { onPlayAll(true) },
+                                                    enabled = !state.isLoading && state.errorMessage == null && state.tracks.isNotEmpty(),
+                                                    modifier =
+                                                        Modifier
+                                                            .fillMaxWidth()
+                                                            .height(ButtonDefaults.MediumContainerHeight)
+                                                            .tvFocusHighlight(CircleShape),
+                                                    shapes = ButtonDefaults.shapes(),
+                                                    colors =
+                                                        if (Settings.shared.liquidGlassTheme) {
+                                                            ButtonDefaults.buttonColors(
+                                                                containerColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
+                                                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                                            )
+                                                        } else {
+                                                            ButtonDefaults.buttonColors()
+                                                        },
+                                                    border = if (Settings.shared.liquidGlassTheme) glassCardBorder() else null,
+                                                ) {
+                                                    Icon(MetrolistIcons.Rounded.Shuffle, null)
+                                                    Spacer(Modifier.width(8.dp))
+                                                    Text(stringResource(Res.string.shuffle), style = MaterialTheme.typography.titleMedium)
+                                                }
                                             }
                                             HorizontalDivider(Modifier.padding(top = 8.dp))
                                         }
@@ -474,8 +485,30 @@ fun StatisticsScreen(
 }
 
 @Composable
+private fun StatisticsBackBar(onBack: (() -> Unit)?) {
+    val glass = liquidGlassBackdropReady() && onBack != null
+    LiquidGlassSurface(
+        radius = 24.dp,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+        enabled = glass,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            color = if (glass) glassCardColor(MaterialTheme.colorScheme.surfaceContainer) else Color.Transparent,
+            border = if (glass) glassCardBorder() else null,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                onBack?.let { BackButton(it) }
+                Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
 private fun BackButton(onBack: () -> Unit) {
-    IconButton(onClick = onBack, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = IconButtonDefaults.shapes()) {
+    LiquidGlassIconButton(onClick = onBack, modifier = Modifier.tvFocusHighlight(CircleShape)) {
         Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
     }
 }
@@ -517,7 +550,7 @@ private fun PeriodButtons(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box {
-            ExpressiveFilterChip(selected = false, onClick = { expanded = true }, label = {
+            LiquidGlassChip(selected = false, onClick = { expanded = true }, label = {
                 Text(
                     stringResource(
                         if (state.dateRange !=
@@ -535,7 +568,7 @@ private fun PeriodButtons(
                 )
                 Icon(MetrolistIcons.Outlined.KeyboardArrowDown, null)
             })
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            LiquidGlassDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 StatisticsPeriodMode.entries.forEach { mode ->
                     DropdownMenuItem(
                         modifier = Modifier.tvFocusHighlight(RoundedCornerShape(4.dp)),
@@ -567,37 +600,12 @@ private fun PeriodButtons(
                 })
             }
         }
-        val labels = StatisticsPeriod.entries.map { periodLabel(it) }
-        ButtonGroup(
-            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-            modifier = Modifier.selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-        ) {
-            StatisticsPeriod.entries.forEachIndexed { index, period ->
-                customItem(
-                    buttonGroupContent = {
-                        val interactions = remember { MutableInteractionSource() }
-                        val shapes =
-                            when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                StatisticsPeriod.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            }.withStaticCorners()
-                        ToggleButton(
-                            checked = state.dateRange == null && state.period == period,
-                            onCheckedChange = { onSelected(period) },
-                            interactionSource = interactions,
-                            shapes = shapes,
-                            modifier = Modifier.animateWidth(interactions).tvFocusHighlight(shapes.shape),
-                        ) {
-                            Text(labels[index], maxLines = 1, softWrap = false)
-                        }
-                    },
-                    menuContent = {
-                        DropdownMenuItem(text = { Text(labels[index]) }, onClick = { onSelected(period) })
-                    },
-                )
-            }
+        StatisticsPeriod.entries.forEach { period ->
+            LiquidGlassChip(
+                selected = state.dateRange == null && state.period == period,
+                onClick = { onSelected(period) },
+                label = { Text(periodLabel(period), maxLines = 1, softWrap = false) },
+            )
         }
     }
 }
@@ -618,11 +626,15 @@ private fun StatisticsCard(
                         heading()
                     },
         )
-        Card(
-            shape = ComponentShapes.CardShape,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-            Column(Modifier.padding(16.dp)) { content() }
+        LiquidGlassSurface(radius = 20.dp, modifier = Modifier.fillMaxWidth()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = ComponentShapes.CardShape,
+                colors = CardDefaults.cardColors(containerColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer)),
+                border = glassCardBorder(),
+            ) {
+                Column(Modifier.padding(16.dp)) { content() }
+            }
         }
     }
 }
@@ -670,15 +682,18 @@ private fun SummaryCard(
     value: String,
     modifier: Modifier,
 ) {
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.extraSmall,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(4.dp))
-            Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+    LiquidGlassSurface(radius = 4.dp, modifier = modifier) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraSmall,
+            colors = CardDefaults.cardColors(containerColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainerHighest)),
+            border = glassCardBorder(),
+        ) {
+            Column(Modifier.padding(14.dp)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(4.dp))
+                Text(value, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+            }
         }
     }
 }
@@ -702,9 +717,9 @@ fun StatisticsDetailScreen(
 ) {
     val listState = rememberLazyListState()
     val alpha by animateFloatAsState(if (isLoading) 0.7f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
-    Surface(modifier.fillMaxSize()) {
+    Surface(modifier.fillMaxSize(), color = appPageBackground(MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { BackButton(onNavigateBack) }
+            StatisticsBackBar(onNavigateBack)
             StatisticsRefreshIndicator(isLoading)
             errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
             DragScrollableColumn(
@@ -784,7 +799,7 @@ fun StatisticsDetailScreen(
                             )
                         }
                         onItemMenu?.let { menu ->
-                            IconButton(onClick = { menu(item) }, enabled = !isLoading, shapes = IconButtonDefaults.shapes()) {
+                            LiquidGlassIconButton(onClick = { menu(item) }, enabled = !isLoading) {
                                 Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options_for, item.title))
                             }
                         }
@@ -903,8 +918,14 @@ private fun StatisticsCarousel(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            FilledIconButton(onClick = onOpenDetail, shapes = IconButtonDefaults.shapes()) {
-                Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.see_all))
+            if (Settings.shared.liquidGlassTheme) {
+                LiquidGlassIconButton(onClick = onOpenDetail) {
+                    Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.see_all))
+                }
+            } else {
+                FilledIconButton(onClick = onOpenDetail, shapes = IconButtonDefaults.shapes()) {
+                    Icon(MetrolistIcons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.see_all))
+                }
             }
         }
         if (items.isEmpty()) {

@@ -1,17 +1,20 @@
 package com.metrolist.shared.ui.components
 
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.foundation.border
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ButtonDefaults
@@ -22,10 +25,15 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.chip_content_description
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.carouselScroll
 import org.jetbrains.compose.resources.stringResource
@@ -62,7 +71,7 @@ fun <T> ChipShelf(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(ChipShelfHeight)
+                .heightIn(min = ChipShelfHeight)
                 .padding(horizontal = 4.dp)
                 .clipToBounds()
                 .focusGroup()
@@ -116,11 +125,11 @@ private fun ShelfChip(
     LaunchedEffect(selected) {
         if (selected) bringIntoViewRequester.bringIntoView()
     }
-    ExpressiveFilterChip(
+    LiquidGlassChip(
         selected = selected,
         onClick = onClick,
         modifier =
-            Modifier.height(containerHeight).bringIntoViewRequester(bringIntoViewRequester).clearAndSetSemantics {
+            Modifier.heightIn(min = containerHeight).bringIntoViewRequester(bringIntoViewRequester).clearAndSetSemantics {
                 contentDescription = chipDescription
                 role = Role.Button
                 this.selected = selected
@@ -141,7 +150,7 @@ private fun ShelfChip(
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ExpressiveFilterChip(
+fun LiquidGlassChip(
     selected: Boolean,
     onClick: () -> Unit,
     label: @Composable () -> Unit,
@@ -149,26 +158,60 @@ fun ExpressiveFilterChip(
     enabled: Boolean = true,
 ) {
     val glassBorder = glassCardBorder()
-    ToggleButton(
-        checked = selected,
-        onCheckedChange = { onClick() },
-        enabled = enabled,
-        shapes = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight),
-        colors =
-            ToggleButtonDefaults.colors(
-                containerColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-        contentPadding = ButtonDefaults.ExtraSmallContentPadding,
-        modifier =
-            modifier
-                .height(ButtonDefaults.ExtraSmallContainerHeight)
-                .then(if (glassBorder != null) Modifier.border(glassBorder, ToggleButtonDefaults.shape) else Modifier)
-                .tvFocusHighlight(ToggleButtonDefaults.shape)
-                .semantics { this.selected = selected },
+    val backdrop = LocalThemeGlassBackdrop.current
+    val themeGlass = glassBackdropReady(Settings.shared.liquidGlassTheme, backdrop != null)
+    var visible by remember { mutableStateOf(false) }
+    Box(
+        Modifier
+            .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                visible = bounds.width > 0f && bounds.height > 0f
+            },
     ) {
-        label()
+        // Shelf chips may be eagerly composed; avoid renderers for clipped, off-screen chips.
+        if (themeGlass && visible) {
+            backdrop?.Background(
+                radius = ButtonDefaults.ExtraSmallContainerHeight / 2,
+                modifier =
+                    Modifier
+                        .matchParentSize()
+                        .wrapContentHeight(Alignment.CenterVertically)
+                        .height(ButtonDefaults.ExtraSmallContainerHeight),
+            )
+        }
+        ToggleButton(
+            checked = selected,
+            onCheckedChange = { onClick() },
+            enabled = enabled,
+            shapes = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight),
+            colors =
+                ToggleButtonDefaults.colors(
+                    containerColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    checkedContainerColor =
+                        if (themeGlass) {
+                            MaterialTheme.colorScheme.primary.copy(
+                                alpha = 0.32f,
+                            )
+                        } else {
+                            MaterialTheme.colorScheme.primaryContainer
+                        },
+                    checkedContentColor =
+                        if (themeGlass) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        },
+                ),
+            contentPadding = ButtonDefaults.ExtraSmallContentPadding,
+            modifier =
+                modifier
+                    .heightIn(min = ButtonDefaults.ExtraSmallContainerHeight)
+                    .then(if (glassBorder != null) Modifier.border(glassBorder, ToggleButtonDefaults.shape) else Modifier)
+                    .tvFocusHighlight(ToggleButtonDefaults.shape)
+                    .semantics { this.selected = selected },
+        ) {
+            label()
+        }
     }
 }

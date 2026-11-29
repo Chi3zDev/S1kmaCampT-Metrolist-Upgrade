@@ -52,23 +52,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
@@ -182,6 +176,15 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.HistoryEntryGroupPosition
+import com.metrolist.shared.ui.components.LiquidGlassCompactButton
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.LiquidGlassTonalButton
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.components.sliders.rememberWavePhase
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalContentObscured
@@ -266,7 +269,7 @@ fun RecognitionScreen(
             title = { Text(stringResource(Res.string.recognition_microphone_permission_not_granted)) },
             text = { Text(stringResource(Res.string.recognition_microphone_permission_description)) },
             confirmButton = {
-                Button(onClick = {
+                LiquidGlassCompactButton(onClick = {
                     showPermissionDialog = false
                     if (canRequestAgain) {
                         permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -275,12 +278,12 @@ fun RecognitionScreen(
                             Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
                         )
                     }
-                }, shapes = ButtonDefaults.shapes()) {
+                }) {
                     Text(stringResource(if (canRequestAgain) Res.string.try_again else Res.string.shortcut_open_settings))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showPermissionDialog = false }, shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = { showPermissionDialog = false }) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -311,7 +314,7 @@ fun RecognitionScreen(
         title = stringResource(Res.string.recognition),
         onNavigateBack = onNavigateBack,
         actions = {
-            IconButton(onClick = onNavigateToHistory, shapes = IconButtonDefaults.shapes()) {
+            LiquidGlassIconButton(onClick = onNavigateToHistory) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.History,
                     contentDescription = stringResource(Res.string.recognition_history),
@@ -486,40 +489,52 @@ fun RecognitionHistoryContent(
             }
         }
 
+    val glass = liquidGlassBackdropReady()
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Surface(
-                modifier = Modifier.weight(1f).height(56.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 0.dp,
-            ) {
-                SearchBarDefaults.InputField(
-                    textFieldState = textFieldState,
-                    searchBarState = searchBarState,
-                    onSearch = {},
+            Box(Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(28.dp))) {
+                if (glass) LocalThemeGlassBackdrop.current?.Background(radius = 28.dp, modifier = Modifier.matchParentSize())
+                Surface(
                     modifier = Modifier.fillMaxSize(),
-                    placeholder = {
-                        Text(stringResource(Res.string.search_recognized_songs))
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = MetrolistIcons.Default.Search,
-                            contentDescription = null,
-                        )
-                    },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
-                                Icon(
-                                    imageVector = MetrolistIcons.Default.Clear,
-                                    contentDescription = stringResource(Res.string.clear_search),
-                                )
+                    shape = RoundedCornerShape(28.dp),
+                    color =
+                        if (glass) {
+                            glassCardColor(
+                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        },
+                    border = if (glass) glassCardBorder() else null,
+                    tonalElevation = 0.dp,
+                ) {
+                    SearchBarDefaults.InputField(
+                        textFieldState = textFieldState,
+                        searchBarState = searchBarState,
+                        onSearch = {},
+                        modifier = Modifier.fillMaxSize(),
+                        placeholder = {
+                            Text(stringResource(Res.string.search_recognized_songs))
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = MetrolistIcons.Default.Search,
+                                contentDescription = null,
+                            )
+                        },
+                        trailingIcon = {
+                            if (query.isNotEmpty()) {
+                                LiquidGlassIconButton(onClick = { onQueryChange("") }) {
+                                    Icon(
+                                        imageVector = MetrolistIcons.Default.Clear,
+                                        contentDescription = stringResource(Res.string.clear_search),
+                                    )
+                                }
                             }
-                        }
-                    },
-                    colors = searchBarColors.inputFieldColors,
-                )
+                        },
+                        colors = searchBarColors.inputFieldColors,
+                    )
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -592,58 +607,65 @@ private fun RecognitionHistoryRow(
             HistoryEntryGroupPosition.LAST -> RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp, bottomStart = 20.dp, bottomEnd = 20.dp)
         }
 
-    Surface(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 1.dp)
-                .clip(shape)
-                .clickable(enabled = playable, onClick = onPlay),
-        shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val glass = liquidGlassBackdropReady()
+    Box(Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(shape)) {
+        if (glass) LocalThemeGlassBackdrop.current?.Background(radius = 20.dp, modifier = Modifier.matchParentSize())
+        Surface(
+            modifier = Modifier.fillMaxWidth().clickable(enabled = playable, onClick = onPlay),
+            shape = shape,
+            color =
+                if (glass) {
+                    glassCardColor(
+                        MaterialTheme.colorScheme.surfaceContainerHigh,
+                    )
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
+            border = if (glass) glassCardBorder() else null,
         ) {
-            AsyncImage(
-                model = entry.coverArtHqUrl ?: entry.coverArtUrl,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .size(56.dp)
-                        .clip(ComponentShapes.SmallThumbnailShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = entry.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AsyncImage(
+                    model = entry.coverArtHqUrl ?: entry.coverArtUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier =
+                        Modifier
+                            .size(56.dp)
+                            .clip(ComponentShapes.SmallThumbnailShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
                 )
-                Text(
-                    text = "${entry.artist}${entry.album?.let { " ·\u00a0$it" }.orEmpty()}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = time,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = onDelete, shapes = IconButtonDefaults.shapes()) {
-                Icon(
-                    imageVector = MetrolistIcons.Outlined.Delete,
-                    contentDescription = stringResource(Res.string.delete),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = entry.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = "${entry.artist}${entry.album?.let { " ·\u00a0$it" }.orEmpty()}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = time,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                LiquidGlassIconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = MetrolistIcons.Outlined.Delete,
+                        contentDescription = stringResource(Res.string.delete),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -938,10 +960,9 @@ private fun RecognitionCaptureFooter(
                     textAlign = TextAlign.Center,
                 )
                 Spacer(Modifier.height(24.dp))
-                FilledTonalButton(
+                LiquidGlassTonalButton(
                     onClick = onCancel,
                     modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(
                         imageVector = MetrolistIcons.Outlined.Close,
@@ -1067,25 +1088,36 @@ private fun RecognitionSuccessState(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.padding(horizontal = 8.dp),
     ) {
-        Surface(
-            shape = RoundedCornerShape(8.dp),
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        val glass = liquidGlassBackdropReady()
+        LiquidGlassSurface(radius = 8.dp, enabled = glass) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color =
+                    if (glass) {
+                        glassCardColor(
+                            MaterialTheme.colorScheme.secondaryContainer,
+                        )
+                    } else {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    },
+                contentColor = if (glass) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSecondaryContainer,
+                border = if (glass) glassCardBorder() else null,
             ) {
-                Icon(
-                    imageVector = MetrolistIcons.Filled.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                )
-                Text(
-                    text = stringResource(Res.string.recognition_match_found),
-                    style = MaterialTheme.typography.labelLarge,
-                )
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(
+                        imageVector = MetrolistIcons.Filled.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                        text = stringResource(Res.string.recognition_match_found),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
             }
         }
 
@@ -1190,33 +1222,50 @@ private fun ConnectedResultButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
     content: @Composable RowScope.() -> Unit,
 ) {
-    ToggleButton(
-        checked = checked,
-        onCheckedChange = { onAction() },
-        enabled = enabled,
-        shapes = shapes,
-        colors = colors,
-        contentPadding = contentPadding,
-        modifier =
-            modifier
-                .height(ResultButtonHeight)
-                .then(
-                    if (isToggle) {
-                        Modifier.semantics { this.contentDescription = description }
-                    } else {
-                        Modifier.clearAndSetSemantics {
-                            this.contentDescription = description
-                            role = Role.Button
-                            if (!enabled) disabled()
-                            onClick {
-                                onAction()
-                                true
+    val glass = liquidGlassBackdropReady()
+    LiquidGlassSurface(radius = 16.dp, modifier = modifier, enabled = glass) {
+        ToggleButton(
+            checked = checked,
+            onCheckedChange = { onAction() },
+            enabled = enabled,
+            shapes = shapes,
+            colors =
+                if (glass) {
+                    colors.copy(
+                        containerColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.25f),
+                        disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        checkedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.32f),
+                        checkedContentColor = MaterialTheme.colorScheme.onSurface,
+                    )
+                } else {
+                    colors
+                },
+            border = if (glass) glassCardBorder() else null,
+            contentPadding = contentPadding,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(ResultButtonHeight)
+                    .then(
+                        if (isToggle) {
+                            Modifier.semantics { this.contentDescription = description }
+                        } else {
+                            Modifier.clearAndSetSemantics {
+                                this.contentDescription = description
+                                role = Role.Button
+                                if (!enabled) disabled()
+                                onClick {
+                                    onAction()
+                                    true
+                                }
                             }
-                        }
-                    },
-                ),
-        content = content,
-    )
+                        },
+                    ),
+            content = content,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -1426,10 +1475,9 @@ private fun RecognitionMessageContent(
 
         if (onRetry != null) {
             Spacer(Modifier.height(24.dp))
-            Button(
+            LiquidGlassCompactButton(
                 onClick = onRetry,
                 modifier = Modifier.tvFocusHighlight(RoundedCornerShape(100.dp)),
-                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Outlined.Refresh,

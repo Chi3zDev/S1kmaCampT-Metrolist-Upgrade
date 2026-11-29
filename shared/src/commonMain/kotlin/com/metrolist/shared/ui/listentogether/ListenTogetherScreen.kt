@@ -60,8 +60,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
@@ -73,7 +71,6 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
@@ -255,7 +252,17 @@ import com.metrolist.shared.listentogether.network.UserInfo
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Dialog
+import com.metrolist.shared.ui.components.LiquidGlassButton
+import com.metrolist.shared.ui.components.LiquidGlassCompactButton
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassOutlinedButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.components.appPageBackground
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.settings.SettingsChoice
@@ -394,16 +401,15 @@ fun ListenTogetherScreen(
                 Text(stringResource(Res.string.listen_together_invitation_leave_message, currentRoomCode, initialRoomCode))
             },
             confirmButton = {
-                TextButton(
+                LiquidGlassTextButton(
                     onClick = {
                         invitationHandled = true
                         manager.leaveRoom()
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.listen_together_leave)) }
             },
             dismissButton = {
-                TextButton(onClick = { invitationHandled = true }, shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = { invitationHandled = true }) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -432,20 +438,18 @@ fun ListenTogetherScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = manager::addPendingQueueImport, shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = manager::addPendingQueueImport) {
                     Text(stringResource(if (isHost) Res.string.add else Res.string.suggest))
                 }
             },
             dismissButton = {
                 Row {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = manager::cancelQueueImport,
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.cancel)) }
-                    TextButton(
+                    LiquidGlassTextButton(
                         enabled = isHost,
                         onClick = manager::replaceWithPendingQueueImport,
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.replace)) }
                 }
             },
@@ -485,7 +489,7 @@ fun ListenTogetherSettingsScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showHelp = false }, shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = { showHelp = false }) {
                     Text(stringResource(Res.string.ok))
                 }
             },
@@ -636,7 +640,7 @@ fun ListenTogetherServerScreen(
         onNavigateBack = onNavigateBack,
         bottomInset = bottomInset,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            ListenTogetherGlassFab(
                 modifier = Modifier.navigationPopupSource(),
                 onClick = { showCustomServerDialog = true },
                 shape = ButtonRadius,
@@ -648,7 +652,7 @@ fun ListenTogetherServerScreen(
         SettingsSubScreenGroup(title = stringResource(Res.string.listen_together_servers)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 servers.forEach { server ->
-                    Surface(
+                    ListenTogetherGlassPanel(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                         shape = GroupShape,
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -707,16 +711,15 @@ fun ListenTogetherServerScreen(
                 }
             },
             confirmButton = {
-                TextButton(
+                LiquidGlassTextButton(
                     enabled = name.isNotBlank() && operator.isNotBlank(),
                     onClick = {
                         if (manager.updateCustomServerMetadata(server.url, name, operator)) editingServer = null
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.save)) }
             },
             dismissButton = {
-                TextButton(onClick = { editingServer = null }, shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = { editingServer = null }) {
                     Text(stringResource(Res.string.cancel))
                 }
             },
@@ -748,7 +751,7 @@ fun ListenTogetherBlockedUsersScreen(
         onNavigateBack = onNavigateBack,
         bottomInset = bottomInset,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            ListenTogetherGlassFab(
                 modifier = Modifier.navigationPopupSource(),
                 onClick = { showBlockDialog = true },
                 shape = ButtonRadius,
@@ -772,7 +775,7 @@ fun ListenTogetherBlockedUsersScreen(
                         SettingsSubScreenItem(
                             title = username,
                             trailingContent = {
-                                IconButton(onClick = { manager.unblockUser(username) }, shapes = IconButtonDefaults.shapes()) {
+                                LiquidGlassIconButton(onClick = { manager.unblockUser(username) }) {
                                     Icon(MetrolistIcons.Rounded.LockOpen, contentDescription = stringResource(Res.string.unblock))
                                 }
                             },
@@ -824,7 +827,7 @@ fun ListenTogetherLogsScreen(
         onNavigateBack = onNavigateBack,
         bottomInset = bottomInset,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
+            ListenTogetherGlassFab(
                 onClick = { manager.clearLogs() },
                 shape = ButtonRadius,
                 icon = { Icon(MetrolistIcons.Filled.Close, contentDescription = null) },
@@ -838,10 +841,9 @@ fun ListenTogetherLogsScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             onShareText?.let { shareText ->
-                Button(
+                LiquidGlassButton(
                     onClick = { shareText(logText) },
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Icon(MetrolistIcons.Outlined.Share, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
@@ -849,10 +851,9 @@ fun ListenTogetherLogsScreen(
                 }
             }
             val logsLabel = stringResource(Res.string.listen_together_logs)
-            IconButton(
+            LiquidGlassIconButton(
                 onClick = { onCopyText(logsLabel, logText) },
                 modifier = Modifier.size(48.dp),
-                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.ContentCopy, contentDescription = stringResource(Res.string.copy_logs))
             }
@@ -1012,7 +1013,7 @@ private fun ListenTogetherCreateJoinScreen(
                 }
                 if (joinRequestPending) {
                     item {
-                        TextButton(onClick = onCancelJoin, modifier = Modifier.fillMaxWidth(), shapes = ButtonDefaults.shapes()) {
+                        LiquidGlassTextButton(onClick = onCancelJoin, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(Res.string.cancel))
                         }
                     }
@@ -1077,17 +1078,35 @@ private fun ExpressiveButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     colors: ButtonColors = ButtonDefaults.buttonColors(),
+    destructive: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight).tvFocusHighlight(CircleShape),
-        enabled = enabled,
-        shapes = ButtonDefaults.shapes(),
-        colors = colors,
-        contentPadding = ButtonDefaults.MediumContentPadding,
-    ) {
-        ProvideTextStyle(MaterialTheme.typography.titleMedium) { content() }
+    val glass = liquidGlassBackdropReady()
+    LiquidGlassSurface(radius = 32.dp, enabled = glass) {
+        Button(
+            onClick = onClick,
+            modifier = modifier.heightIn(min = ButtonDefaults.MediumContainerHeight).tvFocusHighlight(CircleShape),
+            enabled = enabled,
+            shapes = ButtonDefaults.shapes(),
+            colors =
+                if (glass) {
+                    ButtonDefaults.buttonColors(
+                        containerColor =
+                            if (destructive) {
+                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                            } else {
+                                glassCardColor(MaterialTheme.colorScheme.surfaceContainer)
+                            },
+                        contentColor = if (destructive) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                    )
+                } else {
+                    colors
+                },
+            border = if (glass) glassCardBorder() else null,
+            contentPadding = ButtonDefaults.MediumContentPadding,
+        ) {
+            ProvideTextStyle(MaterialTheme.typography.titleMedium) { content() }
+        }
     }
 }
 
@@ -1098,11 +1117,10 @@ private fun ExpressiveOutlinedButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    OutlinedButton(
+    LiquidGlassOutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp).tvFocusHighlight(CircleShape),
         enabled = enabled,
-        shapes = ButtonDefaults.shapes(),
     ) {
         ProvideTextStyle(MaterialTheme.typography.labelLarge) { content() }
     }
@@ -1168,13 +1186,66 @@ private fun ErrorText(message: String) {
 }
 
 @Composable
+private fun ListenTogetherGlassFab(
+    onClick: () -> Unit,
+    shape: Shape,
+    icon: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val glass = liquidGlassBackdropReady()
+    val border = if (glass) glassCardBorder() else null
+    LiquidGlassSurface(radius = 28.dp, enabled = glass) {
+        ExtendedFloatingActionButton(
+            onClick = onClick,
+            modifier = modifier.then(if (border != null) Modifier.border(border, shape) else Modifier),
+            shape = shape,
+            icon = icon,
+            text = text,
+            containerColor =
+                if (glass) {
+                    glassCardColor(MaterialTheme.colorScheme.primaryContainer)
+                } else {
+                    androidx.compose.material3.FloatingActionButtonDefaults.containerColor
+                },
+            contentColor =
+                if (glass) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    androidx.compose.material3.contentColorFor(androidx.compose.material3.FloatingActionButtonDefaults.containerColor)
+                },
+        )
+    }
+}
+
+@Composable
+private fun ListenTogetherGlassPanel(
+    modifier: Modifier = Modifier,
+    shape: Shape,
+    color: Color,
+    border: BorderStroke? = null,
+    content: @Composable () -> Unit,
+) {
+    val glass = liquidGlassBackdropReady()
+    LiquidGlassSurface(radius = 24.dp, modifier = modifier, enabled = glass) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = shape,
+            color = if (glass) glassCardColor(color) else color,
+            border = if (glass) glassCardBorder() else border,
+            content = content,
+        )
+    }
+}
+
+@Composable
 private fun UsernameRow(
     username: String,
     error: String?,
     onEdit: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Surface(
+        ListenTogetherGlassPanel(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1281,27 +1352,39 @@ private fun HostJoinTabs(
     onSelectHost: () -> Unit,
     onSelectJoin: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(32.dp))
-                .background(MaterialTheme.colorScheme.surfaceContainer)
-                .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        ExpressiveTab(
-            text = stringResource(Res.string.listen_together_host_action),
-            selected = !joinSelected,
-            onClick = onSelectHost,
-            modifier = Modifier.weight(1f),
-        )
-        ExpressiveTab(
-            text = stringResource(Res.string.listen_together_join_tab),
-            selected = joinSelected,
-            onClick = onSelectJoin,
-            modifier = Modifier.weight(1f),
-        )
+    val glass = liquidGlassBackdropReady()
+    val border = if (glass) glassCardBorder() else null
+    LiquidGlassSurface(radius = 32.dp, modifier = Modifier.fillMaxWidth(), enabled = glass) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(32.dp))
+                    .then(if (border != null) Modifier.border(border, RoundedCornerShape(32.dp)) else Modifier)
+                    .background(
+                        if (glass) {
+                            glassCardColor(
+                                MaterialTheme.colorScheme.surfaceContainer,
+                            )
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                    ).padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            ExpressiveTab(
+                text = stringResource(Res.string.listen_together_host_action),
+                selected = !joinSelected,
+                onClick = onSelectHost,
+                modifier = Modifier.weight(1f),
+            )
+            ExpressiveTab(
+                text = stringResource(Res.string.listen_together_join_tab),
+                selected = joinSelected,
+                onClick = onSelectJoin,
+                modifier = Modifier.weight(1f),
+            )
+        }
     }
 }
 
@@ -1312,6 +1395,7 @@ private fun ExpressiveTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glass = liquidGlassBackdropReady()
     ToggleButton(
         checked = selected,
         onCheckedChange = { onClick() },
@@ -1325,8 +1409,15 @@ private fun ExpressiveTab(
             ToggleButtonDefaults.colors(
                 containerColor = Color.Transparent,
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                checkedContainerColor = MaterialTheme.colorScheme.primary,
-                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                checkedContainerColor =
+                    if (glass) {
+                        MaterialTheme.colorScheme.primary.copy(
+                            alpha = 0.24f,
+                        )
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                checkedContentColor = if (glass) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary,
             ),
         modifier =
             modifier
@@ -1521,7 +1612,7 @@ private fun ListenTogetherRoomScreen(
                 val link = manager.roomLink(useParty = false) ?: ShareUrls.party(roomState.roomCode, false)
                 onCopyText(copyLinkLabel, link)
             }
-            IconButton(
+            LiquidGlassIconButton(
                 onClick = {
                     if (isShiftPressed) {
                         shareParty()
@@ -1529,7 +1620,6 @@ private fun ListenTogetherRoomScreen(
                         shareNormal()
                     }
                 },
-                shapes = IconButtonDefaults.shapes(),
                 modifier =
                     Modifier
                         .tvFocusHighlight(CircleShape)
@@ -1651,9 +1741,8 @@ private fun ListenTogetherRoomScreen(
                     item {
                         Column {
                             if (!isHost) Text(stringResource(Res.string.listen_together_connection_lost_guest))
-                            TextButton(
+                            LiquidGlassTextButton(
                                 onClick = manager::retryConnection,
-                                shapes = ButtonDefaults.shapes(),
                             ) { Text(stringResource(Res.string.retry)) }
                         }
                     }
@@ -1671,7 +1760,7 @@ private fun ListenTogetherRoomScreen(
                         Column {
                             Text(track.title, style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(Res.string.listen_together_track_load_failed))
-                            TextButton(onClick = manager::retryRoomTrack, enabled = authenticated, shapes = ButtonDefaults.shapes()) {
+                            LiquidGlassTextButton(onClick = manager::retryRoomTrack, enabled = authenticated) {
                                 Text(stringResource(Res.string.retry))
                             }
                         }
@@ -1736,7 +1825,7 @@ private fun NowPlayingCard(
     positionMs: Long,
 ) {
     val progress = if (track.duration > 0) (positionMs.toFloat() / track.duration).coerceIn(0f, 1f) else 0f
-    Surface(
+    ListenTogetherGlassPanel(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1799,6 +1888,7 @@ private fun LeaveRoomButton(
         ExpressiveButton(
             onClick = onClick,
             modifier = Modifier.widthIn(min = 200.dp),
+            destructive = true,
             colors =
                 ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -1829,29 +1919,38 @@ private fun ListenTogetherScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val glass = liquidGlassBackdropReady()
     val navigationIcon: @Composable () -> Unit = {
         if (onNavigateBack != null) {
-            IconButton(onClick = onNavigateBack, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = IconButtonDefaults.shapes()) {
+            LiquidGlassIconButton(onClick = onNavigateBack, modifier = Modifier.tvFocusHighlight(CircleShape)) {
                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
             }
         }
     }
     val colors =
         TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor = if (glass) glassCardColor(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface,
+            scrolledContainerColor =
+                if (glass) {
+                    glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
         )
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = appPageBackground(MaterialTheme.colorScheme.background),
         topBar = {
             if (onNavigateBack != null || title.isNotBlank() || actions != null) {
-                TopAppBar(
-                    title = { Text(title, fontWeight = FontWeight.SemiBold) },
-                    navigationIcon = navigationIcon,
-                    actions = actions ?: {},
-                    colors = colors,
-                    scrollBehavior = scrollBehavior,
-                )
+                LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth(), enabled = glass) {
+                    TopAppBar(
+                        title = { Text(title, fontWeight = FontWeight.SemiBold) },
+                        navigationIcon = navigationIcon,
+                        actions = actions ?: {},
+                        colors = colors,
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             }
         },
         content = content,
@@ -1893,7 +1992,7 @@ private fun RoomCodeCard(
     roomCode: String,
     onCopyCode: () -> Unit,
 ) {
-    Surface(
+    ListenTogetherGlassPanel(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -1936,7 +2035,7 @@ private fun ConnectedUsersCard(
     onBlock: (UserInfo) -> Unit,
 ) {
     val scrollState = rememberScrollState()
-    Surface(
+    ListenTogetherGlassPanel(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -2312,12 +2411,12 @@ private fun ServerRow(
             )
         }
         onEdit?.let {
-            IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
+            LiquidGlassIconButton(onClick = it) {
                 Icon(MetrolistIcons.Default.Edit, contentDescription = stringResource(Res.string.listen_together_edit_server))
             }
         }
         onRemove?.let {
-            IconButton(onClick = it, shapes = IconButtonDefaults.shapes()) {
+            LiquidGlassIconButton(onClick = it) {
                 Icon(
                     MetrolistIcons.Default.Delete,
                     contentDescription = stringResource(Res.string.remove_server),
@@ -2340,7 +2439,7 @@ private fun ListenTogetherTextDialog(
     var error by remember(value) { mutableStateOf<String?>(null) }
     val requiredError = stringResource(Res.string.required)
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
+        ListenTogetherGlassPanel(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -2374,8 +2473,8 @@ private fun ListenTogetherTextDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.End,
                 ) {
-                    TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
-                    Button(
+                    LiquidGlassTextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                    LiquidGlassCompactButton(
                         onClick = {
                             if (text.isBlank()) {
                                 error = requiredError
@@ -2383,7 +2482,6 @@ private fun ListenTogetherTextDialog(
                                 onConfirm(text.trim())
                             }
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(confirmText) }
                 }
             }

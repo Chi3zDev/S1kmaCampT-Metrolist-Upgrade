@@ -1,12 +1,15 @@
 package com.metrolist.shared.ui.player
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
@@ -22,8 +25,49 @@ data class PlayerArtworkCrossfade(
     val progress: Float get() = progressProvider()
 }
 
+/** Optional platform material; only its background layer may be used as a backdrop source. */
+interface PlayerGlassMaterial {
+    val sourceModifier: Modifier
+
+    @Composable
+    fun Background(content: @Composable BoxScope.() -> Unit) {
+        Box(Modifier.fillMaxSize().then(sourceModifier), content = content)
+    }
+
+    @Composable
+    fun Overlay(modifier: Modifier = Modifier) {}
+
+    @Composable
+    fun cardModifier(
+        topInset: Dp,
+        bottomInset: Dp,
+        cornerRadius: Dp,
+        contentColor: Color,
+    ): Modifier
+}
+
+val LocalPlayerGlassMaterial = staticCompositionLocalOf<PlayerGlassMaterial?> { null }
+
+@Composable
+internal fun PlayerBackgroundSource(
+    material: PlayerGlassMaterial?,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    if (material == null) {
+        Box(Modifier.fillMaxSize(), content = content)
+    } else {
+        material.Background(content)
+    }
+}
+
 @Stable
 interface PlayerPlatform {
+    @Composable
+    fun rememberPlayerGlassMaterial(
+        enabled: Boolean,
+        preferCompose: Boolean = false,
+    ): PlayerGlassMaterial? = null
+
     val supportsPictureInPicture: Boolean
     val supportsVideoPlayback: Boolean
     val supportsCasting: Boolean
@@ -36,7 +80,11 @@ interface PlayerPlatform {
 
     /** Local system music volume, when supported by the host. */
     @Composable
-    fun SystemMusicVolume(modifier: Modifier = Modifier, contentColor: Color = Color.Unspecified, active: Boolean = true) {}
+    fun SystemMusicVolume(
+        modifier: Modifier = Modifier,
+        contentColor: Color = Color.Unspecified,
+        active: Boolean = true,
+    ) {}
 
     @Composable
     fun isListenTogetherGuest(): Boolean

@@ -46,17 +46,13 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -74,6 +70,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -130,6 +127,9 @@ import com.metrolist.shared.ui.components.ChipShelf
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.FittingText
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -137,7 +137,10 @@ import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.focusOutline
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.components.squareArtworkSlot
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.icons.SongStatusIcons
@@ -520,9 +523,8 @@ private fun SearchEmptyState(
                                         modifier = Modifier.weight(1f),
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
-                                    IconButton(
+                                    LiquidGlassIconButton(
                                         onClick = { onHistoryItemInsert(historyItem) },
-                                        shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(
                                             imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -578,7 +580,7 @@ private fun RecentSectionTitle(
                 label = stringResource(Res.string.clearing_search_history),
             )
         } else {
-            IconButton(onClick = onClearClick, shapes = IconButtonDefaults.shapes()) {
+            LiquidGlassIconButton(onClick = onClearClick) {
                 Icon(
                     imageVector = MetrolistIcons.Default.Close,
                     contentDescription = text.clearSection(title),
@@ -602,12 +604,12 @@ private fun ConfirmDeleteDialog(
         title = { Text(title) },
         text = { Text(text) },
         confirmButton = {
-            TextButton(onClick = onConfirm, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = ButtonDefaults.shapes()) {
+            LiquidGlassTextButton(onClick = onConfirm, modifier = Modifier.tvFocusHighlight(CircleShape)) {
                 Text(textData.delete)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape), shapes = ButtonDefaults.shapes()) {
+            LiquidGlassTextButton(onClick = onDismiss, modifier = Modifier.tvFocusHighlight(CircleShape)) {
                 Text(textData.cancel)
             }
         },
@@ -834,9 +836,8 @@ private fun SearchSuggestionRow(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(
+            LiquidGlassIconButton(
                 onClick = onInsertClick,
-                shapes = IconButtonDefaults.shapes(),
             ) {
                 Icon(
                     imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -1072,7 +1073,7 @@ private fun SearchResultsList(
             item(key = "search_failed") {
                 Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(Res.string.search_online_failed))
-                    TextButton(onClick = { onFilterSelected(selectedFilter) }, shapes = ButtonDefaults.shapes()) {
+                    LiquidGlassTextButton(onClick = { onFilterSelected(selectedFilter) }) {
                         Text(stringResource(Res.string.retry))
                     }
                 }
@@ -1128,7 +1129,7 @@ private fun SearchResultsList(
                 item(key = "filtered_results_retry") {
                     Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(stringResource(Res.string.search_load_more_failed))
-                        TextButton(onClick = onRetryLoadMore, shapes = ButtonDefaults.shapes()) {
+                        LiquidGlassTextButton(onClick = onRetryLoadMore) {
                             Text(stringResource(Res.string.retry))
                         }
                     }
@@ -1203,6 +1204,7 @@ private fun TopResultCard(
     isWide: Boolean = false,
     onAlbumPlay: (() -> Unit)? = null,
 ) {
+    val glass = liquidGlassBackdropReady()
     val podcastActions = if (mainItem is PodcastItem) rememberPodcastSearchActions(mainItem) else null
     val onPlay = podcastActions?.play ?: onAlbumPlay?.takeIf { mainItem is AlbumItem } ?: { onItemClick(mainItem) }
     val onSave =
@@ -1222,9 +1224,14 @@ private fun TopResultCard(
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
         shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceBright,
+        color = if (glass) Color.Transparent else MaterialTheme.colorScheme.surfaceBright,
+        border = glassCardBorder(),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
+            if (glass) {
+                LocalThemeGlassBackdrop.current?.Background(radius = 12.dp, modifier = Modifier.matchParentSize())
+                Box(Modifier.matchParentSize().background(glassCardColor(MaterialTheme.colorScheme.surfaceBright)))
+            }
             if (mainItem.thumbnail != null) {
                 if (!supportsNativeBlur()) {
                     BlurredArtworkBackground(
@@ -1249,7 +1256,9 @@ private fun TopResultCard(
                         Modifier
                             .matchParentSize()
                             .background(
-                                MaterialTheme.colorScheme.surfaceBright.copy(alpha = 0.66f),
+                                MaterialTheme.colorScheme.surfaceBright.copy(
+                                    alpha = if (glass) 0.22f else 0.66f,
+                                ),
                             ),
                 )
             }
@@ -1322,8 +1331,21 @@ private fun TopResultCard(
                                                 .weight(1f)
                                                 .height(48.dp),
                                         shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        color =
+                                            if (glass) {
+                                                MaterialTheme.colorScheme.primary.copy(
+                                                    alpha = 0.32f,
+                                                )
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                        contentColor =
+                                            if (glass) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            },
+                                        border = if (glass) glassCardBorder() else null,
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
@@ -1350,13 +1372,24 @@ private fun TopResultCard(
                                                 .weight(1f)
                                                 .height(48.dp),
                                         shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        color =
+                                            if (glass) {
+                                                glassCardColor(
+                                                    MaterialTheme.colorScheme.surfaceVariant,
+                                                )
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                            },
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         border =
-                                            androidx.compose.foundation.BorderStroke(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                            ),
+                                            if (glass) {
+                                                glassCardBorder()
+                                            } else {
+                                                androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                )
+                                            },
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
@@ -1465,10 +1498,9 @@ private fun TopResultCard(
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
-                                IconButton(
+                                LiquidGlassIconButton(
                                     modifier = Modifier.navigationPopupSource(),
                                     onClick = { onItemLongClick(mainItem) },
-                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                 }
@@ -1621,8 +1653,21 @@ private fun TopResultCard(
                                                 enabled = podcastActions?.isLoading != true,
                                                 modifier = Modifier.height(40.dp),
                                                 shape = RoundedCornerShape(100.dp),
-                                                color = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                                color =
+                                                    if (glass) {
+                                                        MaterialTheme.colorScheme.primary.copy(
+                                                            alpha = 0.32f,
+                                                        )
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primary
+                                                    },
+                                                contentColor =
+                                                    if (glass) {
+                                                        MaterialTheme.colorScheme.onSurface
+                                                    } else {
+                                                        MaterialTheme.colorScheme.onPrimary
+                                                    },
+                                                border = if (glass) glassCardBorder() else null,
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -1644,13 +1689,24 @@ private fun TopResultCard(
                                                 enabled = canSave,
                                                 modifier = Modifier.height(40.dp),
                                                 shape = RoundedCornerShape(100.dp),
-                                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                                color =
+                                                    if (glass) {
+                                                        glassCardColor(
+                                                            MaterialTheme.colorScheme.surfaceVariant,
+                                                        )
+                                                    } else {
+                                                        MaterialTheme.colorScheme.surfaceVariant
+                                                    },
                                                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 border =
-                                                    androidx.compose.foundation.BorderStroke(
-                                                        1.dp,
-                                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                                    ),
+                                                    if (glass) {
+                                                        glassCardBorder()
+                                                    } else {
+                                                        androidx.compose.foundation.BorderStroke(
+                                                            1.dp,
+                                                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                        )
+                                                    },
                                             ) {
                                                 Row(
                                                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -1673,10 +1729,9 @@ private fun TopResultCard(
                                         }
                                     }
 
-                                    IconButton(
+                                    LiquidGlassIconButton(
                                         modifier = Modifier.navigationPopupSource(),
                                         onClick = { onItemLongClick(mainItem) },
-                                        shapes = IconButtonDefaults.shapes(),
                                     ) {
                                         Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                                     }
@@ -1694,8 +1749,21 @@ private fun TopResultCard(
                                         enabled = podcastActions?.isLoading != true,
                                         modifier = Modifier.height(36.dp).weight(1f),
                                         shape = RoundedCornerShape(100.dp),
-                                        color = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                                        color =
+                                            if (glass) {
+                                                MaterialTheme.colorScheme.primary.copy(
+                                                    alpha = 0.32f,
+                                                )
+                                            } else {
+                                                MaterialTheme.colorScheme.primary
+                                            },
+                                        contentColor =
+                                            if (glass) {
+                                                MaterialTheme.colorScheme.onSurface
+                                            } else {
+                                                MaterialTheme.colorScheme.onPrimary
+                                            },
+                                        border = if (glass) glassCardBorder() else null,
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
@@ -1712,13 +1780,24 @@ private fun TopResultCard(
                                         enabled = canSave,
                                         modifier = Modifier.height(36.dp).weight(1f),
                                         shape = RoundedCornerShape(100.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        color =
+                                            if (glass) {
+                                                glassCardColor(
+                                                    MaterialTheme.colorScheme.surfaceVariant,
+                                                )
+                                            } else {
+                                                MaterialTheme.colorScheme.surfaceVariant
+                                            },
                                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                         border =
-                                            androidx.compose.foundation.BorderStroke(
-                                                1.dp,
-                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                            ),
+                                            if (glass) {
+                                                glassCardBorder()
+                                            } else {
+                                                androidx.compose.foundation.BorderStroke(
+                                                    1.dp,
+                                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                                )
+                                            },
                                     ) {
                                         Row(
                                             modifier = Modifier.fillMaxSize(),
@@ -1859,7 +1938,7 @@ private fun TopResultItem(
             }
         }
 
-        IconButton(modifier = Modifier.navigationPopupSource(), onClick = onMenuClick, shapes = IconButtonDefaults.shapes()) {
+        LiquidGlassIconButton(modifier = Modifier.navigationPopupSource(), onClick = onMenuClick) {
             Icon(
                 imageVector = MetrolistIcons.Default.MoreVert,
                 contentDescription = stringResource(Res.string.more_options),

@@ -22,13 +22,9 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -71,9 +67,13 @@ import com.metrolist.shared.model.homeSectionLayout
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.GenreCard
+import com.metrolist.shared.ui.components.LiquidGlassCompactButton
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
+import com.metrolist.shared.ui.components.appPageBackground
 import com.metrolist.shared.ui.components.images.ImageLoadingPlaceholder
 import com.metrolist.shared.ui.components.rememberItemPlayback
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -118,6 +118,7 @@ fun BrowseContent(
         page.sections.any { it.items.isNotEmpty() } && page.sections.all { section -> section.items.all { it is BrowseItem } }
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = appPageBackground(MaterialTheme.colorScheme.background),
         topBar = {
             TwoRowsTopAppBar(
                 expandedHeight = 128.dp,
@@ -144,7 +145,7 @@ fun BrowseContent(
                 },
                 navigationIcon = {
                     if (onBackClick != null) {
-                        IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
+                        LiquidGlassIconButton(onClick = onBackClick) {
                             Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                         }
                     }
@@ -168,7 +169,7 @@ fun BrowseContent(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(error, color = MaterialTheme.colorScheme.error)
-                    Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
+                    LiquidGlassCompactButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
                 }
             }
 
@@ -290,30 +291,57 @@ fun BrowseContent(
                                     span = { _, _ -> GridItemSpan(maxLineSpan) },
                                     contentType = { _, _ -> "category_row" },
                                 ) { row, items ->
-                                    Row(
+                                    Box(
                                         Modifier
                                             .fillMaxWidth()
-                                            .padding(
-                                                horizontal = if (categoriesOnly) 6.dp else 22.dp,
-                                            ).padding(bottom = if (isDesktop) 0.dp else 3.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(if (isDesktop) GridTileSpacing else 3.dp),
+                                            .padding(horizontal = if (categoriesOnly) 6.dp else 22.dp)
+                                            .padding(bottom = if (isDesktop) 0.dp else 3.dp),
                                     ) {
-                                        items.forEachIndexed { column, item ->
-                                            val lastRow = row == categoryRows.lastIndex
-                                            GenreCard(
-                                                title = item.title,
-                                                onClick = { onItemClick(item, songs) },
-                                                shape =
+                                        // One static source per visible row, not one renderer per tile.
+                                        // On phones the final single tile occupies only half the row.
+                                        if (isDesktop || items.size == categoryColumns) {
+                                            LocalThemeGlassBackdrop.current?.Background(
+                                                radius = 5.dp,
+                                                modifier = Modifier.matchParentSize(),
+                                            )
+                                        }
+                                        Row(
+                                            Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(if (isDesktop) GridTileSpacing else 3.dp),
+                                        ) {
+                                            items.forEachIndexed { column, item ->
+                                                val lastRow = row == categoryRows.lastIndex
+                                                val shape =
                                                     RoundedCornerShape(
                                                         topStart = if (row == 0 && column == 0) 12.dp else 5.dp,
                                                         topEnd = if (row == 0 && column == items.lastIndex) 12.dp else 5.dp,
                                                         bottomStart = if (lastRow && column == 0) 12.dp else 5.dp,
                                                         bottomEnd = if (lastRow && column == items.lastIndex) 12.dp else 5.dp,
-                                                    ),
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                                    )
+                                                if (!isDesktop && items.size == 1) {
+                                                    Box(Modifier.weight(1f)) {
+                                                        LocalThemeGlassBackdrop.current?.Background(
+                                                            radius = 5.dp,
+                                                            modifier = Modifier.matchParentSize(),
+                                                        )
+                                                        GenreCard(
+                                                            title = item.title,
+                                                            onClick = { onItemClick(item, songs) },
+                                                            shape = shape,
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                        )
+                                                    }
+                                                } else {
+                                                    GenreCard(
+                                                        title = item.title,
+                                                        onClick = { onItemClick(item, songs) },
+                                                        shape = shape,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
+                                            }
+                                            if (!isDesktop && items.size == 1) Spacer(Modifier.weight(1f))
                                         }
-                                        if (!isDesktop && items.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             } else {
@@ -393,7 +421,7 @@ fun BrowseContent(
                             item(key = "browse_error", span = { GridItemSpan(maxLineSpan) }) {
                                 Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(error, color = MaterialTheme.colorScheme.error)
-                                    Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
+                                    LiquidGlassCompactButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
                                 }
                             }
                         }
@@ -421,7 +449,7 @@ private fun LoadMore(
     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
         when {
             isLoadingMore -> ContainedLoadingIndicator()
-            error != null -> Button(onClick = onRetry, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
+            error != null -> LiquidGlassCompactButton(onClick = onRetry) { Text(stringResource(Res.string.retry)) }
         }
     }
 }

@@ -10,6 +10,8 @@ import android.content.res.Configuration
 import android.nfc.NfcAdapter
 import android.os.Build
 import android.provider.MediaStore
+import android.view.View
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.core.animateFloatAsState
@@ -50,19 +52,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -134,6 +131,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.zIndex
@@ -181,9 +179,13 @@ import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
+import com.metrolist.android.recap.RecapScreen
+import com.metrolist.android.streak.StreakCelebrationPresenter
+import com.metrolist.android.streak.StreakScreen
 import com.metrolist.android.ui.component.BottomSheetMenu
 import com.metrolist.android.ui.component.FloatingTopAppBar
 import com.metrolist.android.ui.component.LocalMenuState
+import com.metrolist.android.ui.component.LocalTabContentTopPadding
 import com.metrolist.android.ui.component.MenuState
 import com.metrolist.android.ui.component.TabTopBarHeight
 import com.metrolist.android.ui.component.TopBarIconButton
@@ -196,20 +198,26 @@ import com.metrolist.android.ui.components.calculateMiniPlayerInsets
 import com.metrolist.android.ui.components.calculateNavigationContentInset
 import com.metrolist.android.ui.components.shouldUseDesktopCaption
 import com.metrolist.android.ui.components.shouldUseDesktopMiniPlayer
+import com.metrolist.android.ui.glass.QweBackdropSource
+import com.metrolist.android.ui.glass.QweThemeGlassBackdrop
+import com.metrolist.android.ui.glass.cacheSheetContentOffscreen
+import com.metrolist.android.ui.glass.hideBackdropHost
+import com.metrolist.android.ui.glass.rememberQweGlassAvailable
 import com.metrolist.android.ui.player.AndroidPlayerPlatform
+import com.metrolist.android.ui.player.GeneralVideoPlayer
+import com.metrolist.android.ui.player.MusicShareRequest
+import com.metrolist.android.ui.player.MusicShareSurface
 import com.metrolist.android.ui.player.MusicVideoSurface
 import com.metrolist.android.ui.player.PictureInPictureHelper
+import com.metrolist.android.ui.player.renderMusicSharePoster
 import com.metrolist.android.ui.screens.AboutArtistScreen
 import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreenHost
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
 import com.metrolist.android.ui.screens.BrowseScreen
 import com.metrolist.android.ui.screens.DownloadsScreen
+import com.metrolist.android.ui.screens.ExperimentalVideoScreen
 import com.metrolist.android.ui.screens.HistoryScreen
-import com.metrolist.android.recap.RecapScreen
-import com.metrolist.android.streak.StreakScreen
-import com.metrolist.android.streak.StreakCelebrationPresenter
-import com.metrolist.android.ui.screens.ProfileScreen
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
@@ -217,6 +225,7 @@ import com.metrolist.android.ui.screens.LibraryScreen
 import com.metrolist.android.ui.screens.LoginScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
 import com.metrolist.android.ui.screens.PodcastScreen
+import com.metrolist.android.ui.screens.ProfileScreen
 import com.metrolist.android.ui.screens.RecognitionHistoryScreen
 import com.metrolist.android.ui.screens.RecognitionScreen
 import com.metrolist.android.ui.screens.SearchScreen
@@ -246,6 +255,7 @@ import com.metrolist.android.update.AppUpdateState
 import com.metrolist.android.update.GitHubRelease
 import com.metrolist.android.utils.isAndroidAutomotive
 import com.metrolist.android.utils.isAndroidTv
+import com.metrolist.android.utils.shareImage
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
 import com.metrolist.android.viewmodels.PlaybackViewModel
@@ -287,8 +297,15 @@ import com.metrolist.shared.generated.resources.mysterious_fourth_tab
 import com.metrolist.shared.generated.resources.mysterious_fourth_tab_description
 import com.metrolist.shared.generated.resources.offline_mode
 import com.metrolist.shared.generated.resources.play
+import com.metrolist.shared.generated.resources.player_share_style_blur
+import com.metrolist.shared.generated.resources.player_share_style_clear
+import com.metrolist.shared.generated.resources.player_share_style_flat
+import com.metrolist.shared.generated.resources.player_share_style_frosted
+import com.metrolist.shared.generated.resources.player_share_style_title
 import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.search
+import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.statistics_share_failed
 import com.metrolist.shared.generated.resources.update_pending
 import com.metrolist.shared.generated.resources.updates_action
 import com.metrolist.shared.generated.resources.updates_available_message
@@ -317,19 +334,24 @@ import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.BottomSheet
 import com.metrolist.shared.ui.components.DISMISSED_ANCHOR
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
+import com.metrolist.shared.ui.components.LiquidGlassCompactButton
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.LocalAppBackgroundVisible
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.UnavailableSongSnackbar
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.lyrics.LyricsTranslationSnackbar
-import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -347,18 +369,16 @@ import com.metrolist.shared.ui.navigation.AdaptiveFormFactor
 import com.metrolist.shared.ui.navigation.AdaptiveWidthBreakpoint
 import com.metrolist.shared.ui.navigation.AlbumSeed
 import com.metrolist.shared.ui.navigation.DesktopContentMaxWidth
+import com.metrolist.shared.ui.navigation.GlassScrollMotion
 import com.metrolist.shared.ui.navigation.LocalAlbumArtworkSource
 import com.metrolist.shared.ui.navigation.LocalContentObscured
-import com.metrolist.shared.ui.navigation.LocalFloatingNavBar
-import com.metrolist.shared.ui.navigation.LocalGlassNavbarBottomOffset
 import com.metrolist.shared.ui.navigation.LocalExpandGlassNavigation
-import com.metrolist.shared.ui.navigation.LocalGlassMotionAllowed
+import com.metrolist.shared.ui.navigation.LocalFloatingNavBar
 import com.metrolist.shared.ui.navigation.LocalGlassBubbleAllowed
-import com.metrolist.shared.ui.navigation.glassMorphNavbarBottomOffset
-import com.metrolist.shared.ui.navigation.glassMorphPlayerDown
-import com.metrolist.shared.ui.navigation.glassMorphPlayerStart
-import com.metrolist.shared.ui.navigation.LocalGlassNavigationMorphProgress
+import com.metrolist.shared.ui.navigation.LocalGlassMotionAllowed
+import com.metrolist.shared.ui.navigation.LocalGlassNavbarBottomOffset
 import com.metrolist.shared.ui.navigation.LocalGlassNavigationEnabled
+import com.metrolist.shared.ui.navigation.LocalGlassNavigationMorphProgress
 import com.metrolist.shared.ui.navigation.LocalGlassNavigationState
 import com.metrolist.shared.ui.navigation.LocalNavVisibilityScope
 import com.metrolist.shared.ui.navigation.LocalNavigationContainerState
@@ -369,11 +389,16 @@ import com.metrolist.shared.ui.navigation.NavigationDestination
 import com.metrolist.shared.ui.navigation.Navigator
 import com.metrolist.shared.ui.navigation.Screen
 import com.metrolist.shared.ui.navigation.currentAdaptiveLayout
+import com.metrolist.shared.ui.navigation.glassMorphNavbarBottomOffset
+import com.metrolist.shared.ui.navigation.glassMorphPlayerDown
+import com.metrolist.shared.ui.navigation.glassMorphPlayerStart
+import com.metrolist.shared.ui.navigation.glassNavigationMotionAllowed
 import com.metrolist.shared.ui.navigation.isNavigationBar
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.navigation.rememberNavigationMotion
 import com.metrolist.shared.ui.navigation.rememberNavigationState
 import com.metrolist.shared.ui.navigation.toEntries
+import com.metrolist.shared.ui.navigation.updateGlassScrollMotion
 import com.metrolist.shared.ui.navigation.visibleSidebarScreens
 import com.metrolist.shared.ui.navigation.withPointerInput
 import com.metrolist.shared.ui.playback.LocalPlaybackController
@@ -396,6 +421,9 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -495,6 +523,8 @@ fun MetrolistApp(
         pureBlack = pureBlack,
     ) {
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
+        val backgroundUri = Settings.shared.androidAppBackgroundUri
+        var backgroundImageReady by remember(backgroundUri) { mutableStateOf(false) }
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
@@ -551,18 +581,17 @@ fun MetrolistApp(
                 title = { Text(stringResource(Res.string.youtube_session_expired_title)) },
                 text = { Text(stringResource(Res.string.youtube_session_expired_message)) },
                 confirmButton = {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = {
                             YouTubeSessionState.dismissExpiredSessionNotice()
                             navigator.navigate(Screen.Login)
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.action_login))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice, shapes = ButtonDefaults.shapes()) {
+                    LiquidGlassTextButton(onClick = YouTubeSessionState::dismissExpiredSessionNotice) {
                         Text(stringResource(Res.string.action_not_now))
                     }
                 },
@@ -574,18 +603,17 @@ fun MetrolistApp(
                 title = { Text(stringResource(Res.string.lastfm_session_expired_title)) },
                 text = { Text(stringResource(Res.string.lastfm_session_expired_description)) },
                 confirmButton = {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = {
                             ScrobbleSessions.dismissLastFmExpiredNotice()
                             navigator.navigate(Screen.LastFm)
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.action_login))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = ScrobbleSessions::dismissLastFmExpiredNotice, shapes = ButtonDefaults.shapes()) {
+                    LiquidGlassTextButton(onClick = ScrobbleSessions::dismissLastFmExpiredNotice) {
                         Text(stringResource(Res.string.action_not_now))
                     }
                 },
@@ -679,19 +707,18 @@ fun MetrolistApp(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = {
                             updatePrompt = null
                             navigator.navigate(Screen.UpdateDetails)
                             updateScope.launch { AppUpdateManager.download(context, release) }
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.updates_action))
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { updatePrompt = null }, shapes = ButtonDefaults.shapes()) {
+                    LiquidGlassTextButton(onClick = { updatePrompt = null }) {
                         Text(stringResource(Res.string.action_not_now))
                     }
                 },
@@ -821,21 +848,29 @@ fun MetrolistApp(
         val useNavigationRail = !navigationSuiteType.isNavigationBar
         // Hiding navigation must not move the retained lookahead tree between scaffolds.
         val useGlass =
-            Settings.shared.glassNavigation && !useDesktopUi && !usesDirectionalNavigation && navigationSuiteType.isNavigationBar
+            (Settings.shared.glassNavigation || Settings.shared.liquidGlassTheme) &&
+                !useDesktopUi && !usesDirectionalNavigation && navigationSuiteType.isNavigationBar
         val useGlassNavigation = useGlass && Settings.shared.glassNavbar
         val useGlassMiniPlayer = useGlass && Settings.shared.glassMiniPlayer
         val useFloatingNavBar =
             (Settings.shared.floatingNavBar || useGlassNavigation) && !useDesktopUi && !usesDirectionalNavigation &&
                 navigationSuiteType.isNavigationBar
         val hazeState = rememberHazeState()
-        val canBlurGlass = remember(context) {
-            Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2 &&
+        val canBlurGlass =
+            remember(context) {
+                Build.VERSION.SDK_INT > Build.VERSION_CODES.S_V2 &&
+                    !(context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
+            }
+        val useGlasmio =
+            useGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !Settings.shared.glassLightMode &&
                 !(context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
-        }
-        val glassBackdrop = if (useGlass && canBlurGlass && !Settings.shared.glassLightMode) hazeState else null
+        val glasmioBackdrop = if (useGlasmio) rememberLayerBackdrop() else null
+        // A single recording source: do not also capture the Haze backdrop when Glasmio is active.
+        val glassBackdrop = if (useGlass && !useGlasmio && canBlurGlass && !Settings.shared.glassLightMode) hazeState else null
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
-        val shouldShowMiniPlayer = hasMedia
+        // Recap owns its own preview controls; hide the mini player without altering playback.
+        val shouldShowMiniPlayer = hasMedia && currentRoute != Screen.Recap
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
@@ -843,8 +878,11 @@ fun MetrolistApp(
         val shouldShowTopBar =
             navigationState.topLevelRoute in topLevelScreens && currentRoute in topLevelScreens
 
-        val useGlassTopBar = useGlass && Settings.shared.glassTopBar && !hasDesktopCaption
+        val useGlassTopBar = useGlass && (Settings.shared.liquidGlassTheme || Settings.shared.glassTopBar) && !hasDesktopCaption
         val useFloatingTopBar = (Settings.shared.floatingTopBar || useGlassTopBar) && !hasDesktopCaption
+        // Resolve status-bar clearance before Scaffold consumes insets for the content subtree.
+        val screenTopInset = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+        val screenTopPadding = screenTopInset + if (shouldShowTopBar) TabTopBarHeight else 0.dp
         val topAppBarScrollBehavior = appBarScrollBehavior()
         val selectedRailFocusRequester = remember { FocusRequester() }
         val contentFocusRequester = remember { FocusRequester() }
@@ -874,34 +912,83 @@ fun MetrolistApp(
         val navigationBarBottomPadding = WindowInsets.navigationBarsIgnoringVisibility.asPaddingValues().calculateBottomPadding()
         val density = LocalDensity.current
         var glassNavigationCollapsed by remember { mutableStateOf(false) }
-        val glassScrollThreshold = with(density) { 24.dp.toPx() }
-        val glassScrollConnection = remember(useGlassNavigation, glassScrollThreshold) {
-            object : NestedScrollConnection {
-                private var accumulated = 0f
-                override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                    if (!useGlassNavigation || source != NestedScrollSource.UserInput) return Offset.Zero
-                    if (available.y == 0f) return Offset.Zero
-                    if (accumulated * available.y < 0f) accumulated = 0f
-                    accumulated += available.y
-                    if (kotlin.math.abs(accumulated) >= glassScrollThreshold) {
-                        glassNavigationCollapsed = accumulated < 0f
-                        accumulated = 0f
+        val glassScrollThreshold = with(density) { 64.dp.toPx() }
+        val glassScrollConnection =
+            remember(useGlassNavigation, glassScrollThreshold, currentRoute) {
+                object : NestedScrollConnection {
+                    private var motion = GlassScrollMotion()
+                    private var userScrolled = false
+                    private var flinging = false
+
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource,
+                    ): Offset {
+                        if (!useGlassNavigation) return Offset.Zero
+                        if (source == NestedScrollSource.UserInput) userScrolled = true
+                        if (source != NestedScrollSource.UserInput && !flinging) return Offset.Zero
+                        motion =
+                            updateGlassScrollMotion(
+                                motion.copy(compact = glassNavigationCollapsed),
+                                consumedY = consumed.y,
+                                availableY = available.y,
+                                threshold = glassScrollThreshold,
+                            )
+                        glassNavigationCollapsed = motion.compact
+                        return Offset.Zero
                     }
-                    return Offset.Zero
+
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        flinging = userScrolled && available.y != 0f
+                        return Velocity.Zero
+                    }
+
+                    override suspend fun onPostFling(
+                        consumed: Velocity,
+                        available: Velocity,
+                    ): Velocity {
+                        flinging = false
+                        userScrolled = false
+                        return Velocity.Zero
+                    }
                 }
             }
-        }
         LaunchedEffect(useGlassNavigation, currentRoute) { glassNavigationCollapsed = false }
         val appLifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
-        val glassSystemMotionAllowed = remember(context, appLifecycleState) {
-            android.provider.Settings.Global.getFloat(
-                context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
-            ) > 0f
-        }
+        val glassSystemMotionAllowed =
+            remember(context, appLifecycleState) {
+                android.provider.Settings.Global.getFloat(
+                    context.contentResolver,
+                    android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f,
+                ) > 0f
+            }
+        val glassDeviceMotionAllowed =
+            remember(context) {
+                Build.VERSION.SDK_INT > Build.VERSION_CODES.R &&
+                    !(context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice
+            }
+        val glassMotionAllowed =
+            glassNavigationMotionAllowed(
+                systemAllowed = glassSystemMotionAllowed,
+                deviceAllowed = glassDeviceMotionAllowed,
+                visible = appLifecycleState.isAtLeast(Lifecycle.State.RESUMED),
+                lightMode = Settings.shared.glassLightMode,
+                motionEnabled = Settings.shared.glassNavbarMotion != "OFF",
+            )
         val glassMorphTarget = if (useGlassNavigation && shouldShowNavigationBar && glassNavigationCollapsed) 1f else 0f
-        val glassMorphProgress = if (glassSystemMotionAllowed && Settings.shared.glassNavbarMotion != "OFF") {
-            animateFloatAsState(glassMorphTarget, spring(dampingRatio = 0.9f, stiffness = 700f), label = "glassNavigationMorph").value.coerceIn(0f, 1f)
-        } else glassMorphTarget
+        val glassMorphProgress =
+            if (glassMotionAllowed) {
+                animateFloatAsState(
+                    glassMorphTarget,
+                    // Glasmio's compact transition response, without its refraction renderer.
+                    spring(dampingRatio = 0.8f, stiffness = 438.65f),
+                    label = "glassNavigationMorph",
+                ).value.coerceIn(0f, 1f)
+            } else {
+                glassMorphTarget
+            }
         var navigationBarContentInset by remember(navigationSuiteType, useFloatingNavBar) { mutableStateOf(0.dp) }
         var floatingNavBarHeight by remember(navigationSuiteType, useFloatingNavBar) { mutableStateOf(0.dp) }
         val safeBottomPadding =
@@ -917,8 +1004,10 @@ fun MetrolistApp(
                 label = "navigationVisibility",
             )
         val hasBottomNavigation = navigationSuiteType.isNavigationBar
-        val isExpressiveMiniPlayer = !useGlassMiniPlayer && Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopMiniPlayer
-        val isModernMiniPlayer = (useGlassMiniPlayer || Settings.shared.miniPlayerType == MiniPlayerType.MODERN) && !useDesktopMiniPlayer
+        val isExpressiveMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopMiniPlayer
+        val isModernMiniPlayer =
+            !isExpressiveMiniPlayer && (useGlassMiniPlayer || Settings.shared.miniPlayerType == MiniPlayerType.MODERN) &&
+                !useDesktopMiniPlayer
         val miniPlayerBottomSpacing =
             when {
                 isExpressiveMiniPlayer -> ModernMiniPlayerBottomSpacing
@@ -943,12 +1032,24 @@ fun MetrolistApp(
             } else {
                 MiniPlayerHeight
             }
-        val glassPlayerBelow = useGlassNavigation && useGlassMiniPlayer && Settings.shared.glassPlayerBelow && shouldRenderMiniPlayer && shouldShowNavigationBar
-        val glassMorphPlayer = useGlassNavigation && useGlassMiniPlayer && shouldRenderMiniPlayer && shouldShowNavigationBar && LocalConfiguration.current.screenWidthDp >= 280
+        val glassPlayerBelow =
+            useGlassNavigation && useGlassMiniPlayer && Settings.shared.glassPlayerBelow && shouldRenderMiniPlayer &&
+                shouldShowNavigationBar
+        val glassMorphPlayer =
+            useGlassNavigation && useGlassMiniPlayer && shouldRenderMiniPlayer && shouldShowNavigationBar &&
+                LocalConfiguration.current.screenWidthDp >= 280
         // Keep the bottom-sheet anchor fixed; move only its collapsed header with the same progress as the nav.
-        val glassPlayerMorphDown = if (glassMorphPlayer && !glassPlayerBelow) {
-            glassMorphPlayerDown(navigationBottomInset.value, safeBottomPadding.value, playerBelow = false, progress = glassMorphProgress).dp
-        } else 0.dp
+        val glassPlayerMorphDown =
+            if (glassMorphPlayer && !glassPlayerBelow) {
+                glassMorphPlayerDown(
+                    navigationBottomInset.value,
+                    safeBottomPadding.value,
+                    playerBelow = false,
+                    progress = glassMorphProgress,
+                ).dp
+            } else {
+                0.dp
+            }
         val miniPlayerInsets =
             calculateMiniPlayerInsets(
                 systemBottomInset = if (shouldRenderMiniPlayer) safeBottomPadding else navigationBarBottomPadding,
@@ -1065,7 +1166,7 @@ fun MetrolistApp(
                 val accountThumbnail = authManager.accountThumbnail
                 val updatePending = stringResource(Res.string.update_pending)
                 Box {
-                    IconButton(
+                    LiquidGlassIconButton(
                         onClick = { showAccountMenu = true },
                         modifier =
                             (
@@ -1079,7 +1180,6 @@ fun MetrolistApp(
                                 scale = 1.08f,
                                 bringIntoView = false,
                             ).navigationPopupSource(),
-                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         TopBarProfileAvatar(
                             accountName = accountName,
@@ -1114,10 +1214,9 @@ fun MetrolistApp(
                     BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         if (currentRoute != Screen.Search) {
                             if (maxWidth < 240.dp) {
-                                IconButton(
+                                LiquidGlassIconButton(
                                     onClick = { navigator.navigateToRoot(Screen.Search) },
                                     modifier = Modifier.size(captionSize).systemGestureExclusion(),
-                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(MetrolistIcons.Outlined.Search, contentDescription = stringResource(Res.string.search))
                                 }
@@ -1181,6 +1280,15 @@ fun MetrolistApp(
                     val floatingActionsBottomInset = remember { derivedStateOf { calculateFloatingActionsBottomInset() } }
                     var focusPlayPauseOnPlayerExpand by remember { mutableStateOf(false) }
                     var pendingOpenPlayer by rememberSaveable { mutableStateOf(false) }
+                    var pendingGeneralVideoId by remember { mutableStateOf<String?>(null) }
+                    LaunchedEffect(pendingGeneralVideoId, currentSong) {
+                        if (pendingGeneralVideoId != null && currentSong?.isGeneralVideo == true &&
+                            currentSong?.id == pendingGeneralVideoId
+                        ) {
+                            playerBottomSheetState.expandSoft()
+                            pendingGeneralVideoId = null
+                        }
+                    }
                     val miniPlayerFocusRequester = remember { FocusRequester() }
                     val youtubeMusicLabel = stringResource(Res.string.youtube_music)
                     val focusManager = LocalFocusManager.current
@@ -1194,9 +1302,40 @@ fun MetrolistApp(
                     }
 
                     val isInPipMode = LocalIsInPipMode.current
+                    // Provide one shared wallpaper source on every route; individual visible
+                    // surfaces choose whether to instantiate a glass renderer.
+                    val themeGlassRequested =
+                        Settings.shared.liquidGlassTheme && !usesDirectionalNavigation && !isInPipMode
+                    val useQweThemeGlass =
+                        rememberQweGlassAvailable(enabled = themeGlassRequested, lightMode = Settings.shared.glassLightMode)
+                    var qweBackdropSource by remember { mutableStateOf<View?>(null) }
+                    var qwePageSource by remember { mutableStateOf<View?>(null) }
+                    val qweThemeBackdrop =
+                        if (useQweThemeGlass) {
+                            qweBackdropSource?.let { source ->
+                                remember(source, backgroundUri, backgroundImageReady, appBackground) {
+                                    QweThemeGlassBackdrop(source, Triple(backgroundUri, backgroundImageReady, appBackground))
+                                }
+                            }
+                        } else {
+                            null
+                        }
+                    // Chrome outside the page may sample its live, separate ComposeView. Page
+                    // surfaces themselves keep the wallpaper source to avoid self-capture.
+                    val qwePageBackdrop =
+                        if (useQweThemeGlass) {
+                            qwePageSource?.let { source ->
+                                remember(source) { QweThemeGlassBackdrop(source, Unit, dynamicSource = true) }
+                            } ?: qweThemeBackdrop
+                        } else {
+                            null
+                        }
                     val contentObscured by remember(playerBottomSheetState) {
                         derivedStateOf { playerBackgroundOpaque && playerBottomSheetState.isSettledExpanded }
                     }
+                    // A live glass surface samples this page as the player moves away. Keep its
+                    // render node populated instead of revealing an empty/black capture for a frame.
+                    val hasLiveGlassSource = useQweThemeGlass || glasmioBackdrop != null || glassBackdrop != null
                     val libraryNeeded =
                         currentRoute == Screen.Library || (currentRoute is Screen.Playlist && isHistoryPlaylistId(currentRoute.id))
                     val libraryActive = libraryNeeded && !contentObscured && !isInPipMode
@@ -1470,18 +1609,23 @@ fun MetrolistApp(
                                 }
                             }
                         CompositionLocalProvider(
+                            LocalAppBackgroundVisible provides backgroundImageReady,
+                            LocalTabContentTopPadding provides screenTopPadding,
+                            LocalThemeGlassBackdrop provides qwePageBackdrop,
                             LocalContentObscured provides (isInPipMode || contentObscured),
                             LocalFloatingNavBar provides useFloatingNavBar,
-                            LocalGlassNavbarBottomOffset provides glassMorphNavbarBottomOffset(
-                                miniPlayerHeight.value, miniPlayerBottomSpacing.value, glassPlayerBelow,
-                                if (glassMorphPlayer) glassMorphProgress else 0f,
-                            ).dp,
+                            LocalGlassNavbarBottomOffset provides
+                                glassMorphNavbarBottomOffset(
+                                    miniPlayerHeight.value,
+                                    miniPlayerBottomSpacing.value,
+                                    glassPlayerBelow,
+                                    if (glassMorphPlayer) glassMorphProgress else 0f,
+                                ).dp,
                             LocalGlassNavigationEnabled provides useGlassNavigation,
                             LocalGlassNavigationMorphProgress provides glassMorphProgress,
-                            LocalGlassMotionAllowed provides glassSystemMotionAllowed,
-                            LocalGlassBubbleAllowed provides (Build.VERSION.SDK_INT > Build.VERSION_CODES.R),
-                            LocalPlayerEffectsAllowed provides (Build.VERSION.SDK_INT > Build.VERSION_CODES.R &&
-                                !(context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isLowRamDevice),
+                            LocalGlassMotionAllowed provides glassMotionAllowed,
+                            LocalGlassBubbleAllowed provides glassDeviceMotionAllowed,
+                            LocalPlayerEffectsAllowed provides glassDeviceMotionAllowed,
                             LocalExpandGlassNavigation provides { glassNavigationCollapsed = false },
                             LocalGlassNavigationState provides glassBackdrop,
                             LocalPlayerExpanded provides isPlayerExpanded,
@@ -1494,7 +1638,8 @@ fun MetrolistApp(
                                 adaptiveLayout = adaptiveLayout,
                                 navigationSuiteType = navigationSuiteType,
                                 navigationVisible = shouldShowNavigationBar,
-                                containerColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface,
+                                glasmioBackdrop = glasmioBackdrop,
+                                containerColor = if (backgroundImageReady) Color.Transparent else appBackground,
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                 onAccountClick = { navigator.navigate(Screen.Profile) },
                                 showAccountInBottomBar = useBottomAccount,
@@ -1521,13 +1666,19 @@ fun MetrolistApp(
                                         .graphicsLayer {
                                             // Cache the static content as a texture during sheet motion to avoid redrawing it each frame.
                                             compositingStrategy =
-                                                if (playerBottomSheetState.progress > 0f && !playerBottomSheetState.isSettledExpanded) {
+                                                if (
+                                                    cacheSheetContentOffscreen(
+                                                        playerBottomSheetState.progress,
+                                                        playerBottomSheetState.isSettledExpanded,
+                                                        hasLiveGlassSource,
+                                                    )
+                                                ) {
                                                     CompositingStrategy.Offscreen
                                                 } else {
                                                     CompositingStrategy.Auto
                                                 }
                                             alpha =
-                                                if (isInPipMode || contentObscured) {
+                                                if (hideBackdropHost(isInPipMode, contentObscured, hasLiveGlassSource)) {
                                                     0f
                                                 } else {
                                                     1f
@@ -1611,6 +1762,7 @@ fun MetrolistApp(
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
                                                             glass = useGlassTopBar,
+                                                            glasmioBackdrop = glasmioBackdrop,
                                                             onClick = { navigator.navigate(Screen.History) },
                                                             modifier =
                                                                 Modifier.tvFocusHighlight(
@@ -1632,6 +1784,7 @@ fun MetrolistApp(
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
                                                             glass = useGlassTopBar,
+                                                            glasmioBackdrop = glasmioBackdrop,
                                                             onClick = { navigator.navigate(Screen.Downloads) },
                                                         ) {
                                                             Icon(
@@ -1644,6 +1797,7 @@ fun MetrolistApp(
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
                                                             glass = useGlassTopBar,
+                                                            glasmioBackdrop = glasmioBackdrop,
                                                             onClick = { navigator.navigate(Screen.Devtools) },
                                                             modifier =
                                                                 Modifier.tvFocusHighlight(
@@ -1663,6 +1817,7 @@ fun MetrolistApp(
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
                                                             glass = useGlassTopBar,
+                                                            glasmioBackdrop = glasmioBackdrop,
                                                             onClick = { navigator.navigate(Screen.ListenTogether) },
                                                             modifier =
                                                                 Modifier.tvFocusHighlight(
@@ -1679,12 +1834,19 @@ fun MetrolistApp(
                                                         }
                                                     }
                                                     if (!hasDesktopCaption && !useBottomAccount) {
-                                                        appAccountButton(if (useFloatingTopBar) Modifier.floatingBarCircle() else Modifier)
+                                                        appAccountButton(
+                                                            if (useFloatingTopBar) {
+                                                                Modifier.floatingBarCircle(useGlassTopBar, glasmioBackdrop)
+                                                            } else {
+                                                                Modifier
+                                                            },
+                                                        )
                                                     }
                                                 }
                                                 if (useFloatingTopBar) {
                                                     FloatingTopAppBar(
                                                         glass = useGlassTopBar,
+                                                        glasmioBackdrop = glasmioBackdrop,
                                                         title = topBarTitle,
                                                         subtitle = topBarSubtitle,
                                                         actions = topBarActions,
@@ -1720,187 +1882,268 @@ fun MetrolistApp(
                                                 }
                                             }
                                         },
-                                        modifier =
-                                            Modifier
-                                                .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
-                                                .nestedScroll(glassScrollConnection),
+                                        // The page's nested-scroll connections live inside its stable ComposeView.
+                                        modifier = Modifier,
                                     ) { scaffoldPadding ->
                                         Box(
                                             Modifier
                                                 .fillMaxSize()
                                                 .then(if (glassBackdrop != null) Modifier.hazeSource(glassBackdrop) else Modifier)
+                                                .then(
+                                                    if (glasmioBackdrop != null) {
+                                                        Modifier.layerBackdrop(glasmioBackdrop)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                )
+                                                // The recorded layer must include the page's opaque base, not only
+                                                // translucent content drawn over the scaffold behind it.
+                                                .background(appBackground)
                                                 .consumeWindowInsets(scaffoldPadding)
                                                 .consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
                                         ) {
-                                            Box(
-                                                modifier =
-                                                    Modifier
-                                                        .fillMaxSize(),
-                                            ) {
-                                                Box(
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxSize()
-                                                            .then(
-                                                                if (!isAndroidTv) {
+                                            val pageContent: @Composable () -> Unit = {
+                                                CompositionLocalProvider(LocalThemeGlassBackdrop provides qweThemeBackdrop) {
+                                                    Box(Modifier.fillMaxSize()) {
+                                                        val pageBackground: @Composable () -> Unit = {
+                                                            Box(Modifier.fillMaxSize().background(appBackground)) {
+                                                                if (backgroundUri.isNotEmpty()) {
+                                                                    CoilAsyncImage(
+                                                                        model = android.net.Uri.parse(backgroundUri),
+                                                                        contentDescription = null,
+                                                                        contentScale = ContentScale.Crop,
+                                                                        onSuccess = { backgroundImageReady = true },
+                                                                        onError = { backgroundImageReady = false },
+                                                                        modifier = Modifier.fillMaxSize(),
+                                                                    )
+                                                                    // Preserve text contrast over arbitrary user-selected photographs.
+                                                                    Box(
+                                                                        Modifier.fillMaxSize().background(
+                                                                            appBackground.copy(alpha = 0.78f),
+                                                                        ),
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                        if (useQweThemeGlass) {
+                                                            QweBackdropSource(
+                                                                onViewChanged = { qweBackdropSource = it },
+                                                                modifier = Modifier.fillMaxSize(),
+                                                                content = pageBackground,
+                                                            )
+                                                        } else {
+                                                            pageBackground()
+                                                        }
+                                                        Box(
+                                                            modifier =
+                                                                Modifier
+                                                                    .fillMaxSize(),
+                                                        ) {
+                                                            Box(
+                                                                modifier =
                                                                     Modifier
-                                                                        .focusProperties { canFocus = !isPlayerExpanded }
-                                                                        .focusGroup()
-                                                                } else {
-                                                                    Modifier
-                                                                },
-                                                            ).focusRequester(contentFocusRequester)
-                                                            .focusRestorer()
-                                                            .then(
-                                                                if (useNavigationRail && shouldShowNavigationBar) {
-                                                                    Modifier.focusProperties {
-                                                                        onExit = {
-                                                                            if (requestedFocusDirection == directionToNavigationRail) {
-                                                                                selectedRailFocusRequester.requestFocus()
+                                                                        .fillMaxSize()
+                                                                        .then(
+                                                                            if (!isAndroidTv) {
+                                                                                Modifier
+                                                                                    .focusProperties { canFocus = !isPlayerExpanded }
+                                                                                    .focusGroup()
+                                                                            } else {
+                                                                                Modifier
+                                                                            },
+                                                                        ).focusRequester(contentFocusRequester)
+                                                                        .focusRestorer()
+                                                                        .then(
+                                                                            if (useNavigationRail && shouldShowNavigationBar) {
+                                                                                Modifier.focusProperties {
+                                                                                    onExit = {
+                                                                                        if (requestedFocusDirection ==
+                                                                                            directionToNavigationRail
+                                                                                        ) {
+                                                                                            selectedRailFocusRequester.requestFocus()
+                                                                                        }
+                                                                                    }
+                                                                                }
+                                                                            } else {
+                                                                                Modifier
+                                                                            },
+                                                                        ).focusGroup(),
+                                                            ) {
+                                                                val navEntryProvider =
+                                                                    remember(
+                                                                        navigator,
+                                                                        authManager,
+                                                                        context,
+                                                                        coroutineScope,
+                                                                        floatingActionsBottomInset,
+                                                                        homeScrollToTopEvents,
+                                                                        libraryScrollToTopEvents,
+                                                                        libraryViewModel,
+                                                                    ) {
+                                                                        getEntryProvider(
+                                                                            navigator,
+                                                                            authManager,
+                                                                            context,
+                                                                            coroutineScope,
+                                                                            { pendingSearchQuery },
+                                                                            { pendingSearchQuery = null },
+                                                                            { pendingRoomCode },
+                                                                            floatingActionsBottomInset,
+                                                                            homeScrollToTopEvents,
+                                                                            libraryScrollToTopEvents,
+                                                                            libraryViewModel,
+                                                                            onSearchResultsVisible = { searchResultsVisible = it },
+                                                                            onVideoSelected = { pendingGeneralVideoId = it },
+                                                                        )
+                                                                    }
+                                                                CompositionLocalProvider(
+                                                                    LocalHostDefaultProvider provides routeHostDefaults,
+                                                                ) {
+                                                                    RootExitBackHandler(
+                                                                        enabled = !navigator.canGoBack && !playerHandlesBack,
+                                                                        onExit = onExitApp,
+                                                                    )
+                                                                    NavSharedTransitionLayout(Modifier.fillMaxSize(), Alignment.TopCenter) {
+                                                                        val onBack: () -> Unit = {
+                                                                            if (navigator.goBack() &&
+                                                                                !navigationState.topLevelRoute.isVisibleNavigationScreen()
+                                                                            ) {
+                                                                                val target = resolveAndPersistStartupScreen()
+                                                                                navigationState.startRoute = target
+                                                                                navigator.navigate(target)
                                                                             }
                                                                         }
+                                                                        val sceneState =
+                                                                            rememberSceneState(
+                                                                                entries =
+                                                                                    navigationState.toEntries(navEntryProvider) {
+                                                                                        listOf(rememberDetailViewModelNavEntryDecorator())
+                                                                                    },
+                                                                                sceneStrategies =
+                                                                                    remember {
+                                                                                        listOf(
+                                                                                            DialogSceneStrategy(),
+                                                                                        )
+                                                                                    },
+                                                                                onBack = onBack,
+                                                                            )
+                                                                        val backState = rememberNavigationEventState(sceneState)
+                                                                        val input = navigationState.containers.input
+                                                                        val backInProgress =
+                                                                            backState.transitionState is
+                                                                                NavigationEventTransitionState.InProgress
+                                                                        SideEffect {
+                                                                            if (backInProgress) {
+                                                                                input.beginBack()
+                                                                            } else {
+                                                                                input.reset()
+                                                                            }
+                                                                        }
+                                                                        NavigationBackHandler(
+                                                                            sceneState = sceneState,
+                                                                            state = backState,
+                                                                            onBackCancelled = { input.cancelBack() },
+                                                                            onBackCompleted = onBack,
+                                                                        )
+                                                                        NavDisplay(
+                                                                            sceneState = sceneState,
+                                                                            navigationEventState = backState,
+                                                                            modifier =
+                                                                                if (useDesktopUi) {
+                                                                                    Modifier
+                                                                                        .widthIn(
+                                                                                            max = DesktopContentMaxWidth,
+                                                                                        ).fillMaxSize()
+                                                                                } else {
+                                                                                    Modifier
+                                                                                },
+                                                                            transitionSpec = {
+                                                                                val source =
+                                                                                    initialState.entries.lastOrNull()?.metadata?.get(
+                                                                                        NAVIGATION_ROUTE_METADATA_KEY,
+                                                                                    ) as? Screen
+                                                                                val destination =
+                                                                                    targetState.entries.lastOrNull()?.metadata?.get(
+                                                                                        NAVIGATION_ROUTE_METADATA_KEY,
+                                                                                    ) as? Screen
+                                                                                navigationMotion.transition(
+                                                                                    navigationState.containers.pagePattern(
+                                                                                        source,
+                                                                                        destination,
+                                                                                    ),
+                                                                                    origin =
+                                                                                        navigationState.containers.pageOrigin(
+                                                                                            destination,
+                                                                                        ),
+                                                                                )
+                                                                            },
+                                                                            popTransitionSpec = {
+                                                                                val source =
+                                                                                    targetState.entries.lastOrNull()?.metadata?.get(
+                                                                                        NAVIGATION_ROUTE_METADATA_KEY,
+                                                                                    ) as? Screen
+                                                                                val destination =
+                                                                                    initialState.entries.lastOrNull()?.metadata?.get(
+                                                                                        NAVIGATION_ROUTE_METADATA_KEY,
+                                                                                    ) as? Screen
+                                                                                navigationMotion.transition(
+                                                                                    navigationState.containers.pagePattern(
+                                                                                        source,
+                                                                                        destination,
+                                                                                    ),
+                                                                                    isPop = true,
+                                                                                    origin =
+                                                                                        navigationState.containers.pageOrigin(
+                                                                                            destination,
+                                                                                        ),
+                                                                                )
+                                                                            },
+                                                                            predictivePopTransitionSpec = {
+                                                                                val source =
+                                                                                    targetState.entries.lastOrNull()?.metadata?.get(
+                                                                                        NAVIGATION_ROUTE_METADATA_KEY,
+                                                                                    ) as? Screen
+                                                                                val destination =
+                                                                                    initialState.entries.lastOrNull()?.metadata?.get(
+                                                                                        NAVIGATION_ROUTE_METADATA_KEY,
+                                                                                    ) as? Screen
+                                                                                navigationMotion.predictiveBackTransition(
+                                                                                    navigationState.containers.pagePattern(
+                                                                                        source,
+                                                                                        destination,
+                                                                                    ),
+                                                                                    navigationState.containers.pageOrigin(destination),
+                                                                                )
+                                                                            },
+                                                                        )
                                                                     }
-                                                                } else {
-                                                                    Modifier
-                                                                },
-                                                            ).focusGroup(),
-                                                ) {
-                                                    val navEntryProvider =
-                                                        remember(
-                                                            navigator,
-                                                            authManager,
-                                                            context,
-                                                            coroutineScope,
-                                                            floatingActionsBottomInset,
-                                                            homeScrollToTopEvents,
-                                                            libraryScrollToTopEvents,
-                                                            libraryViewModel,
-                                                        ) {
-                                                            getEntryProvider(
-                                                                navigator,
-                                                                authManager,
-                                                                context,
-                                                                coroutineScope,
-                                                                { pendingSearchQuery },
-                                                                { pendingSearchQuery = null },
-                                                                { pendingRoomCode },
-                                                                floatingActionsBottomInset,
-                                                                homeScrollToTopEvents,
-                                                                libraryScrollToTopEvents,
-                                                                libraryViewModel,
-                                                                onSearchResultsVisible = { searchResultsVisible = it },
-                                                            )
-                                                        }
-                                                    CompositionLocalProvider(LocalHostDefaultProvider provides routeHostDefaults) {
-                                                        RootExitBackHandler(
-                                                            enabled = !navigator.canGoBack && !playerHandlesBack,
-                                                            onExit = onExitApp,
-                                                        )
-                                                        NavSharedTransitionLayout(Modifier.fillMaxSize(), Alignment.TopCenter) {
-                                                            val onBack: () -> Unit = {
-                                                                if (navigator.goBack() &&
-                                                                    !navigationState.topLevelRoute.isVisibleNavigationScreen()
-                                                                ) {
-                                                                    val target = resolveAndPersistStartupScreen()
-                                                                    navigationState.startRoute = target
-                                                                    navigator.navigate(target)
                                                                 }
                                                             }
-                                                            val sceneState =
-                                                                rememberSceneState(
-                                                                    entries =
-                                                                        navigationState.toEntries(navEntryProvider) {
-                                                                            listOf(rememberDetailViewModelNavEntryDecorator())
-                                                                        },
-                                                                    sceneStrategies = remember { listOf(DialogSceneStrategy()) },
-                                                                    onBack = onBack,
-                                                                )
-                                                            val backState = rememberNavigationEventState(sceneState)
-                                                            val input = navigationState.containers.input
-                                                            val backInProgress =
-                                                                backState.transitionState is NavigationEventTransitionState.InProgress
-                                                            SideEffect {
-                                                                if (backInProgress) {
-                                                                    input.beginBack()
-                                                                } else {
-                                                                    input.reset()
-                                                                }
-                                                            }
-                                                            NavigationBackHandler(
-                                                                sceneState = sceneState,
-                                                                state = backState,
-                                                                onBackCancelled = { input.cancelBack() },
-                                                                onBackCompleted = onBack,
-                                                            )
-                                                            NavDisplay(
-                                                                sceneState = sceneState,
-                                                                navigationEventState = backState,
-                                                                modifier =
-                                                                    if (useDesktopUi) {
-                                                                        Modifier
-                                                                            .widthIn(
-                                                                                max = DesktopContentMaxWidth,
-                                                                            ).fillMaxSize()
-                                                                    } else {
-                                                                        Modifier
-                                                                    },
-                                                                transitionSpec = {
-                                                                    val source =
-                                                                        initialState.entries.lastOrNull()?.metadata?.get(
-                                                                            NAVIGATION_ROUTE_METADATA_KEY,
-                                                                        ) as? Screen
-                                                                    val destination =
-                                                                        targetState.entries.lastOrNull()?.metadata?.get(
-                                                                            NAVIGATION_ROUTE_METADATA_KEY,
-                                                                        ) as? Screen
-                                                                    navigationMotion.transition(
-                                                                        navigationState.containers.pagePattern(source, destination),
-                                                                        origin = navigationState.containers.pageOrigin(destination),
-                                                                    )
-                                                                },
-                                                                popTransitionSpec = {
-                                                                    val source =
-                                                                        targetState.entries.lastOrNull()?.metadata?.get(
-                                                                            NAVIGATION_ROUTE_METADATA_KEY,
-                                                                        ) as? Screen
-                                                                    val destination =
-                                                                        initialState.entries.lastOrNull()?.metadata?.get(
-                                                                            NAVIGATION_ROUTE_METADATA_KEY,
-                                                                        ) as? Screen
-                                                                    navigationMotion.transition(
-                                                                        navigationState.containers.pagePattern(source, destination),
-                                                                        isPop = true,
-                                                                        origin = navigationState.containers.pageOrigin(destination),
-                                                                    )
-                                                                },
-                                                                predictivePopTransitionSpec = {
-                                                                    val source =
-                                                                        targetState.entries.lastOrNull()?.metadata?.get(
-                                                                            NAVIGATION_ROUTE_METADATA_KEY,
-                                                                        ) as? Screen
-                                                                    val destination =
-                                                                        initialState.entries.lastOrNull()?.metadata?.get(
-                                                                            NAVIGATION_ROUTE_METADATA_KEY,
-                                                                        ) as? Screen
-                                                                    navigationMotion.predictiveBackTransition(
-                                                                        navigationState.containers.pagePattern(source, destination),
-                                                                        navigationState.containers.pageOrigin(destination),
-                                                                    )
-                                                                },
-                                                            )
                                                         }
                                                     }
                                                 }
+                                            }
+                                            // Keep navigation's composition alive when glass is toggled. Swapping
+                                            // between a ComposeView and direct content disposes the route tree.
+                                            QweBackdropSource(
+                                                onViewChanged = { qwePageSource = it },
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentModifier =
+                                                    Modifier
+                                                        .fillMaxSize()
+                                                        .nestedScroll(topAppBarScrollBehavior.nestedScrollConnection)
+                                                        .nestedScroll(glassScrollConnection),
+                                                content = pageContent,
+                                            )
 
-                                                installedReleaseNotes?.let { release ->
-                                                    ReleaseNotesSheet(
-                                                        release = release,
-                                                        onDismiss = {
-                                                            installedReleaseNotes = null
-                                                            AppUpdateManager.clearPendingRelease()
-                                                        },
-                                                    )
-                                                }
+                                            installedReleaseNotes?.let { release ->
+                                                ReleaseNotesSheet(
+                                                    release = release,
+                                                    onDismiss = {
+                                                        installedReleaseNotes = null
+                                                        AppUpdateManager.clearPendingRelease()
+                                                    },
+                                                )
                                             }
                                         }
                                     }
@@ -1979,6 +2222,7 @@ fun MetrolistApp(
                                         useDesktopLayout = useDesktopMiniPlayer,
                                         glassEnabled = useGlassMiniPlayer,
                                         glassState = if (useGlassMiniPlayer) glassBackdrop else null,
+                                        glasmioBackdrop = if (useGlassMiniPlayer) glasmioBackdrop else null,
                                         onExpand = {
                                             focusManager.clearFocus(force = true)
                                             keyboardController?.hide()
@@ -2013,7 +2257,15 @@ fun MetrolistApp(
                                                     }
                                                 }.layout { measurable, constraints ->
                                                     val availableDp = with(density) { constraints.maxWidth.toDp().value }
-                                                    val morphInset = if (glassMorphPlayer) glassMorphPlayerStart(availableDp, glassMorphProgress).dp else 0.dp
+                                                    val morphInset =
+                                                        if (glassMorphPlayer) {
+                                                            glassMorphPlayerStart(
+                                                                availableDp,
+                                                                glassMorphProgress,
+                                                            ).dp
+                                                        } else {
+                                                            0.dp
+                                                        }
                                                     val start = (miniPlayerRailPadding() + morphInset).roundToPx()
                                                     val down = glassPlayerMorphDown.roundToPx()
                                                     val child = measurable.measure(constraints.offset(horizontal = -start))
@@ -2024,45 +2276,111 @@ fun MetrolistApp(
                             },
                         ) {
                             val playerLifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
-                            PlayerScreen(
-                                isScreenVisible = playerLifecycleState.isAtLeast(Lifecycle.State.STARTED),
-                                viewModel = playerViewModel,
-                                bottomSheetState = playerBottomSheetState,
-                                requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
-                                onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
-                                onLyricsVisibleChange = { lyricsVisible = it },
-                                onClose = {
-                                    playerBottomSheetState.collapseSoft()
-                                    if (usesDirectionalNavigation) {
-                                        coroutineScope.launch {
-                                            delay(250.milliseconds)
-                                            runCatching { miniPlayerFocusRequester.requestFocus() }
+                            val sharePlayerLabel = stringResource(Res.string.share)
+                            val sharePlayerError = stringResource(Res.string.statistics_share_failed)
+                            var pendingPlayerShare by remember { mutableStateOf<MusicShareRequest?>(null) }
+                            pendingPlayerShare?.let { request ->
+                                AlertDialog(
+                                    onDismissRequest = { pendingPlayerShare = null },
+                                    title = { Text(stringResource(Res.string.player_share_style_title)) },
+                                    text = {
+                                        Column(Modifier.fillMaxWidth()) {
+                                            MusicShareSurface.entries.forEach { surface ->
+                                                val label =
+                                                    when (surface) {
+                                                        MusicShareSurface.BLUR -> Res.string.player_share_style_blur
+                                                        MusicShareSurface.CLEAR -> Res.string.player_share_style_clear
+                                                        MusicShareSurface.FLAT -> Res.string.player_share_style_flat
+                                                        MusicShareSurface.FROSTED -> Res.string.player_share_style_frosted
+                                                    }
+                                                LiquidGlassTextButton(onClick = {
+                                                    pendingPlayerShare = null
+                                                    coroutineScope.launch {
+                                                        try {
+                                                            val image =
+                                                                renderMusicSharePoster(
+                                                                    context,
+                                                                    request.song,
+                                                                    request.positionMs,
+                                                                    request.durationMs,
+                                                                    request.playing,
+                                                                    surface,
+                                                                )
+                                                            shareImage(context, image, sharePlayerLabel)
+                                                        } catch (error: CancellationException) {
+                                                            throw error
+                                                        } catch (_: Exception) {
+                                                            Toast.makeText(context, sharePlayerError, Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    }
+                                                }) { Text(stringResource(label)) }
+                                            }
                                         }
-                                    }
-                                },
-                                onNavigateToAlbum = { albumId ->
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.Album(albumId))
-                                },
-                                onNavigateToArtist = { artistId ->
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.Artist(artistId))
-                                },
-                                onNavigateToListenTogether = {
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.ListenTogether)
-                                },
-                                onNavigateToIntegrations = {
-                                    playerBottomSheetState.collapseSoft()
-                                    navigator.navigate(Screen.Integrations)
-                                },
-                            )
+                                    },
+                                    confirmButton = {},
+                                    dismissButton = {
+                                        LiquidGlassTextButton(
+                                            onClick = { pendingPlayerShare = null },
+                                        ) { Text(stringResource(Res.string.cancel)) }
+                                    },
+                                )
+                            }
+                            CompositionLocalProvider(LocalThemeGlassBackdrop provides qwePageBackdrop) {
+                                if (currentSong?.isGeneralVideo == true) {
+                                    GeneralVideoPlayer(
+                                        song = currentSong!!,
+                                        connection = playerConnection,
+                                        player = videoPlayer,
+                                        hasVideo = hasVideo,
+                                        isExpanded = !playerBottomSheetState.isCollapsed && !playerBottomSheetState.isDismissed,
+                                        onClose = { playerBottomSheetState.collapseSoft() },
+                                    )
+                                } else {
+                                    PlayerScreen(
+                                        onSharePlayerImage = { song, position, duration, playing ->
+                                            pendingPlayerShare = MusicShareRequest(song, position, duration, playing)
+                                        },
+                                        onSharePlayerImageError = { Toast.makeText(context, sharePlayerError, Toast.LENGTH_SHORT).show() },
+                                        isScreenVisible = playerLifecycleState.isAtLeast(Lifecycle.State.STARTED),
+                                        viewModel = playerViewModel,
+                                        bottomSheetState = playerBottomSheetState,
+                                        requestPlayPauseFocus = focusPlayPauseOnPlayerExpand,
+                                        onPlayPauseFocusRequested = { focusPlayPauseOnPlayerExpand = false },
+                                        onLyricsVisibleChange = { lyricsVisible = it },
+                                        onClose = {
+                                            playerBottomSheetState.collapseSoft()
+                                            if (usesDirectionalNavigation) {
+                                                coroutineScope.launch {
+                                                    delay(250.milliseconds)
+                                                    runCatching { miniPlayerFocusRequester.requestFocus() }
+                                                }
+                                            }
+                                        },
+                                        onNavigateToAlbum = { albumId ->
+                                            playerBottomSheetState.collapseSoft()
+                                            navigator.navigate(Screen.Album(albumId))
+                                        },
+                                        onNavigateToArtist = { artistId ->
+                                            playerBottomSheetState.collapseSoft()
+                                            navigator.navigate(Screen.Artist(artistId))
+                                        },
+                                        onNavigateToListenTogether = {
+                                            playerBottomSheetState.collapseSoft()
+                                            navigator.navigate(Screen.ListenTogether)
+                                        },
+                                        onNavigateToIntegrations = {
+                                            playerBottomSheetState.collapseSoft()
+                                            navigator.navigate(Screen.Integrations)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
 
                     StreakCelebrationPresenter(
                         database = database,
-                        isPlaying = isPlaying && hasMedia,
+                        isPlaying = isPlaying && hasMedia && currentSong?.isGeneralVideo != true,
                         visible = !isInPipMode,
                         snackbarHostState = snackbarHostState,
                         onOpenStreak = { navigator.navigate(Screen.Streak) },
@@ -2095,7 +2413,7 @@ fun MetrolistApp(
                                 )
                             },
                             confirmButton = {
-                                TextButton(
+                                LiquidGlassTextButton(
                                     onClick = {
                                         Settings.shared.pendingContinuePlayback = false
                                         showContinuePlaybackPrompt = false
@@ -2103,18 +2421,16 @@ fun MetrolistApp(
                                             playerConnection.togglePlayPause()
                                         }
                                     },
-                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.play))
                                 }
                             },
                             dismissButton = {
-                                TextButton(
+                                LiquidGlassTextButton(
                                     onClick = {
                                         Settings.shared.pendingContinuePlayback = false
                                         showContinuePlaybackPrompt = false
                                     },
-                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.action_not_now))
                                 }
@@ -2183,22 +2499,21 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
             title = { Text(stringResource(Res.string.listen_together_guest_choice_title)) },
             text = { Text(stringResource(Res.string.listen_together_guest_choice_message)) },
             confirmButton = {
-                Button(
+                LiquidGlassCompactButton(
                     onClick = {
                         AndroidListenTogetherManager.suggestTrack(pending.song)
                         request = null
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) {
                     Text(stringResource(Res.string.listen_together_guest_queue))
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = { request = null }, shapes = ButtonDefaults.shapes()) {
+                    LiquidGlassTextButton(onClick = { request = null }) {
                         Text(stringResource(Res.string.cancel))
                     }
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = {
                             request = null
                             scope.launch {
@@ -2216,7 +2531,6 @@ private fun ListenTogetherPlaybackRequestHandler(playerConnection: PlayerConnect
                                 }
                             }
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(stringResource(Res.string.listen_together_guest_solo))
                     }
@@ -2579,6 +2893,7 @@ fun getEntryProvider(
     libraryScrollToTopEvents: SharedFlow<Long>,
     libraryViewModel: LibraryViewModel,
     onSearchResultsVisible: (Boolean) -> Unit = {},
+    onVideoSelected: (String) -> Unit = {},
 ): (NavKey) -> NavEntry<NavKey> =
     entryProvider<NavKey> {
         entry<Screen.Profile>(metadata = navTabMetadata) {
@@ -2595,7 +2910,8 @@ fun getEntryProvider(
                 onLogout = {
                     scope.launch {
                         authManager.clearAllCredentials()
-                        context.packageManager.getLaunchIntentForPackage(context.packageName)
+                        context.packageManager
+                            .getLaunchIntentForPackage(context.packageName)
                             ?.apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) }
                             ?.let(context::startActivitySafely)
                     }
@@ -2606,6 +2922,7 @@ fun getEntryProvider(
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
                 onNavigateToRecap = { navigator.navigate(Screen.Recap) },
+                onNavigateToExperimentalVideo = { navigator.navigate(Screen.ExperimentalVideo) },
                 onNavigateToStreak = { navigator.navigate(Screen.Streak) },
                 floatingActionsBottomInset = floatingActionsBottomInset,
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
@@ -2628,6 +2945,10 @@ fun getEntryProvider(
                 },
                 scrollToTopEvents = homeScrollToTopEvents,
             )
+        }
+
+        entry<Screen.ExperimentalVideo>(metadata = navTabMetadata) {
+            ExperimentalVideoScreen(onBack = { navigator.goBack() }, onVideoSelected = onVideoSelected)
         }
 
         entry<Screen.EasterEgg>(metadata = navTabMetadata) {

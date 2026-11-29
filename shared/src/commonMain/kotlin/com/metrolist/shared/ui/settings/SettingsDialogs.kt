@@ -34,7 +34,6 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +46,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.ui.components.BasicAlertDialog
+import com.metrolist.shared.ui.components.LiquidGlassSliderContainer
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import kotlinx.coroutines.cancel
@@ -59,12 +63,14 @@ private fun SettingsDialogSurface(
     content: @Composable () -> Unit,
 ) {
     BasicAlertDialog(onDismissRequest = onDismiss) {
-        Surface(
-            modifier = Modifier.widthIn(min = 280.dp, max = 560.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        ) {
-            content()
+        LiquidGlassSurface(radius = 28.dp, modifier = Modifier.widthIn(min = 280.dp, max = 560.dp)) {
+            Surface(
+                shape = MaterialTheme.shapes.extraLarge,
+                color = glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                border = glassCardBorder(),
+            ) {
+                content()
+            }
         }
     }
 }
@@ -92,27 +98,28 @@ internal fun SettingsSliderDialog(
             val sliderState = rememberSliderState(value = value, steps = item.sliderSteps, trackRange = range)
             sliderState.value = value
             item.sliderPreview?.invoke(value)
-            Slider(
-                state = sliderState,
-                onValueChange = { value = it },
-                modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth(),
-                track = { state ->
-                    SliderDefaults.Track(
-                        sliderState = state,
-                        drawTick = { _, _ -> },
-                        drawStopIndicator = null,
-                    )
-                },
-            )
+            LiquidGlassSliderContainer {
+                Slider(
+                    state = sliderState,
+                    onValueChange = { value = it },
+                    modifier = Modifier.retainPlaybackKeyFocus().fillMaxWidth(),
+                    track = { state ->
+                        SliderDefaults.Track(
+                            sliderState = state,
+                            drawTick = { _, _ -> },
+                            drawStopIndicator = null,
+                        )
+                    },
+                )
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
-                TextButton(
+                LiquidGlassTextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                LiquidGlassTextButton(
                     onClick = {
                         item.onSliderChanged?.invoke(value)
                         onSettingValueChanged()
                         onDismiss()
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.done)) }
             }
         }
@@ -168,14 +175,13 @@ internal fun SettingsTextDialog(
                 )
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
-                TextButton(
+                LiquidGlassTextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                LiquidGlassTextButton(
                     onClick = {
                         item.onTextChanged?.invoke(textFieldState.text.toString())
                         onSettingValueChanged()
                         onDismiss()
                     },
-                    shapes = ButtonDefaults.shapes(),
                 ) { Text(stringResource(Res.string.done)) }
             }
         }
@@ -222,7 +228,7 @@ internal fun SettingsConfirmDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = onDismiss) {
                     Text(stringResource(Res.string.cancel))
                 }
                 Button(

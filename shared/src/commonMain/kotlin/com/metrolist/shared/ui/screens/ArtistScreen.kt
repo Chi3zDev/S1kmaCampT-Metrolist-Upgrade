@@ -50,12 +50,10 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalToggleButton
 import androidx.compose.material3.FilledTonalToggleButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.carousel.CarouselDefaults
@@ -155,6 +153,7 @@ import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayTitle
 import com.metrolist.shared.state.SongMetadataState
@@ -163,8 +162,13 @@ import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.ExpandableText
 import com.metrolist.shared.ui.components.ExplicitBadge
 import com.metrolist.shared.ui.components.FittingText
+import com.metrolist.shared.ui.components.LiquidGlassCompactButton
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.components.ListItemTitle
 import com.metrolist.shared.ui.components.LocalDownloadedSongIds
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.RefreshIndicator
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SubscribeConfetti
@@ -173,9 +177,14 @@ import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.animateCurrentSongColors
 import com.metrolist.shared.ui.components.animatedCurrentSongArtworkShape
+import com.metrolist.shared.ui.components.appPageBackground
 import com.metrolist.shared.ui.components.carouselArtworkShape
 import com.metrolist.shared.ui.components.currentSongSemantics
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
+import com.metrolist.shared.ui.components.liquidGlassTonalColors
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.components.rememberCurrentSongArtworkRotation
 import com.metrolist.shared.ui.components.squareArtworkSlot
@@ -326,14 +335,14 @@ private fun ArtistScreenLayout(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(errorMessage, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f))
-                TextButton(onClick = onRefresh, enabled = !isLoading, shapes = ButtonDefaults.shapes()) {
+                LiquidGlassTextButton(onClick = onRefresh, enabled = !isLoading) {
                     Text(stringResource(Res.string.retry))
                 }
             }
         }
         if (!hasContent && !isLoading && onBackClick != null) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBackClick, shapes = IconButtonDefaults.shapes()) {
+                LiquidGlassIconButton(onClick = onBackClick) {
                     Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                 }
             }
@@ -348,7 +357,7 @@ private fun ArtistScreenLayout(
                     ) {
                         Text(stringResource(Res.string.error_occurred), color = MaterialTheme.colorScheme.error)
                         Text(errorMessage?.takeIf(String::isNotBlank) ?: stringResource(Res.string.error_unknown))
-                        Button(onClick = onRefresh, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.retry)) }
+                        LiquidGlassCompactButton(onClick = onRefresh) { Text(stringResource(Res.string.retry)) }
                     }
                 }
 
@@ -443,7 +452,7 @@ private fun ArtistScreenContent(
     val videoSections = remember(page) { page.videoSections }
     val librarySection = remember(page) { page.librarySection }
     BoxWithConstraints(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        modifier = modifier.fillMaxSize().background(appPageBackground(MaterialTheme.colorScheme.surface)),
         contentAlignment = Alignment.TopCenter,
     ) {
         val isWide = maxWidth >= 960.dp
@@ -594,51 +603,62 @@ private fun ArtistScreenContent(
             }
             LaunchedEffect(showAppBar) { onAppBarVisibleChange(showAppBar) }
             val progress by animateFloatAsState(if (showAppBar) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
-            val surface = MaterialTheme.colorScheme.surface
-            val iconColor = lerp(Color.White, MaterialTheme.colorScheme.onSurface, progress)
-            val buttonModifier = Modifier.drawBehind { drawCircle(Color.Black, alpha = 0.4f * (1f - progress)) }
-            TopAppBar(
-                title = {
-                    Text(
-                        artist.displayTitle,
-                        modifier =
-                            Modifier
-                                .graphicsLayer { alpha = progress }
-                                .then(if (isPlaceholder) Modifier.clearAndSetSemantics {} else Modifier),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            val glass = liquidGlassBackdropReady()
+            val surface = if (glass) glassCardColor(MaterialTheme.colorScheme.surface) else MaterialTheme.colorScheme.surface
+            val iconColor =
+                if (glass) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    lerp(
+                        Color.White,
+                        MaterialTheme.colorScheme.onSurface,
+                        progress,
                     )
-                },
-                navigationIcon = {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick, modifier = buttonModifier, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = iconColor)
+                }
+            val buttonModifier = if (glass) Modifier else Modifier.drawBehind { drawCircle(Color.Black, alpha = 0.4f * (1f - progress)) }
+            LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            artist.displayTitle,
+                            modifier =
+                                Modifier
+                                    .graphicsLayer { alpha = progress }
+                                    .then(if (isPlaceholder) Modifier.clearAndSetSemantics {} else Modifier),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        if (onBackClick != null) {
+                            LiquidGlassIconButton(onClick = onBackClick, modifier = buttonModifier) {
+                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), tint = iconColor)
+                            }
                         }
-                    }
-                },
-                actions = {
-                    if (onRefreshClick != null) {
-                        IconButton(onClick = onRefreshClick, modifier = buttonModifier, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.artist_refresh), tint = iconColor)
+                    },
+                    actions = {
+                        if (onRefreshClick != null) {
+                            LiquidGlassIconButton(onClick = onRefreshClick, modifier = buttonModifier) {
+                                Icon(MetrolistIcons.Outlined.Refresh, stringResource(Res.string.artist_refresh), tint = iconColor)
+                            }
                         }
-                    }
-                    if (barMenuClick != null) {
-                        IconButton(
-                            onClick = barMenuClick,
-                            modifier = buttonModifier.navigationPopupSource(),
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), tint = iconColor)
+                        if (barMenuClick != null) {
+                            LiquidGlassIconButton(
+                                onClick = barMenuClick,
+                                modifier = buttonModifier.navigationPopupSource(),
+                            ) {
+                                Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), tint = iconColor)
+                            }
                         }
-                    }
-                },
-                modifier =
-                    Modifier
-                        .onGloballyPositioned { appBarBottom.floatValue = it.boundsInWindow().bottom }
-                        .drawBehind { drawRect(surface, alpha = progress) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                windowInsets = headerWindowInsets,
-            )
+                    },
+                    modifier =
+                        Modifier
+                            .onGloballyPositioned { appBarBottom.floatValue = it.boundsInWindow().bottom }
+                            .drawBehind { drawRect(surface, alpha = progress) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    windowInsets = headerWindowInsets,
+                )
+            }
         }
     }
 }
@@ -1104,12 +1124,27 @@ private fun ArtistActionRow(
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val tonalColors = FilledTonalToggleButtonDefaults.colors()
+    val glass = liquidGlassBackdropReady()
     val subscribeColor by animateColorAsState(
-        if (isSubscribed) MaterialTheme.colorScheme.primary else tonalColors.containerColor,
+        if (glass && isSubscribed) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+        } else if (glass) {
+            glassCardColor(MaterialTheme.colorScheme.surfaceContainer)
+        } else if (isSubscribed) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            tonalColors.containerColor
+        },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
     val subscribeContentColor by animateColorAsState(
-        if (isSubscribed) MaterialTheme.colorScheme.onPrimary else tonalColors.contentColor,
+        if (glass) {
+            MaterialTheme.colorScheme.onSurface
+        } else if (isSubscribed) {
+            MaterialTheme.colorScheme.onPrimary
+        } else {
+            tonalColors.contentColor
+        },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
     // BoxWithConstraints composes at the lookahead width; keep ButtonGroup and its menu at that width in both passes.
@@ -1144,115 +1179,140 @@ private fun ArtistActionRow(
                         ArtistPlaceholderBlock(Modifier.width(widths.playWidth).height(rowHeight), MaterialTheme.shapes.small)
                     }
                 } else {
-                    ButtonGroup(
-                        overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
-                        expandedRatio = 1f,
-                        horizontalArrangement = Arrangement.spacedBy(widths.spacing),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (showSubscribe) {
-                            customItem(
-                                buttonGroupContent = {
-                                    val interactionSource = remember { MutableInteractionSource() }
-                                    Box(Modifier.animateWidth(interactionSource, 12.dp).width(widths.subscribeWidth).height(rowHeight)) {
-                                        FilledTonalToggleButton(
-                                            checked = isSubscribed,
-                                            onCheckedChange = { onSubscribeClick() },
-                                            interactionSource = interactionSource,
-                                            modifier = Modifier.fillMaxSize(),
-                                            shapes =
-                                                FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
-                                                    shape = MaterialTheme.shapes.small,
-                                                    checkedShape = MaterialTheme.shapes.medium,
-                                                ),
-                                            contentPadding = PaddingValues(horizontal = 12.dp),
-                                            colors =
-                                                tonalColors.copy(
-                                                    containerColor = subscribeColor,
-                                                    contentColor = subscribeContentColor,
-                                                    checkedContainerColor = subscribeColor,
-                                                    checkedContentColor = subscribeContentColor,
-                                                ),
+                    LiquidGlassSurface(radius = rowHeight / 2, enabled = glass) {
+                        ButtonGroup(
+                            overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) },
+                            expandedRatio = 1f,
+                            horizontalArrangement = Arrangement.spacedBy(widths.spacing),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (showSubscribe) {
+                                customItem(
+                                    buttonGroupContent = {
+                                        val interactionSource = remember { MutableInteractionSource() }
+                                        Box(
+                                            Modifier.animateWidth(interactionSource, 12.dp).width(widths.subscribeWidth).height(rowHeight),
                                         ) {
-                                            Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            FilledTonalToggleButton(
+                                                checked = isSubscribed,
+                                                onCheckedChange = { onSubscribeClick() },
+                                                interactionSource = interactionSource,
+                                                modifier = Modifier.fillMaxSize(),
+                                                shapes =
+                                                    FilledTonalToggleButtonDefaults.shapesFor(rowHeight).copy(
+                                                        shape = MaterialTheme.shapes.small,
+                                                        checkedShape = MaterialTheme.shapes.medium,
+                                                    ),
+                                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                                border = if (glass) glassCardBorder() else null,
+                                                colors =
+                                                    tonalColors.copy(
+                                                        containerColor = subscribeColor,
+                                                        contentColor = subscribeContentColor,
+                                                        checkedContainerColor = subscribeColor,
+                                                        checkedContentColor = subscribeContentColor,
+                                                    ),
+                                            ) {
+                                                Text(subscribeLabel, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            SubscribeConfetti(subscribeSuccessCount, Modifier.matchParentSize())
                                         }
-                                        SubscribeConfetti(subscribeSuccessCount, Modifier.matchParentSize())
-                                    }
-                                },
-                                menuContent = { DropdownMenuItem(text = { Text(subscribeLabel) }, onClick = onSubscribeClick) },
-                            )
-                        }
-                        if (showSubscribe) {
-                            customItem(
-                                buttonGroupContent = { Spacer(Modifier.width(widths.separation)) },
-                                menuContent = {},
-                            )
-                        }
-                        listOf(radioLabel, shuffleLabel).forEachIndexed { index, label ->
-                            val onClick = if (index == 0) onMixClick else onShuffleClick
-                            val showLabel = index == 0 && widths.labelRadio
+                                    },
+                                    menuContent = { DropdownMenuItem(text = { Text(subscribeLabel) }, onClick = onSubscribeClick) },
+                                )
+                            }
+                            if (showSubscribe) {
+                                customItem(
+                                    buttonGroupContent = { Spacer(Modifier.width(widths.separation)) },
+                                    menuContent = {},
+                                )
+                            }
+                            listOf(radioLabel, shuffleLabel).forEachIndexed { index, label ->
+                                val onClick = if (index == 0) onMixClick else onShuffleClick
+                                val showLabel = index == 0 && widths.labelRadio
+                                customItem(
+                                    buttonGroupContent = {
+                                        val interactionSource = remember { MutableInteractionSource() }
+                                        val shapes =
+                                            if (index == 0) {
+                                                ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                            } else {
+                                                ButtonGroupDefaults.connectedMiddleButtonShapes()
+                                            }
+                                        FilledTonalButton(
+                                            onClick = onClick,
+                                            interactionSource = interactionSource,
+                                            modifier =
+                                                Modifier
+                                                    .animateWidth(interactionSource, 12.dp)
+                                                    .width(if (index == 0) widths.radioWidth else widths.shuffleWidth)
+                                                    .height(rowHeight),
+                                            shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
+                                            contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
+                                            colors = if (glass) liquidGlassTonalColors() else ButtonDefaults.filledTonalButtonColors(),
+                                            border = if (glass) glassCardBorder() else null,
+                                        ) {
+                                            Icon(
+                                                if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Rounded.Shuffle,
+                                                if (showLabel) null else label,
+                                                Modifier.size(24.dp),
+                                            )
+                                            if (showLabel) {
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(label, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                        }
+                                    },
+                                    menuContent = { DropdownMenuItem(text = { Text(label) }, onClick = onClick) },
+                                )
+                            }
                             customItem(
                                 buttonGroupContent = {
                                     val interactionSource = remember { MutableInteractionSource() }
-                                    val shapes =
-                                        if (index == 0) {
-                                            ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                        } else {
-                                            ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                        }
-                                    FilledTonalButton(
-                                        onClick = onClick,
+                                    val shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                    Button(
+                                        onClick = onPlayAllClick,
                                         interactionSource = interactionSource,
                                         modifier =
                                             Modifier
-                                                .animateWidth(interactionSource, 12.dp)
-                                                .width(if (index == 0) widths.radioWidth else widths.shuffleWidth)
+                                                .animateWidth(
+                                                    interactionSource,
+                                                    12.dp,
+                                                ).width(widths.playWidth)
                                                 .height(rowHeight),
                                         shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
-                                        contentPadding = PaddingValues(horizontal = if (showLabel) 12.dp else 0.dp),
+                                        contentPadding = PaddingValues(0.dp),
+                                        colors = if (glass) liquidGlassTonalColors() else ButtonDefaults.buttonColors(),
+                                        border = if (glass) glassCardBorder() else null,
                                     ) {
                                         Icon(
-                                            if (index == 0) MetrolistIcons.Outlined.Sensors else MetrolistIcons.Rounded.Shuffle,
-                                            if (showLabel) null else label,
-                                            Modifier.size(24.dp),
+                                            MetrolistIcons.Default.PlayArrow,
+                                            stringResource(Res.string.artist_play_all),
+                                            Modifier.size(32.dp),
                                         )
-                                        if (showLabel) {
-                                            Spacer(Modifier.width(8.dp))
-                                            Text(label, style = textStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
                                     }
                                 },
-                                menuContent = { DropdownMenuItem(text = { Text(label) }, onClick = onClick) },
+                                menuContent = {
+                                    DropdownMenuItem(text = { Text(stringResource(Res.string.artist_play_all)) }, onClick = onPlayAllClick)
+                                },
                             )
                         }
-                        customItem(
-                            buttonGroupContent = {
-                                val interactionSource = remember { MutableInteractionSource() }
-                                val shapes = ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                Button(
-                                    onClick = onPlayAllClick,
-                                    interactionSource = interactionSource,
-                                    modifier = Modifier.animateWidth(interactionSource, 12.dp).width(widths.playWidth).height(rowHeight),
-                                    shapes = ButtonDefaults.shapes(shape = shapes.shape, pressedShape = shapes.pressedShape),
-                                    contentPadding = PaddingValues(0.dp),
-                                ) {
-                                    Icon(MetrolistIcons.Default.PlayArrow, stringResource(Res.string.artist_play_all), Modifier.size(32.dp))
-                                }
-                            },
-                            menuContent = {
-                                DropdownMenuItem(text = { Text(stringResource(Res.string.artist_play_all)) }, onClick = onPlayAllClick)
-                            },
-                        )
                     }
                 }
             }
             if (!compact && onMenuClick != null) {
-                FilledTonalIconButton(
-                    onClick = onMenuClick,
-                    modifier = Modifier.size(rowHeight).navigationPopupSource(),
-                    shapes = IconButtonDefaults.shapes(),
-                ) {
-                    Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
+                if (glass) {
+                    LiquidGlassIconButton(onClick = onMenuClick, modifier = Modifier.size(rowHeight).navigationPopupSource()) {
+                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
+                    }
+                } else {
+                    FilledTonalIconButton(
+                        onClick = onMenuClick,
+                        modifier = Modifier.size(rowHeight).navigationPopupSource(),
+                        shapes = IconButtonDefaults.shapes(),
+                    ) {
+                        Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.artist_actions), modifier = Modifier.size(24.dp))
+                    }
                 }
             }
         }
@@ -1370,7 +1430,7 @@ private fun ArtistSectionContent(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onPlayItem != null) {
-                            Button(onClick = { onPlayItem(release) }, shapes = ButtonDefaults.shapes()) {
+                            LiquidGlassCompactButton(onClick = { onPlayItem(release) }) {
                                 Icon(MetrolistIcons.Filled.PlayArrow, null, modifier = Modifier.size(20.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text(stringResource(Res.string.play))
@@ -1715,7 +1775,7 @@ private fun ArtistSongListItem(
             overflow = TextOverflow.Ellipsis,
         )
         if (onLikeClick != null) {
-            IconButton(onClick = onLikeClick, modifier = Modifier.size(48.dp), shapes = IconButtonDefaults.shapes()) {
+            LiquidGlassIconButton(onClick = onLikeClick, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = if (isLiked) MetrolistIcons.Filled.Favorite else MetrolistIcons.Outlined.FavoriteBorder,
                     contentDescription = stringResource(if (isLiked) Res.string.unlike else Res.string.action_like),
@@ -1731,7 +1791,7 @@ private fun ArtistSongListItem(
                 )
             }
         }
-        IconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp).navigationPopupSource(), shapes = IconButtonDefaults.shapes()) {
+        LiquidGlassIconButton(onClick = onMenuClick, modifier = Modifier.size(48.dp).navigationPopupSource()) {
             Icon(
                 MetrolistIcons.Default.MoreVert,
                 stringResource(Res.string.artist_actions),
@@ -1771,34 +1831,62 @@ private fun ArtistAboutCard(
                 isWide = isWide,
             )
             Spacer(Modifier.height(10.dp))
-            Surface(
-                onClick = onClick,
-                modifier = artistCardModifier(isWide).navigationPageSource(),
-                shape = RoundedCornerShape(28.dp),
-                color = if (photoUrl.isNullOrBlank()) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent,
-            ) {
-                Box(contentAlignment = Alignment.BottomStart) {
-                    if (!photoUrl.isNullOrBlank()) {
-                        val gradient by navGradientStrength(settled = 1f)
-                        ArtistAboutPhoto(
-                            url = photoUrl,
-                            gradient = { gradient },
-                            modifier = Modifier.artistPhotoNavTransition(photoUrl, RoundedCornerShape(28.dp)).fillMaxWidth().height(420.dp),
-                            alignment = BiasAlignment(0f, -0.44f),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.artistPhotoNavOverlayContent().fillMaxWidth().padding(horizontal = 28.dp, vertical = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        ArtistAboutCardText(artist, description, descriptionLines, Modifier.weight(1f))
-                        Icon(
-                            MetrolistIcons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.padding(bottom = 2.dp).size(28.dp),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
+            Box(artistCardModifier(isWide)) {
+                val glassCard = photoUrl.isNullOrBlank() && liquidGlassBackdropReady()
+                if (glassCard) {
+                    LocalThemeGlassBackdrop.current?.Background(radius = 28.dp, modifier = Modifier.matchParentSize())
+                }
+                Surface(
+                    onClick = onClick,
+                    modifier = Modifier.fillMaxWidth().navigationPageSource(),
+                    shape = RoundedCornerShape(28.dp),
+                    color =
+                        if (photoUrl.isNullOrBlank()) {
+                            if (glassCard) {
+                                glassCardColor(
+                                    MaterialTheme.colorScheme.surfaceContainer,
+                                )
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainer
+                            }
+                        } else {
+                            Color.Transparent
+                        },
+                    border = if (glassCard) glassCardBorder() else null,
+                ) {
+                    Box(contentAlignment = Alignment.BottomStart) {
+                        if (!photoUrl.isNullOrBlank()) {
+                            val gradient by navGradientStrength(settled = 1f)
+                            ArtistAboutPhoto(
+                                url = photoUrl,
+                                gradient = { gradient },
+                                modifier =
+                                    Modifier
+                                        .artistPhotoNavTransition(
+                                            photoUrl,
+                                            RoundedCornerShape(28.dp),
+                                        ).fillMaxWidth()
+                                        .height(420.dp),
+                                alignment = BiasAlignment(0f, -0.44f),
+                            )
+                        }
+                        Row(
+                            modifier =
+                                Modifier
+                                    .artistPhotoNavOverlayContent()
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 28.dp, vertical = 24.dp),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp),
+                            verticalAlignment = Alignment.Bottom,
+                        ) {
+                            ArtistAboutCardText(artist, description, descriptionLines, Modifier.weight(1f))
+                            Icon(
+                                MetrolistIcons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.padding(bottom = 2.dp).size(28.dp),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 }
             }

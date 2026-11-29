@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -143,6 +144,8 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
+import com.metrolist.shared.ui.PolishMotion
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.PlayerConnectedButtonGroup
 import com.metrolist.shared.ui.components.PlayerLikeShareButtons
@@ -305,11 +308,28 @@ internal fun TabletPlayerContent(
                 ) {
                     Box(Modifier.widthIn(max = contentMaxWidth).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         Column(
-                            modifier = if (playerType == PlayerType.GLASS_CARD && Settings.shared.glassNavigation && Settings.shared.glassPlayer) {
-                                Modifier.playerGlassCard(textBackgroundColor).padding(16.dp)
-                            } else if (Settings.shared.glassNavigation && Settings.shared.glassPlayer && !uiState.isLyricsVisible) {
-                                Modifier.playerGlassCard(textBackgroundColor)
-                            } else Modifier,
+                            modifier =
+                                when (
+                                    playerPanelStyle(
+                                        playerType,
+                                        Settings.shared.glassNavigation,
+                                        Settings.shared.glassPlayer,
+                                        uiState.isLyricsVisible,
+                                    )
+                                ) {
+                                    PlayerPanelStyle.NONE -> {
+                                        Modifier
+                                    }
+
+                                    PlayerPanelStyle.SOLID, PlayerPanelStyle.GLASS -> {
+                                        Modifier
+                                            .playerGlassCard(
+                                                textBackgroundColor,
+                                                glass =
+                                                    Settings.shared.glassNavigation && Settings.shared.glassPlayer,
+                                            ).then(if (playerType == PlayerType.GLASS_CARD) Modifier.padding(16.dp) else Modifier)
+                                    }
+                                },
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Row(
@@ -348,7 +368,8 @@ internal fun TabletPlayerContent(
                                                 hapticManager.perform(HapticEvent.PRESS)
                                                 playerConnection?.setVideoMode(true)
                                             },
-                                            modifier = Modifier.playerControlBlend(),
+                                            modifier = Modifier.playerControlBlend(CircleShape),
+                                            buttonHeight = topButtonSize,
                                         )
                                     } else {
                                         LandscapePlayerModeSwitcher(
@@ -363,7 +384,7 @@ internal fun TabletPlayerContent(
                                                 hapticManager.perform(HapticEvent.PRESS)
                                                 playerConnection?.setVideoMode(true)
                                             },
-                                            modifier = Modifier.playerControlBlend(),
+                                            modifier = Modifier.playerControlBlend(CircleShape),
                                         )
                                     }
                                 }
@@ -474,9 +495,20 @@ internal fun TabletPlayerContent(
                             Spacer(modifier = Modifier.height(24.dp))
 
                             Text(
-                                text = currentSong?.title ?: stringResource(Res.string.unknown),
+                                text =
+                                    (currentSong?.title ?: stringResource(Res.string.unknown)).let {
+                                        if (playerType == PlayerType.VINYL) it.uppercase() else it
+                                    },
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
+                                autoSize =
+                                    if (playerType ==
+                                        PlayerType.VINYL
+                                    ) {
+                                        TextAutoSize.StepBased(12.sp, MaterialTheme.typography.headlineMedium.fontSize)
+                                    } else {
+                                        null
+                                    },
                                 color = textBackgroundColor,
                                 maxLines = 1,
                                 softWrap = false,
@@ -492,7 +524,12 @@ internal fun TabletPlayerContent(
                                             currentSong?.let { song ->
                                                 rememberTrackMarquee(
                                                     trackId = song.id,
-                                                    enabled = LocalPlayerContentActive.current,
+                                                    enabled =
+                                                        playerDecorativeMotionAllowed(
+                                                            LocalPlayerContentActive.current,
+                                                            Settings.shared.glassLightMode,
+                                                            LocalPlayerEffectsAllowed.current,
+                                                        ),
                                                     initialDelayMillis = 3000L,
                                                 )
                                             } ?: Modifier,
@@ -504,7 +541,17 @@ internal fun TabletPlayerContent(
                             PlayerArtistLine(
                                 artists = currentSong?.artists,
                                 onNavigateToArtist = onNavigateToArtist,
-                                iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                iterations =
+                                    if (playerDecorativeMotionAllowed(
+                                            LocalPlayerContentActive.current,
+                                            Settings.shared.glassLightMode,
+                                            LocalPlayerEffectsAllowed.current,
+                                        )
+                                    ) {
+                                        1
+                                    } else {
+                                        0
+                                    },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = textBackgroundColor.copy(alpha = 0.72f),
                                 centered = true,
@@ -549,7 +596,9 @@ internal fun TabletPlayerContent(
                                 Spacer(modifier = Modifier.height(if (compactHeight) 4.dp else 8.dp))
 
                                 if (!isListenTogetherGuest) {
-                                    if (playerType == PlayerType.VINTAGE || playerType == PlayerType.CLASSIC || playerType == PlayerType.VINYL) {
+                                    if (playerType == PlayerType.VINTAGE || playerType == PlayerType.CLASSIC ||
+                                        playerType == PlayerType.VINYL
+                                    ) {
                                         VintagePlayerControls(
                                             playPauseFocusRequester = playPauseFocusRequester,
                                             text = vintagePlayerControlsText(),
@@ -576,6 +625,7 @@ internal fun TabletPlayerContent(
                                                 viewModel.next()
                                             },
                                             sideButtonColor = textBackgroundColor,
+                                            vinylStyle = playerType == PlayerType.VINYL,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
                                     } else {
@@ -610,7 +660,11 @@ internal fun TabletPlayerContent(
                                     }
                                 }
                                 if (playerType == PlayerType.GLASS_CARD && !castState.isConnected && !isListenTogetherGuest) {
-                                    platform.SystemMusicVolume(Modifier.fillMaxWidth(), textBackgroundColor, LocalPlayerContentActive.current)
+                                    platform.SystemMusicVolume(
+                                        Modifier.fillMaxWidth(),
+                                        textBackgroundColor,
+                                        LocalPlayerContentActive.current,
+                                    )
                                 }
                             }
                         }
@@ -639,7 +693,7 @@ internal fun TabletPlayerContent(
                         modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth(),
                         isListenTogetherGuest = isListenTogetherGuest,
                         controlHeight = if (compactHeight) 48.dp else 56.dp,
-                        touchTarget = if (compactWidth) 40.dp else 48.dp,
+                        touchTarget = 48.dp,
                     )
                 }
             }
@@ -732,7 +786,7 @@ private fun LandscapePlayerModeSwitcher(
             contentPadding = PaddingValues(0.dp),
             colors = colors,
             modifier =
-                Modifier.size(width = 46.dp, height = buttonHeight).tvFocusHighlight(
+                Modifier.size(width = 48.dp, height = buttonHeight).tvFocusHighlight(
                     staticConnectedLeadingButtonShapes().shape,
                     color = if (songSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                 ),
@@ -758,7 +812,7 @@ private fun LandscapePlayerModeSwitcher(
             contentPadding = PaddingValues(0.dp),
             colors = colors,
             modifier =
-                Modifier.size(width = 46.dp, height = buttonHeight).tvFocusHighlight(
+                Modifier.size(width = 48.dp, height = buttonHeight).tvFocusHighlight(
                     staticConnectedTrailingButtonShapes().shape,
                     color = if (isVideoActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
                 ),
@@ -794,7 +848,7 @@ private fun LandscapePlayerCollapseButton(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                 contentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
             ),
-        modifier = modifier.size(buttonSize).tvFocusHighlight(CircleShape).playerControlBlend(),
+        modifier = modifier.size(buttonSize).tvFocusHighlight(CircleShape).playerControlBlend(CircleShape),
     ) {
         Icon(
             imageVector = MetrolistIcons.Default.Close,
@@ -835,7 +889,7 @@ private fun LandscapePlayerCastButton(
                 .tvFocusHighlight(
                     CircleShape,
                     color = if (isCasting) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                ).playerControlBlend(),
+                ).playerControlBlend(CircleShape),
     ) {
         Icon(
             imageVector = if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
@@ -900,7 +954,10 @@ internal fun LandscapePlayerContent(
     val artworkBehindControls =
         Settings.shared.playerBackgroundStyle != PlayerBackgroundStyle.SOLID && currentSong?.displayThumbnail != null
     val controlsColor =
-        if (isTv) {
+        if (isTv &&
+            playerPanelStyle(playerType, Settings.shared.glassNavigation, Settings.shared.glassPlayer, uiState.isLyricsVisible) !=
+            PlayerPanelStyle.SOLID
+        ) {
             val color by animateColorAsState(
                 if (artworkBehindControls) textBackgroundColor else MaterialTheme.colorScheme.onSurface,
                 MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -936,7 +993,7 @@ internal fun LandscapePlayerContent(
         val primaryControlSize = if (compactHeight) 64.dp else 104.dp
         val horizontalPadding = if (compactHeight) 16.dp else LandscapePlayerHorizontalPadding
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
-        val topButtonSize = if (compactHeight) 36.dp else 40.dp
+        val topButtonSize = 48.dp
         // Phones keep cast and the audio/video switch in the player menu; only TV has room for the switch on top.
         val showTopVideoSwitch = showVideoButton && isTv
         // Only the TV audio/video switcher and the classic header sit above the controls.
@@ -1133,7 +1190,17 @@ internal fun LandscapePlayerContent(
                             maxLines = 1,
                             modifier =
                                 Modifier.playbackMarquee(
-                                    iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                    iterations =
+                                        if (playerDecorativeMotionAllowed(
+                                                LocalPlayerContentActive.current,
+                                                Settings.shared.glassLightMode,
+                                                LocalPlayerEffectsAllowed.current,
+                                            )
+                                        ) {
+                                            1
+                                        } else {
+                                            0
+                                        },
                                     initialDelayMillis = 3000,
                                     velocity = 30.dp,
                                 ),
@@ -1169,7 +1236,8 @@ internal fun LandscapePlayerContent(
                             hapticManager.perform(HapticEvent.PRESS)
                             playerConnection?.setVideoMode(true)
                         },
-                        modifier = Modifier.playerControlBlend(),
+                        modifier = Modifier.playerControlBlend(CircleShape),
+                        buttonHeight = topButtonSize,
                     )
                 } else {
                     LandscapePlayerModeSwitcher(
@@ -1184,7 +1252,7 @@ internal fun LandscapePlayerContent(
                             hapticManager.perform(HapticEvent.PRESS)
                             playerConnection?.setVideoMode(true)
                         },
-                        modifier = Modifier.playerControlBlend(),
+                        modifier = Modifier.playerControlBlend(CircleShape),
                     )
                 }
             }
@@ -1210,9 +1278,21 @@ internal fun LandscapePlayerContent(
                 Column(modifier = Modifier.fillMaxSize()) {
                     BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                         val artworkSize = if (isTv) tvArtworkSize else minOf(maxHeight, maxWidth)
+                        val lyricsMotion =
+                            playerLyricsMotionAllowed(
+                                LocalPlayerContentActive.current,
+                                Settings.shared.glassLightMode,
+                                LocalPlayerEffectsAllowed.current,
+                            )
                         AnimatedContent(
                             targetState = uiState.isLyricsVisible,
-                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            transitionSpec = {
+                                playerLyricsTransition(
+                                    opening = targetState,
+                                    motionAllowed = lyricsMotion,
+                                    glassCard = playerType == PlayerType.GLASS_CARD,
+                                )
+                            },
                             label = "landscapeLyricsToggle",
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
@@ -1341,16 +1421,42 @@ internal fun LandscapePlayerContent(
                 BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     val contentHeight = maxHeight
                     Column(
-                        modifier = Modifier.fillMaxWidth()
-                            .verticalScrollWithDrag(rememberScrollState())
-                            .heightIn(min = contentHeight)
-                            .then(
-                                if (playerType == PlayerType.GLASS_CARD && Settings.shared.glassNavigation && Settings.shared.glassPlayer) {
-                                    Modifier.playerGlassCard(controlsColor).padding(horizontal = 12.dp, vertical = 8.dp)
-                                } else if (Settings.shared.glassNavigation && Settings.shared.glassPlayer) {
-                                    Modifier.playerGlassCard(controlsColor)
-                                } else Modifier,
-                            ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .verticalScrollWithDrag(rememberScrollState())
+                                .heightIn(min = contentHeight)
+                                .then(
+                                    when (
+                                        playerPanelStyle(
+                                            playerType,
+                                            Settings.shared.glassNavigation,
+                                            Settings.shared.glassPlayer,
+                                            uiState.isLyricsVisible,
+                                        )
+                                    ) {
+                                        PlayerPanelStyle.NONE -> {
+                                            Modifier
+                                        }
+
+                                        PlayerPanelStyle.SOLID, PlayerPanelStyle.GLASS -> {
+                                            Modifier
+                                                .playerGlassCard(
+                                                    controlsColor,
+                                                    glass =
+                                                        Settings.shared.glassNavigation && Settings.shared.glassPlayer,
+                                                ).then(
+                                                    if (playerType ==
+                                                        PlayerType.GLASS_CARD
+                                                    ) {
+                                                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                                    } else {
+                                                        Modifier
+                                                    },
+                                                )
+                                        }
+                                    },
+                                ),
                         verticalArrangement =
                             if (isTv) {
                                 Arrangement.spacedBy(if (compactHeight) 4.dp else 16.dp, Alignment.CenterVertically)
@@ -1398,12 +1504,23 @@ internal fun LandscapePlayerContent(
                                 }
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = currentSong?.title ?: stringResource(Res.string.unknown),
+                                        text =
+                                            (currentSong?.title ?: stringResource(Res.string.unknown)).let {
+                                                if (playerType == PlayerType.VINYL) it.uppercase() else it
+                                            },
                                         style =
                                             if (compactHeight) {
                                                 MaterialTheme.typography.titleLarge
                                             } else {
                                                 MaterialTheme.typography.headlineSmall
+                                            },
+                                        autoSize =
+                                            if (playerType ==
+                                                PlayerType.VINYL
+                                            ) {
+                                                TextAutoSize.StepBased(12.sp, MaterialTheme.typography.headlineSmall.fontSize)
+                                            } else {
+                                                null
                                             },
                                         color = controlsColor,
                                         maxLines = 1,
@@ -1419,7 +1536,12 @@ internal fun LandscapePlayerContent(
                                                     currentSong?.let { song ->
                                                         rememberTrackMarquee(
                                                             trackId = song.id,
-                                                            enabled = LocalPlayerContentActive.current,
+                                                            enabled =
+                                                                playerDecorativeMotionAllowed(
+                                                                    LocalPlayerContentActive.current,
+                                                                    Settings.shared.glassLightMode,
+                                                                    LocalPlayerEffectsAllowed.current,
+                                                                ),
                                                             initialDelayMillis = 3000L,
                                                         )
                                                     } ?: Modifier,
@@ -1428,7 +1550,17 @@ internal fun LandscapePlayerContent(
                                     PlayerArtistLine(
                                         artists = currentSong?.artists,
                                         onNavigateToArtist = onNavigateToArtist,
-                                        iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                                        iterations =
+                                            if (playerDecorativeMotionAllowed(
+                                                    LocalPlayerContentActive.current,
+                                                    Settings.shared.glassLightMode,
+                                                    LocalPlayerEffectsAllowed.current,
+                                                )
+                                            ) {
+                                                1
+                                            } else {
+                                                0
+                                            },
                                         style =
                                             if (compactHeight) {
                                                 MaterialTheme.typography.bodyMedium
@@ -1592,6 +1724,7 @@ internal fun LandscapePlayerContent(
                                                     viewModel.next()
                                                 },
                                                 sideButtonColor = controlsColor,
+                                                vinylStyle = playerType == PlayerType.VINYL,
                                                 modifier = Modifier.fillMaxWidth(),
                                             )
                                         }
@@ -1899,9 +2032,12 @@ internal fun LyricsViewWithPosition(
         songId = uiState.currentSong?.id,
         isCasting = isCasting,
         isBuffering = isBuffering,
-        modifier = if (Settings.shared.glassNavigation && Settings.shared.glassPlayer) {
-            modifier.playerGlassCard(textColor)
-        } else modifier,
+        modifier =
+            if (Settings.shared.glassNavigation && Settings.shared.glassPlayer) {
+                modifier.playerGlassCard(textColor)
+            } else {
+                modifier
+            },
     )
 }
 

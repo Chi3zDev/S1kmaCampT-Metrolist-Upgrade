@@ -15,7 +15,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.AnimatedCoverResolution
@@ -37,13 +44,58 @@ import com.metrolist.shared.settings.desktopDefaultOpenTabs
 import com.metrolist.shared.settings.isDesktopMac
 import com.metrolist.shared.settings.normalizeDefaultOpenTab
 import com.metrolist.shared.settings.updateDefaultOpenTab
+import com.metrolist.shared.ui.components.AlertDialog
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
 @Composable
 internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSettingsHost) {
     val settings = Settings.shared
+    var showGlassWarning by remember { mutableStateOf(false) }
+    var warningSeconds by remember { mutableIntStateOf(3) }
+    LaunchedEffect(showGlassWarning) {
+        if (showGlassWarning) {
+            warningSeconds = 3
+            repeat(3) {
+                delay(1_000)
+                warningSeconds--
+            }
+        }
+    }
+    if (showGlassWarning) {
+        AlertDialog(
+            onDismissRequest = { showGlassWarning = false },
+            title = { Text(stringResource(Res.string.liquid_glass_warning_title)) },
+            text = { Text(stringResource(Res.string.liquid_glass_warning_message)) },
+            confirmButton = {
+                LiquidGlassTextButton(
+                    enabled = warningSeconds == 0,
+                    onClick = {
+                        if (warningSeconds == 0) {
+                            showGlassWarning = false
+                            settings.liquidGlassTheme = true
+                        }
+                    },
+                ) {
+                    Text(
+                        if (warningSeconds > 0) {
+                            stringResource(Res.string.liquid_glass_warning_wait, warningSeconds)
+                        } else {
+                            stringResource(Res.string.continue_action)
+                        },
+                    )
+                }
+            },
+            dismissButton = {
+                LiquidGlassTextButton(onClick = { showGlassWarning = false }) {
+                    Text(stringResource(Res.string.cancel))
+                }
+            },
+        )
+    }
     val themeChoices =
         listOf(
             SettingsChoice(
@@ -88,37 +140,234 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         subtitle = stringResource(Res.string.settings_appearance_overview),
     ) {
         if (host.platform == SettingsPlatform.ANDROID) {
+            if (host.backgroundActions.isNotEmpty()) {
+                group("appBackground", stringResource(Res.string.app_background_title)) {
+                    host.backgroundActions.forEach { item ->
+                        action(
+                            item.id,
+                            item.title,
+                            item.description,
+                            enabled = item.enabled,
+                            onClick = item.onClick,
+                        )
+                    }
+                }
+            }
             group("liquidGlass", stringResource(Res.string.glass_settings_title)) {
-                switch(id = "glassNavigation", title = stringResource(Res.string.glass_settings_title), checked = settings.glassNavigation) { settings.glassNavigation = it }
-                val styles = listOf(
-                    SettingsChoice("FROSTED", stringResource(Res.string.glass_style_frosted)),
-                    SettingsChoice("CLEAR", stringResource(Res.string.glass_style_clear)),
-                    SettingsChoice("BLUR", stringResource(Res.string.glass_style_blur)),
-                )
-                choice(id = "glassStyle", title = stringResource(Res.string.glass_style), valueLabel = styles.firstOrNull { it.id == settings.glassStyle }?.label, choices = styles, selectedChoiceId = settings.glassStyle, enabled = settings.glassNavigation) { settings.glassStyle = it }
-                slider(id = "glassBlurStrength", title = stringResource(Res.string.glass_blur_strength), value = settings.glassBlurStrength, range = 0f..100f, steps = 0, enabled = settings.glassNavigation) { settings.glassBlurStrength = it }
-                slider(id = "glassTintStrength", title = stringResource(Res.string.glass_tint_strength), value = settings.glassTintStrength, range = 0f..100f, steps = 0, enabled = settings.glassNavigation) { settings.glassTintStrength = it }
-                slider(id = "glassCornerRoundness", title = stringResource(Res.string.glass_corner_roundness), value = settings.glassCornerRoundness, range = 0f..100f, steps = 0, enabled = settings.glassNavigation) { settings.glassCornerRoundness = it }
-                switch(id = "glassNavbar", title = stringResource(Res.string.glass_area_navbar), checked = settings.glassNavbar, enabled = settings.glassNavigation) { settings.glassNavbar = it }
-                switch(id = "glassMiniPlayer", title = stringResource(Res.string.glass_area_mini_player), checked = settings.glassMiniPlayer, enabled = settings.glassNavigation) { settings.glassMiniPlayer = it }
-                switch(id = "glassTopBar", title = stringResource(Res.string.glass_area_top_bar), checked = settings.glassTopBar, enabled = settings.glassNavigation) { settings.glassTopBar = it }
-                switch(id = "glassCards", title = stringResource(Res.string.glass_area_cards), checked = settings.glassCards, enabled = settings.glassNavigation) { settings.glassCards = it }
-                switch(id = "glassFloatingActions", title = stringResource(Res.string.glass_area_floating_actions), checked = settings.glassFloatingActions, enabled = settings.glassNavigation) { settings.glassFloatingActions = it }
-                switch(id = "streakCelebrationEnabled", title = stringResource(Res.string.streak_celebration_setting), checked = settings.streakCelebrationEnabled) { settings.streakCelebrationEnabled = it }
-                switch(id = "glassPlayer", title = stringResource(Res.string.glass_area_player), checked = settings.glassPlayer, enabled = settings.glassNavigation) { settings.glassPlayer = it }
-                switch(id = "glassProfile", title = stringResource(Res.string.glass_area_profile), checked = settings.glassProfile, enabled = settings.glassNavigation) { settings.glassProfile = it }
-                switch(id = "glassLyricsPoster", title = stringResource(Res.string.glass_area_poster), checked = settings.glassLyricsPoster, enabled = settings.glassNavigation) { settings.glassLyricsPoster = it }
-                switch(id = "glassLightMode", title = stringResource(Res.string.glass_light_mode), description = stringResource(Res.string.glass_light_mode_description), checked = settings.glassLightMode, enabled = settings.glassNavigation) { settings.glassLightMode = it }
-                val navbarMotionChoices = listOf(
-                    SettingsChoice("FULL", stringResource(Res.string.glass_navbar_motion_full)),
-                    SettingsChoice("LIGHT", stringResource(Res.string.glass_navbar_motion_light)),
-                    SettingsChoice("OFF", stringResource(Res.string.glass_navbar_motion_off)),
-                )
-                choice(id = "glassNavbarMotion", title = stringResource(Res.string.glass_navbar_motion), valueLabel = navbarMotionChoices.firstOrNull { it.id == settings.glassNavbarMotion }?.label, choices = navbarMotionChoices, selectedChoiceId = settings.glassNavbarMotion, enabled = settings.glassNavigation && settings.glassNavbar) { settings.glassNavbarMotion = it }
-                switch(id = "glassNavbarLabels", title = stringResource(Res.string.glass_show_labels), checked = settings.glassNavbarLabels, enabled = settings.glassNavigation) { settings.glassNavbarLabels = it }
-                val positions = listOf(SettingsChoice("ABOVE", stringResource(Res.string.glass_player_above)), SettingsChoice("BELOW", stringResource(Res.string.glass_player_below)))
+                switch(
+                    id = "liquidGlassTheme",
+                    title = stringResource(Res.string.liquid_glass_theme),
+                    description = stringResource(Res.string.liquid_glass_theme_description),
+                    checked = settings.liquidGlassTheme,
+                ) { enabled ->
+                    if (enabled && !settings.liquidGlassTheme) {
+                        warningSeconds = 3
+                        showGlassWarning = true
+                    } else if (!enabled) {
+                        settings.liquidGlassTheme = false
+                    }
+                }
+                switch(
+                    id = "glassNavigation",
+                    title = stringResource(Res.string.glass_settings_title),
+                    description = stringResource(Res.string.glass_settings_description),
+                    checked = settings.glassNavigation,
+                ) {
+                    settings.glassNavigation =
+                        it
+                }
+                val styles =
+                    listOf(
+                        SettingsChoice("FROSTED", stringResource(Res.string.glass_style_frosted)),
+                        SettingsChoice("CLEAR", stringResource(Res.string.glass_style_clear)),
+                        SettingsChoice("BLUR", stringResource(Res.string.glass_style_blur)),
+                    )
+                choice(
+                    id = "glassStyle",
+                    title = stringResource(Res.string.glass_style),
+                    valueLabel =
+                        styles
+                            .firstOrNull {
+                                it.id ==
+                                    settings.glassStyle
+                            }?.label,
+                    choices = styles,
+                    selectedChoiceId = settings.glassStyle,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassStyle =
+                        it
+                }
+                slider(
+                    id = "glassBlurStrength",
+                    title = stringResource(Res.string.glass_blur_strength),
+                    value = settings.glassBlurStrength,
+                    range =
+                        0f..100f,
+                    steps = 0,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) { settings.glassBlurStrength = it }
+                slider(
+                    id = "glassTintStrength",
+                    title = stringResource(Res.string.glass_tint_strength),
+                    value = settings.glassTintStrength,
+                    range =
+                        0f..100f,
+                    steps = 0,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) { settings.glassTintStrength = it }
+                slider(
+                    id = "glassCornerRoundness",
+                    title = stringResource(Res.string.glass_corner_roundness),
+                    value = settings.glassCornerRoundness,
+                    range =
+                        0f..100f,
+                    steps = 0,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) { settings.glassCornerRoundness = it }
+                switch(
+                    id = "glassNavbar",
+                    title = stringResource(Res.string.glass_area_navbar),
+                    checked = settings.glassNavbar,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassNavbar =
+                        it
+                }
+                switch(
+                    id = "glassMiniPlayer",
+                    title = stringResource(Res.string.glass_area_mini_player),
+                    checked = settings.glassMiniPlayer,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassMiniPlayer =
+                        it
+                }
+                switch(
+                    id = "glassTopBar",
+                    title = stringResource(Res.string.glass_area_top_bar),
+                    checked = settings.glassTopBar,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassTopBar =
+                        it
+                }
+                switch(
+                    id = "glassCards",
+                    title = stringResource(Res.string.glass_area_cards),
+                    checked = settings.glassCards,
+                    enabled = settings.glassNavigation,
+                ) {
+                    settings.glassCards =
+                        it
+                }
+                switch(
+                    id = "glassFloatingActions",
+                    title = stringResource(Res.string.glass_area_floating_actions),
+                    checked = settings.glassFloatingActions,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassFloatingActions =
+                        it
+                }
+                switch(
+                    id = "streakCelebrationEnabled",
+                    title = stringResource(Res.string.streak_celebration_setting),
+                    description = stringResource(Res.string.streak_celebration_independent_description),
+                    checked = settings.streakCelebrationEnabled,
+                ) {
+                    settings.streakCelebrationEnabled =
+                        it
+                }
+                switch(
+                    id = "glassPlayer",
+                    title = stringResource(Res.string.glass_area_player),
+                    checked = settings.glassPlayer,
+                    enabled = settings.glassNavigation,
+                ) {
+                    settings.glassPlayer =
+                        it
+                }
+                switch(
+                    id = "glassProfile",
+                    title = stringResource(Res.string.glass_area_profile),
+                    checked = settings.glassProfile,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassProfile =
+                        it
+                }
+                switch(
+                    id = "glassLyricsPoster",
+                    title = stringResource(Res.string.glass_area_poster),
+                    checked = settings.glassLyricsPoster,
+                    enabled = settings.glassNavigation,
+                ) {
+                    settings.glassLyricsPoster =
+                        it
+                }
+                switch(
+                    id = "glassLightMode",
+                    title = stringResource(Res.string.glass_light_mode),
+                    description = stringResource(Res.string.glass_light_mode_description),
+                    checked = settings.glassLightMode,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassLightMode =
+                        it
+                }
+                val navbarMotionChoices =
+                    listOf(
+                        SettingsChoice("FULL", stringResource(Res.string.glass_navbar_motion_full)),
+                        SettingsChoice("LIGHT", stringResource(Res.string.glass_navbar_motion_light)),
+                        SettingsChoice("OFF", stringResource(Res.string.glass_navbar_motion_off)),
+                    )
+                choice(
+                    id = "glassNavbarMotion",
+                    title = stringResource(Res.string.glass_navbar_motion),
+                    valueLabel =
+                        navbarMotionChoices
+                            .firstOrNull {
+                                it.id ==
+                                    settings.glassNavbarMotion
+                            }?.label,
+                    choices = navbarMotionChoices,
+                    selectedChoiceId = settings.glassNavbarMotion,
+                    enabled =
+                        (settings.glassNavigation || settings.liquidGlassTheme) && settings.glassNavbar,
+                ) { settings.glassNavbarMotion = it }
+                switch(
+                    id = "glassNavbarLabels",
+                    title = stringResource(Res.string.glass_show_labels),
+                    checked = settings.glassNavbarLabels,
+                    enabled = settings.glassNavigation || settings.liquidGlassTheme,
+                ) {
+                    settings.glassNavbarLabels =
+                        it
+                }
+                val positions =
+                    listOf(
+                        SettingsChoice("ABOVE", stringResource(Res.string.glass_player_above)),
+                        SettingsChoice("BELOW", stringResource(Res.string.glass_player_below)),
+                    )
                 val position = if (settings.glassPlayerBelow) "BELOW" else "ABOVE"
-                choice(id = "glassPlayerPosition", title = stringResource(Res.string.glass_player_position), valueLabel = positions.first { it.id == position }.label, choices = positions, selectedChoiceId = position, enabled = settings.glassNavigation && settings.glassNavbar && settings.glassMiniPlayer) { settings.glassPlayerBelow = it == "BELOW" }
+                choice(
+                    id = "glassPlayerPosition",
+                    title = stringResource(Res.string.glass_player_position),
+                    valueLabel =
+                        positions
+                            .first {
+                                it.id ==
+                                    position
+                            }.label,
+                    choices = positions,
+                    selectedChoiceId = position,
+                    enabled =
+                        (settings.glassNavigation || settings.liquidGlassTheme) && settings.glassNavbar && settings.glassMiniPlayer,
+                ) {
+                    settings.glassPlayerBelow =
+                        it == "BELOW"
+                }
             }
         }
         group("theme", stringResource(Res.string.appearance_theme)) {
@@ -366,11 +615,49 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
         if (host.platform != SettingsPlatform.DESKTOP) {
             group("playerAppearance", stringResource(Res.string.appearance_player)) {
-                switch(id = "playerArtworkTransitions", title = stringResource(Res.string.player_artwork_transitions), description = stringResource(Res.string.player_artwork_transitions_description), checked = settings.playerArtworkTransitions) { settings.playerArtworkTransitions = it }
-                switch(id = "playerAuraEnabled", title = stringResource(Res.string.player_aura_effect), description = stringResource(Res.string.player_aura_effect_description), checked = settings.playerAuraEnabled) { settings.playerAuraEnabled = it }
-                switch(id = "playerWaveEnabled", title = stringResource(Res.string.player_wave_effect), description = stringResource(Res.string.player_wave_effect_description), checked = settings.playerWaveEnabled) { settings.playerWaveEnabled = it }
-                switch(id = "lyricsGlowEnabled", title = stringResource(Res.string.lyrics_glow), checked = settings.lyricsGlowEnabled) { settings.lyricsGlowEnabled = it }
-                slider(id = "lyricsGlowIntensity", title = stringResource(Res.string.lyrics_glow_intensity), value = settings.lyricsGlowIntensity, range = 0f..100f, steps = 0, enabled = settings.lyricsGlowEnabled && !settings.glassLightMode) { settings.lyricsGlowIntensity = it }
+                switch(
+                    id = "playerArtworkTransitions",
+                    title = stringResource(Res.string.player_artwork_transitions),
+                    description = stringResource(Res.string.player_artwork_transitions_description),
+                    checked = settings.playerArtworkTransitions,
+                ) {
+                    settings.playerArtworkTransitions =
+                        it
+                }
+                switch(
+                    id = "playerAuraEnabled",
+                    title = stringResource(Res.string.player_aura_effect),
+                    description = stringResource(Res.string.player_aura_effect_description),
+                    checked = settings.playerAuraEnabled,
+                ) {
+                    settings.playerAuraEnabled =
+                        it
+                }
+                switch(
+                    id = "playerWaveEnabled",
+                    title = stringResource(Res.string.player_wave_effect),
+                    description = stringResource(Res.string.player_wave_effect_description),
+                    checked = settings.playerWaveEnabled,
+                ) {
+                    settings.playerWaveEnabled =
+                        it
+                }
+                switch(id = "lyricsGlowEnabled", title = stringResource(Res.string.lyrics_glow), checked = settings.lyricsGlowEnabled) {
+                    settings.lyricsGlowEnabled =
+                        it
+                }
+                slider(
+                    id = "lyricsGlowIntensity",
+                    title = stringResource(Res.string.lyrics_glow_intensity),
+                    value = settings.lyricsGlowIntensity,
+                    range =
+                        0f..100f,
+                    steps = 0,
+                    enabled = settings.lyricsGlowEnabled && !settings.glassLightMode,
+                ) {
+                    settings.lyricsGlowIntensity =
+                        it
+                }
 
                 if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
                     navigation(
@@ -519,11 +806,49 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
         }
         if (host.platform == SettingsPlatform.DESKTOP) {
             group("playerAppearance", stringResource(Res.string.appearance_player)) {
-                switch(id = "playerArtworkTransitions", title = stringResource(Res.string.player_artwork_transitions), description = stringResource(Res.string.player_artwork_transitions_description), checked = settings.playerArtworkTransitions) { settings.playerArtworkTransitions = it }
-                switch(id = "playerAuraEnabled", title = stringResource(Res.string.player_aura_effect), description = stringResource(Res.string.player_aura_effect_description), checked = settings.playerAuraEnabled) { settings.playerAuraEnabled = it }
-                switch(id = "playerWaveEnabled", title = stringResource(Res.string.player_wave_effect), description = stringResource(Res.string.player_wave_effect_description), checked = settings.playerWaveEnabled) { settings.playerWaveEnabled = it }
-                switch(id = "lyricsGlowEnabled", title = stringResource(Res.string.lyrics_glow), checked = settings.lyricsGlowEnabled) { settings.lyricsGlowEnabled = it }
-                slider(id = "lyricsGlowIntensity", title = stringResource(Res.string.lyrics_glow_intensity), value = settings.lyricsGlowIntensity, range = 0f..100f, steps = 0, enabled = settings.lyricsGlowEnabled && !settings.glassLightMode) { settings.lyricsGlowIntensity = it }
+                switch(
+                    id = "playerArtworkTransitions",
+                    title = stringResource(Res.string.player_artwork_transitions),
+                    description = stringResource(Res.string.player_artwork_transitions_description),
+                    checked = settings.playerArtworkTransitions,
+                ) {
+                    settings.playerArtworkTransitions =
+                        it
+                }
+                switch(
+                    id = "playerAuraEnabled",
+                    title = stringResource(Res.string.player_aura_effect),
+                    description = stringResource(Res.string.player_aura_effect_description),
+                    checked = settings.playerAuraEnabled,
+                ) {
+                    settings.playerAuraEnabled =
+                        it
+                }
+                switch(
+                    id = "playerWaveEnabled",
+                    title = stringResource(Res.string.player_wave_effect),
+                    description = stringResource(Res.string.player_wave_effect_description),
+                    checked = settings.playerWaveEnabled,
+                ) {
+                    settings.playerWaveEnabled =
+                        it
+                }
+                switch(id = "lyricsGlowEnabled", title = stringResource(Res.string.lyrics_glow), checked = settings.lyricsGlowEnabled) {
+                    settings.lyricsGlowEnabled =
+                        it
+                }
+                slider(
+                    id = "lyricsGlowIntensity",
+                    title = stringResource(Res.string.lyrics_glow_intensity),
+                    value = settings.lyricsGlowIntensity,
+                    range =
+                        0f..100f,
+                    steps = 0,
+                    enabled = settings.lyricsGlowEnabled && !settings.glassLightMode,
+                ) {
+                    settings.lyricsGlowIntensity =
+                        it
+                }
 
                 if (SettingsPageId.PLAYER_STYLE in host.availablePages) {
                     navigation(
@@ -637,12 +962,15 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     SettingsChoice(PlayerType.MODERN.name, stringResource(Res.string.player_type_modern)),
                     SettingsChoice(PlayerType.VINTAGE.name, stringResource(Res.string.player_type_vintage)),
                     SettingsChoice(PlayerType.CLASSIC.name, stringResource(Res.string.player_type_classic)),
-                ) + if (host.platform == SettingsPlatform.ANDROID) {
-                    listOf(
-                        SettingsChoice(PlayerType.VINYL.name, stringResource(Res.string.player_type_vinyl)),
-                        SettingsChoice(PlayerType.GLASS_CARD.name, stringResource(Res.string.player_type_glass_card)),
-                    )
-                } else emptyList()
+                ) +
+                    if (host.platform == SettingsPlatform.ANDROID) {
+                        listOf(
+                            SettingsChoice(PlayerType.VINYL.name, stringResource(Res.string.player_type_vinyl)),
+                            SettingsChoice(PlayerType.GLASS_CARD.name, stringResource(Res.string.player_type_glass_card)),
+                        )
+                    } else {
+                        emptyList()
+                    }
             }
         val selectedPlayerType =
             settings.playerType.takeIf { type -> playerTypeChoices.any { it.id == type.name } }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
@@ -30,8 +31,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -86,9 +85,16 @@ import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
+import com.metrolist.shared.ui.components.appTopBarBackground
+import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.glassScreenViewport
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.AlbumContent
@@ -225,6 +231,7 @@ fun AlbumScreen(
         }
     }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val glass = liquidGlassBackdropReady()
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val selectionBar: @Composable () -> Unit = {
@@ -256,50 +263,69 @@ fun AlbumScreen(
             if (selection.active) {
                 selectionBar()
             } else {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = albumInfo?.title ?: "",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBackClick,
-                            modifier = Modifier.tvFocusHighlight(CircleShape),
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
+                LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = albumInfo?.title ?: "",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
-                            onClick = { showMenu = true },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                            scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
+                        },
+                        navigationIcon = {
+                            LiquidGlassIconButton(
+                                onClick = onBackClick,
+                                modifier = Modifier.tvFocusHighlight(CircleShape),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(Res.string.back),
+                                )
+                            }
+                        },
+                        actions = {
+                            LiquidGlassIconButton(
+                                modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
+                                onClick = { showMenu = true },
+                            ) {
+                                Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more_actions))
+                            }
+                        },
+                        colors =
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor =
+                                    if (glass) {
+                                        glassCardColor(MaterialTheme.colorScheme.surface)
+                                    } else if (isTopBarCollapsed) {
+                                        appTopBarBackground(
+                                            MaterialTheme.colorScheme.surface,
+                                        )
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                scrolledContainerColor =
+                                    if (glass) {
+                                        glassCardColor(MaterialTheme.colorScheme.surface)
+                                    } else if (isTopBarCollapsed) {
+                                        MaterialTheme.colorScheme.surface
+                                    } else {
+                                        Color.Transparent
+                                    },
+                            ),
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             }
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
+        val contentTopPadding = if (glass) 0.dp else paddingValues.calculateTopPadding()
+        val contentViewport =
+            if (glass) Modifier.glassScreenViewport(paddingValues.calculateTopPadding()) else Modifier.fillMaxSize()
+        Box(modifier = contentViewport.padding(bottom = paddingValues.calculateBottomPadding())) {
             when {
                 isLoading && albumInfo == null && preview == null -> {
                     CollectionLoadingPlaceholder(
-                        modifier = Modifier.padding(top = paddingValues.calculateTopPadding()),
+                        modifier = Modifier.padding(top = contentTopPadding),
                     )
                 }
 
@@ -346,7 +372,7 @@ fun AlbumScreen(
                                         if (isLoadingMore) {
                                             ContainedLoadingIndicator()
                                         } else if (error != null) {
-                                            TextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }, shapes = ButtonDefaults.shapes()) {
+                                            LiquidGlassTextButton(onClick = { viewModel.loadMore(Int.MAX_VALUE) }) {
                                                 Text(stringResource(Res.string.retry))
                                             }
                                         }
@@ -376,10 +402,9 @@ fun AlbumScreen(
                                     if (selection.active) {
                                         Checkbox(checked = selection.isSelected(song.id), onCheckedChange = { selection.toggle(song.id) })
                                     } else {
-                                        IconButton(
+                                        LiquidGlassIconButton(
                                             modifier = Modifier.navigationPopupSource(),
                                             onClick = { selectedMenuSong = song },
-                                            shapes = IconButtonDefaults.shapes(),
                                         ) {
                                             Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                                         }
@@ -405,7 +430,7 @@ fun AlbumScreen(
                             onAlbumArtworkClick = onAlbumArtworkClick,
                             contentPadding =
                                 PaddingValues(
-                                    top = paddingValues.calculateTopPadding() + 16.dp,
+                                    top = contentTopPadding + 16.dp,
                                     bottom = miniPlayerInset,
                                 ),
                             trackContainer = { song, content ->
@@ -426,7 +451,7 @@ fun AlbumScreen(
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = paddingValues.calculateTopPadding()),
+                            .padding(top = contentTopPadding),
                 ) {
                     ContainedLoadingIndicator()
                 }

@@ -18,8 +18,6 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
@@ -100,9 +98,15 @@ fun HistoryFilterBar(
             }
     }
 
+    val glass = liquidGlassBackdropReady()
     val searchBarColors =
         SearchBarDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            containerColor =
+                if (glass) {
+                    glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHigh
+                },
         )
 
     Column(
@@ -110,39 +114,45 @@ fun HistoryFilterBar(
         verticalArrangement = Arrangement.spacedBy(MdSpacing.xs),
     ) {
         if (showSearch) {
-            Surface(
-                shape = SearchBarDefaults.inputFieldShape,
-                content = {
-                    SearchBarDefaults.InputField(
-                        textFieldState = textFieldState,
-                        searchBarState = searchBarState,
-                        onSearch = { focusManager.clearFocus() },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = { Text(text.searchLabel) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = MetrolistIcons.Default.Search,
-                                contentDescription = null,
-                            )
-                        },
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { onQueryChange("") }, shapes = IconButtonDefaults.shapes()) {
-                                    Icon(
-                                        imageVector = MetrolistIcons.Default.Clear,
-                                        contentDescription = stringResource(Res.string.clear_search),
-                                    )
+            Box(Modifier.fillMaxWidth()) {
+                if (glass) {
+                    LocalThemeGlassBackdrop.current?.Background(radius = 28.dp, modifier = Modifier.matchParentSize())
+                }
+                Surface(
+                    shape = SearchBarDefaults.inputFieldShape,
+                    content = {
+                        SearchBarDefaults.InputField(
+                            textFieldState = textFieldState,
+                            searchBarState = searchBarState,
+                            onSearch = { focusManager.clearFocus() },
+                            modifier = Modifier.fillMaxWidth(),
+                            placeholder = { Text(text.searchLabel) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = MetrolistIcons.Default.Search,
+                                    contentDescription = null,
+                                )
+                            },
+                            trailingIcon = {
+                                if (query.isNotEmpty()) {
+                                    LiquidGlassIconButton(onClick = { onQueryChange("") }) {
+                                        Icon(
+                                            imageVector = MetrolistIcons.Default.Clear,
+                                            contentDescription = stringResource(Res.string.clear_search),
+                                        )
+                                    }
                                 }
-                            }
-                        },
-                        colors = searchBarColors.inputFieldColors,
-                    )
-                },
-                modifier = Modifier.fillMaxWidth(),
-                color = searchBarColors.containerColor,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-            )
+                            },
+                            colors = searchBarColors.inputFieldColors,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = searchBarColors.containerColor,
+                    border = if (glass) glassCardBorder() else null,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp,
+                )
+            }
         }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -155,9 +165,14 @@ fun HistoryFilterBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Box(Modifier.trackPressPosition { sortMenuOffset = it.round() }) {
+                    if (glass) {
+                        LocalThemeGlassBackdrop.current?.Background(radius = 24.dp, modifier = Modifier.matchParentSize())
+                    }
                     SplitButtonLayout(
                         leadingButton = {
                             SplitButtonDefaults.TonalLeadingButton(
+                                colors = liquidGlassTonalColors(),
+                                border = if (glass) glassCardBorder() else null,
                                 onClick = { sortExpanded = true },
                                 modifier =
                                     Modifier
@@ -180,7 +195,8 @@ fun HistoryFilterBar(
                         },
                         trailingButton = {
                             SplitButtonDefaults.TrailingButton(
-                                colors = ButtonDefaults.filledTonalButtonColors(),
+                                colors = liquidGlassTonalColors(),
+                                border = if (glass) glassCardBorder() else null,
                                 elevation = ButtonDefaults.filledTonalButtonElevation(),
                                 onClick = {
                                     onSortDirectionChange(

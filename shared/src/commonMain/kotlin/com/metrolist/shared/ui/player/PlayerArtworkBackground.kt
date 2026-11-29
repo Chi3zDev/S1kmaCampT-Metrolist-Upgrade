@@ -12,8 +12,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -34,7 +34,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -63,7 +62,6 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -82,6 +80,7 @@ import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.BlurredArtworkBackground
+import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.ui.components.PrefetchPlayerArtwork
@@ -273,6 +272,36 @@ internal fun FullscreenThumbnailBackground(
     canvasTall: Boolean = false,
     artworkCrossfade: PlayerArtworkCrossfade = PlayerArtworkCrossfade(),
 ) {
+    // Keep the static cover underneath until CanvasLayers presents a video frame.
+    // Both layers fill the same viewport so transitions never reveal empty bands.
+    if (animatedCoverUrl == null) {
+        Box(Modifier.fillMaxSize().alpha(alpha).background(Color(0xFF202024))) {
+            PlayerBackgroundArtwork(thumbnailUrl, artworkCrossfade) { currentUrl ->
+                CrossfadeArtwork(
+                    currentUrl = currentUrl,
+                    nextUrl = null,
+                    progress = { 0f },
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    animate = LocalPlayerBackgroundAnimating.current && Settings.shared.playerArtworkTransitions,
+                )
+            }
+            if (canvasContent != null) {
+                canvasContent(Modifier.fillMaxSize(), null)
+            }
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.22f),
+                        0.40f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.75f),
+                    ),
+                ),
+            )
+        }
+        return
+    }
     if (isLandscape) {
         LandscapeFullscreenThumbnailBackground(
             thumbnailUrl = thumbnailUrl,
@@ -572,8 +601,7 @@ private fun LandscapeFullscreenThumbnailBackground(
             )
         }
 
-        val foregroundIsDark = playerBackground == PlayerBackgroundStyle.LIQUID && MaterialTheme.colorScheme.surface.luminance() >= 0.5f
-        val backdropScrim = if (foregroundIsDark) Color.White else Color.Black
+        val backdropScrim = Color.Black
         val layoutDirection = LocalLayoutDirection.current
         val cutoutStart = WindowInsets.displayCutout.asPaddingValues().calculateStartPadding(layoutDirection)
 
@@ -813,7 +841,8 @@ private fun rememberFullscreenArtworkBitmap(
 ): ImageBitmap? {
     LocalPlayerTrackArtwork.current?.takeIf { it.url == thumbnailUrl }?.let { return it.bitmap }
     val context = LocalPlatformContext.current
-    var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
+    // A failed replacement must not leave the previous track's bitmap on screen.
+    var artwork by remember(thumbnailUrl) { mutableStateOf<ImageBitmap?>(null) }
 
     val request =
         remember(context, thumbnailUrl, targetSize) {

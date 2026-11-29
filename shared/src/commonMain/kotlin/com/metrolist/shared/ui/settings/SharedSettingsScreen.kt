@@ -52,8 +52,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -103,10 +101,17 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.metrolist.shared.generated.resources.*
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.ExpressiveSwitch
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.SwipeBackLayout
+import com.metrolist.shared.ui.components.appPageBackground
 import com.metrolist.shared.ui.components.focusOutline
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.equalizer.MetroEqScreen
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -241,11 +246,11 @@ internal fun SharedSettingsRegistryScreen(
                     modifier = Modifier.weight(1f).fillMaxHeight().padding(end = 12.dp, bottom = 12.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().height(80.dp).padding(start = 32.dp, end = 8.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 80.dp).padding(start = 32.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (canNavigateBackFromSettings(pageStack, expanded = true)) {
-                            IconButton(onClick = ::closePage, shapes = IconButtonDefaults.shapes()) {
+                            LiquidGlassIconButton(onClick = ::closePage) {
                                 Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
                             }
                         }
@@ -263,7 +268,7 @@ internal fun SharedSettingsRegistryScreen(
                                 modifier = Modifier.singleLineMarquee(),
                             )
                         }
-                        IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
+                        LiquidGlassIconButton(onClick = host.onClose) {
                             Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                         }
                     }
@@ -365,53 +370,68 @@ private fun CompactSettingsHome(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = appPageBackground(MaterialTheme.colorScheme.surface),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = {
-                    when {
-                        host.title != null -> {
-                            Text(host.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight)
-                        }
+            LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                LargeFlexibleTopAppBar(
+                    title = {
+                        when {
+                            host.title != null -> {
+                                Text(host.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight)
+                            }
 
-                        host.platform != SettingsPlatform.DESKTOP -> {
-                            Text(
-                                stringResource(Res.string.settings),
-                                fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
-                            )
-                        }
+                            host.platform != SettingsPlatform.DESKTOP -> {
+                                Text(
+                                    stringResource(Res.string.settings),
+                                    fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
+                                )
+                            }
 
-                        else -> {}
-                    }
-                },
-                navigationIcon = {
-                    if (host.platform != SettingsPlatform.DESKTOP) {
-                        IconButton(
-                            onClick = host.onClose,
-                            modifier =
-                                Modifier.focusProperties {
-                                    if (isTv) down = contentFocusRequester
+                            else -> {}
+                        }
+                    },
+                    navigationIcon = {
+                        if (host.platform != SettingsPlatform.DESKTOP) {
+                            LiquidGlassIconButton(
+                                onClick = host.onClose,
+                                modifier =
+                                    Modifier.focusProperties {
+                                        if (isTv) down = contentFocusRequester
+                                    },
+                            ) {
+                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                            }
+                        }
+                    },
+                    actions = {
+                        if (host.platform == SettingsPlatform.DESKTOP) {
+                            LiquidGlassIconButton(onClick = host.onClose) {
+                                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
+                            }
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor =
+                                if (Settings.shared.liquidGlassTheme) {
+                                    glassCardColor(
+                                        MaterialTheme.colorScheme.surface,
+                                    )
+                                } else {
+                                    MaterialTheme.colorScheme.surface
                                 },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
-                        }
-                    }
-                },
-                actions = {
-                    if (host.platform == SettingsPlatform.DESKTOP) {
-                        IconButton(onClick = host.onClose, shapes = IconButtonDefaults.shapes()) {
-                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
-                        }
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                scrollBehavior = scrollBehavior,
-            )
+                            scrolledContainerColor =
+                                if (Settings.shared.liquidGlassTheme) {
+                                    glassCardColor(
+                                        MaterialTheme.colorScheme.surfaceContainer,
+                                    )
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                        ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
     ) { padding ->
         Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
@@ -466,29 +486,44 @@ private fun CompactSettingsDetail(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = appPageBackground(MaterialTheme.colorScheme.surface),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(page.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight) },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier =
-                            Modifier.focusProperties {
-                                if (isTv) down = contentFocusRequester
-                            },
-                        shapes = IconButtonDefaults.shapes(),
-                    ) {
-                        Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
-                    }
-                },
-                colors =
-                    TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                scrollBehavior = scrollBehavior,
-            )
+            LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                LargeFlexibleTopAppBar(
+                    title = { Text(page.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight) },
+                    navigationIcon = {
+                        LiquidGlassIconButton(
+                            onClick = onBack,
+                            modifier =
+                                Modifier.focusProperties {
+                                    if (isTv) down = contentFocusRequester
+                                },
+                        ) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                        }
+                    },
+                    colors =
+                        TopAppBarDefaults.topAppBarColors(
+                            containerColor =
+                                if (Settings.shared.liquidGlassTheme) {
+                                    glassCardColor(
+                                        MaterialTheme.colorScheme.surface,
+                                    )
+                                } else {
+                                    MaterialTheme.colorScheme.surface
+                                },
+                            scrolledContainerColor =
+                                if (Settings.shared.liquidGlassTheme) {
+                                    glassCardColor(
+                                        MaterialTheme.colorScheme.surfaceContainer,
+                                    )
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainer
+                                },
+                        ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
     ) { padding ->
         Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
@@ -614,7 +649,14 @@ private fun SettingsHomeList(
         } else if (searchResults.isNotEmpty()) {
             items(searchResults.size, key = { "${searchResults[it].page.id}:${searchResults[it].item?.id}" }) { index ->
                 Box(Modifier.padding(horizontal = 16.dp)) {
-                    SearchResultRow(searchResults[index], query, index == 0, index == searchResults.lastIndex, onSearchResultSelected)
+                    SearchResultRow(
+                        searchResults[index],
+                        query,
+                        index == 0,
+                        index == searchResults.lastIndex,
+                        onSearchResultSelected,
+                        backdropEnabled = true,
+                    )
                 }
             }
         } else {
@@ -760,6 +802,18 @@ private fun SettingsPageList(
                                     .padding(horizontal = 16.dp)
                                     .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
                             ) {
+                                // Each lazy row is composed only while visible; never capture the scrolling host itself.
+                                if (Settings.shared.liquidGlassTheme && item.id != highlightedItemId &&
+                                    item.control != SettingsControl.MAIN_SWITCH && item.control != SettingsControl.CUSTOM
+                                ) {
+                                    LocalThemeGlassBackdrop.current?.Background(
+                                        radius = 5.dp,
+                                        modifier =
+                                            Modifier
+                                                .matchParentSize()
+                                                .clip(connectedShape(index == 0, index == group.items.lastIndex, 20.dp, 5.dp)),
+                                    )
+                                }
                                 SettingsItemRow(
                                     item =
                                         if (group.enabled &&
@@ -895,21 +949,26 @@ private fun SettingsRootGroup(
             fontWeight = FontWeight.Medium,
             modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
         )
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            group.pages.forEachIndexed { index, pageId ->
-                registry[pageId]?.let { page ->
-                    SettingsNavigationRow(
-                        title = page.title,
-                        subtitle = page.subtitle,
-                        icon = page.icon,
-                        customIcon = customPageIcons[pageId],
-                        first = index == 0,
-                        last = index == group.pages.lastIndex,
-                        onClick = { onPageSelected(pageId) },
-                    )
+        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            if (Settings.shared.liquidGlassTheme) {
+                LocalThemeGlassBackdrop.current?.Background(radius = 20.dp, modifier = Modifier.matchParentSize())
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                group.pages.forEachIndexed { index, pageId ->
+                    registry[pageId]?.let { page ->
+                        SettingsNavigationRow(
+                            title = page.title,
+                            subtitle = page.subtitle,
+                            icon = page.icon,
+                            customIcon = customPageIcons[pageId],
+                            first = index == 0,
+                            last = index == group.pages.lastIndex,
+                            onClick = { onPageSelected(pageId) },
+                        )
+                    }
                 }
             }
         }
@@ -937,8 +996,9 @@ internal fun SettingsNavigationRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = segmentedGroupShape(first, last, pressed)
+    val rowColor = if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
     val containerColor by animateColorAsState(
-        if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
+        if (Settings.shared.liquidGlassTheme) glassCardColor(rowColor) else rowColor,
         label = "settingsRootRow",
     )
     Row(
@@ -1067,13 +1127,16 @@ private fun SettingsItemRow(
         return
     }
     if (item.control == SettingsControl.CUSTOM) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
-            color = MaterialTheme.colorScheme.settingsRowContainerColor(),
-        ) {
-            Box(Modifier.alpha(if (item.enabled) 1f else 0.38f)) {
-                item.customContent?.invoke(onSettingValueChanged)
+        LiquidGlassSurface(radius = 20.dp, modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
+                color = glassCardColor(MaterialTheme.colorScheme.settingsRowContainerColor()),
+                border = glassCardBorder(),
+            ) {
+                Box(Modifier.alpha(if (item.enabled) 1f else 0.38f)) {
+                    item.customContent?.invoke(onSettingValueChanged)
+                }
             }
         }
         return
@@ -1081,9 +1144,14 @@ private fun SettingsItemRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = segmentedGroupShape(first, last, pressed)
+    val rowColor = MaterialTheme.colorScheme.settingsRowContainerColor(pressed)
     val background by animateColorAsState(
         targetValue =
-            if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.settingsRowContainerColor(pressed),
+            when {
+                highlighted -> MaterialTheme.colorScheme.primaryContainer
+                Settings.shared.liquidGlassTheme -> glassCardColor(rowColor)
+                else -> rowColor
+            },
         label = "settingsItemRow",
     )
     val titleColor by animateColorAsState(

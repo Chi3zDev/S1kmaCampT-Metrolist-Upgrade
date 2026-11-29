@@ -7,10 +7,6 @@
 
 package com.metrolist.android.ui.components
 
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
 import android.widget.Toast
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -78,10 +74,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -156,12 +153,14 @@ import com.metrolist.shared.ui.components.LiveBadge
 import com.metrolist.shared.ui.components.MiniPlayerActions
 import com.metrolist.shared.ui.components.PlayerSheetSurface
 import com.metrolist.shared.ui.components.focusOutline
+import com.metrolist.shared.ui.components.glassEdgeBrush
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.rememberTrackMarquee
 import com.metrolist.shared.ui.components.sliders.collectPlaybackDisplayState
 import com.metrolist.shared.ui.components.sliders.progressAtPixel
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayer
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
+import com.metrolist.shared.ui.design.expressive.theme.ExpressiveMiniPlayerShape
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.MetrolistHaptics
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -170,6 +169,15 @@ import com.metrolist.shared.ui.player.shouldShowMusicVideoSurface
 import com.metrolist.shared.ui.tv.tvFocusHighlight
 import com.metrolist.shared.ui.utils.nativeBlurCompat
 import com.metrolist.shared.ui.utils.supportsNativeBlur
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
+import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
+import io.github.neoruaa.glasmio.glass.navigationGlassBackground
+import io.github.neoruaa.glasmio.glass.rememberNavigationInnerShadows
+import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -195,6 +203,7 @@ fun MiniPlayer(
     cardFocusRequester: FocusRequester? = null,
     glassState: HazeState? = null,
     glassEnabled: Boolean = false,
+    glasmioBackdrop: LayerBackdrop? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
 
@@ -213,8 +222,8 @@ fun MiniPlayer(
     val isLive = currentSong?.isLive == true || playbackResource?.isLive == true
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val miniPlayerActive = bottomSheetState?.isCollapsed != false && lifecycleState == Lifecycle.State.RESUMED
-    val isExpressiveMiniPlayer = !glassEnabled && Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopLayout
-    val isModern = (glassEnabled || Settings.shared.miniPlayerType == MiniPlayerType.MODERN) && !useDesktopLayout
+    val isExpressiveMiniPlayer = Settings.shared.miniPlayerType == MiniPlayerType.EXPRESSIVE && !useDesktopLayout
+    val isModern = !isExpressiveMiniPlayer && (glassEnabled || Settings.shared.miniPlayerType == MiniPlayerType.MODERN) && !useDesktopLayout
     val expressiveProgressEnabled = isExpressiveMiniPlayer && Settings.shared.showExpressiveMiniPlayerProgress
     val progressActive = miniPlayerActive && (!isExpressiveMiniPlayer || expressiveProgressEnabled) && !useDesktopLayout && !isLive
     var progressWidthPx by remember { mutableIntStateOf(0) }
@@ -393,8 +402,77 @@ fun MiniPlayer(
             val subscribedMessage = stringResource(Res.string.subscribed_to_artist, artist?.displayName.orEmpty())
             val subscriptionError = stringResource(Res.string.error_occurred)
             val addToPlaylist = LocalPlaylistAdder.current
+            val settings = Settings.shared
+            val surface = MaterialTheme.colorScheme.surfaceContainer
+            val tintStrength =
+                (
+                    settings.glassTintStrength.coerceIn(0f, 100f) / 100f *
+                        when (settings.glassStyle) {
+                            "CLEAR" -> 0.45f
+                            "FROSTED" -> 0.9f
+                            else -> 0.7f
+                        }
+                ).coerceIn(0.12f, 0.9f)
+            val tint = surface.copy(alpha = tintStrength)
+            val radius =
+                (
+                    settings.glassBlurStrength.coerceIn(0f, 100f) / 100f *
+                        when (settings.glassStyle) {
+                            "CLEAR" -> 8f
+                            "FROSTED" -> 24f
+                            else -> 20f
+                        }
+                ).dp
+            val shape = remember { ExpressiveMiniPlayerShape(32.dp, smoothnessPercent = 60) }
+            val shadows =
+                rememberNavigationInnerShadows(
+                    enabled = glassEnabled && glasmioBackdrop != null && settings.glassStyle != "CLEAR",
+                    renderScale = 0.5f,
+                )
+            val glassModifier =
+                when {
+                    glassEnabled && glasmioBackdrop != null -> {
+                        Modifier.navigationGlassBackground(
+                            backdrop = glasmioBackdrop,
+                            shape = { shape },
+                            containerColor = tint,
+                            navigationMaterial = true,
+                            innerShadows = shadows,
+                            isDark = surface.luminance() < 0.5f,
+                            appearance = GlassAppearance(),
+                            blurRadius = radius,
+                            material =
+                                if (settings.glassStyle ==
+                                    "CLEAR"
+                                ) {
+                                    NavigationGlassMaterial.Clear
+                                } else {
+                                    NavigationGlassMaterial.RegularMedium
+                                },
+                        )
+                    }
+
+                    glassEnabled && glassState != null -> {
+                        val hazeStyle = remember(radius) { HazeBlurStyle { blurRadius(radius) } }
+                        Modifier.clip(shape).hazeBlur(HazeInput.Backdrop(glassState), hazeStyle)
+                    }
+
+                    else -> {
+                        Modifier
+                    }
+                }
             ExpressiveMiniPlayer(
                 song = song,
+                surfaceModifier = glassModifier,
+                surfaceColor =
+                    if (!glassEnabled) {
+                        null
+                    } else if (glasmioBackdrop != null) {
+                        Color.Transparent
+                    } else {
+                        tint
+                    },
+                surfaceContentColor = if (glassEnabled) MaterialTheme.colorScheme.onSurface else null,
                 isPlaying = isPlaying,
                 isLoading = isPlaybackLoading && miniPlayerActive,
                 active = miniPlayerActive,
@@ -475,6 +553,7 @@ fun MiniPlayer(
             useDesktopLayout = useDesktopLayout,
             glassState = glassState,
             glassEnabled = glassEnabled,
+            glasmioBackdrop = glasmioBackdrop,
             currentSong = song,
             isLive = isLive,
             modifier = Modifier.onSizeChanged { progressWidthPx = it.width },
@@ -615,6 +694,7 @@ internal fun MiniPlayerCard(
     useDesktopLayout: Boolean,
     glassState: HazeState? = null,
     glassEnabled: Boolean = false,
+    glasmioBackdrop: LayerBackdrop? = null,
     currentSong: SongItem,
     isLive: Boolean = false,
     modifier: Modifier = Modifier,
@@ -672,23 +752,41 @@ internal fun MiniPlayerCard(
     var dominantColor by remember(artworkUrl) { mutableStateOf<Color?>(null) }
     LaunchedEffect(artworkUrl, glassEnabled, active) {
         if (glassEnabled && active && artworkUrl != null && dominantColor == null) {
-            dominantColor = try {
-                PlayerColorExtractor.extractColors(context, context.imageLoader, artworkUrl, surfaceColor)?.dominant
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                null
-            }
+            dominantColor =
+                try {
+                    PlayerColorExtractor.extractColors(context, context.imageLoader, artworkUrl, surfaceColor)?.dominant
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
         }
     }
     val glassSettings = Settings.shared
-    val glassTintAlpha = (glassSettings.glassTintStrength.coerceIn(0f, 100f) / 100f * when (glassSettings.glassStyle) { "FROSTED" -> 0.9f; "CLEAR" -> 0.45f; else -> 0.7f }).coerceIn(0.12f, 0.9f)
-    val backgroundColor = when {
-        glassEnabled -> (dominantColor?.copy(alpha = 0.28f)?.compositeOver(surfaceColor) ?: surfaceColor).copy(alpha = glassTintAlpha)
-        useSolidBlackMiniPlayer -> Color.Black
-        else -> surfaceColor
-    }
-    val glassRadius = (glassSettings.glassBlurStrength.coerceIn(0f, 100f) / 100f * when (glassSettings.glassStyle) { "FROSTED" -> 24f; "CLEAR" -> 8f; else -> 20f }).dp
+    val glassTintAlpha =
+        (
+            glassSettings.glassTintStrength.coerceIn(0f, 100f) / 100f *
+                when (glassSettings.glassStyle) {
+                    "FROSTED" -> 0.9f
+                    "CLEAR" -> 0.45f
+                    else -> 0.7f
+                }
+        ).coerceIn(0.12f, 0.9f)
+    val backgroundColor =
+        when {
+            glassEnabled -> (dominantColor?.copy(alpha = 0.28f)?.compositeOver(surfaceColor) ?: surfaceColor).copy(alpha = glassTintAlpha)
+            useSolidBlackMiniPlayer -> Color.Black
+            else -> surfaceColor
+        }
+    val glassRadius =
+        (
+            glassSettings.glassBlurStrength.coerceIn(0f, 100f) / 100f *
+                when (glassSettings.glassStyle) {
+                    "FROSTED" -> 24f
+                    "CLEAR" -> 8f
+                    else -> 20f
+                }
+        ).dp
     val glassStyle = remember(glassRadius) { HazeBlurStyle { blurRadius(glassRadius) } }
     val contentColor =
         if (useSolidBlackMiniPlayer || useGradientMiniPlayer || useBlurMiniPlayer) Color.White else MaterialTheme.colorScheme.onSurface
@@ -719,6 +817,34 @@ internal fun MiniPlayerCard(
             16.dp
         }
 
+    val miniGlassShadows =
+        rememberNavigationInnerShadows(
+            enabled = glassEnabled && glasmioBackdrop != null && glassSettings.glassStyle != "CLEAR",
+            renderScale = 0.5f,
+        )
+    val miniGlassModifier =
+        if (glassEnabled && glasmioBackdrop != null) {
+            val shape = RoundedCornerShape(cornerRadius)
+            Modifier.navigationGlassBackground(
+                backdrop = glasmioBackdrop,
+                shape = { shape },
+                containerColor = backgroundColor,
+                navigationMaterial = true,
+                innerShadows = miniGlassShadows,
+                isDark = surfaceColor.luminance() < 0.5f,
+                appearance = GlassAppearance(),
+                blurRadius = glassRadius,
+                material =
+                    if (glassSettings.glassStyle == "CLEAR") {
+                        NavigationGlassMaterial.Clear
+                    } else {
+                        NavigationGlassMaterial.RegularMedium
+                    },
+            )
+        } else {
+            Modifier
+        }
+
     PlayerSheetSurface(
         modifier =
             modifier
@@ -735,7 +861,8 @@ internal fun MiniPlayerCard(
                     translationX = dragOffset.value.x
                     scaleX = animatedScale.value
                     scaleY = animatedScale.value
-                }.clip(RoundedCornerShape(cornerRadius))
+                }.then(miniGlassModifier)
+                .clip(RoundedCornerShape(cornerRadius))
                 .then(if (glassState != null) Modifier.hazeBlur(HazeInput.Backdrop(glassState), glassStyle) else Modifier)
                 .then(if (!isTv && focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .focusProperties { canFocus = !isTv }
@@ -776,10 +903,15 @@ internal fun MiniPlayerCard(
                 },
         cornerRadius = cornerRadius,
         elevation = 8.dp,
-        color = backgroundColor,
+        color = if (glasmioBackdrop != null && glassEnabled) Color.Transparent else backgroundColor,
         border =
-            if (glassEnabled) {
-                BorderStroke(1.dp, Brush.verticalGradient(listOf(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f), MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f))))
+            if (glassEnabled && glasmioBackdrop != null) {
+                null
+            } else if (glassEnabled) {
+                BorderStroke(
+                    1.dp,
+                    glassEdgeBrush(Settings.shared.glassStyle == "CLEAR"),
+                )
             } else if (isModern) {
                 BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
             } else {

@@ -16,8 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -28,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.go_back
 import com.metrolist.shared.generated.resources.more_options
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -94,12 +93,20 @@ fun CollectionInfoCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = collectionInfoCardShape(),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Column(modifier = Modifier.padding(16.dp), content = content)
+    val backdrop = LocalThemeGlassBackdrop.current.takeIf { Settings.shared.liquidGlassTheme }
+    Box(modifier.fillMaxWidth()) {
+        backdrop?.Background(
+            radius = uiEnhanced(8.dp, 20.dp),
+            modifier = Modifier.matchParentSize(),
+        )
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = collectionInfoCardShape(),
+            color = glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+            border = glassCardBorder(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp), content = content)
+        }
     }
 }
 
@@ -109,10 +116,9 @@ fun DetailBackButton(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    IconButton(
+    LiquidGlassIconButton(
         onClick = onBackClick,
         modifier = modifier.padding(start = 8.dp, top = 8.dp).tvFocusHighlight(CircleShape),
-        shapes = IconButtonDefaults.shapes(),
     ) {
         Icon(
             MetrolistIcons.AutoMirrored.Filled.ArrowBack,
@@ -145,7 +151,7 @@ fun CollectionHeaderNavigation(
                 }
                 DetailBackButton(onBackClick)
                 if (onMoreOptions != null) {
-                    IconButton(
+                    LiquidGlassIconButton(
                         onClick = onMoreOptions,
                         modifier =
                             Modifier
@@ -154,7 +160,6 @@ fun CollectionHeaderNavigation(
                                 ).padding(end = 8.dp, top = 8.dp)
                                 .tvFocusHighlight(CircleShape)
                                 .navigationPopupSource(),
-                        shapes = IconButtonDefaults.shapes(),
                     ) {
                         Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.more_options))
                     }

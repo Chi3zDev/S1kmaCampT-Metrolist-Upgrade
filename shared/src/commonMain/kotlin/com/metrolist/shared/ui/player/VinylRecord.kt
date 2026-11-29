@@ -1,5 +1,8 @@
 package com.metrolist.shared.ui.player
 
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -17,34 +20,47 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
-import com.metrolist.shared.ui.components.LocalVisualWorkActive
-import com.metrolist.shared.ui.components.CrossfadeArtwork
-import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
-import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.album_art
-import org.jetbrains.compose.resources.stringResource
+import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
+import com.metrolist.shared.ui.components.CrossfadeArtwork
+import com.metrolist.shared.ui.components.LocalVisualWorkActive
+import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import org.jetbrains.compose.resources.stringResource
 import kotlin.time.TimeSource
 
 /** Normalized arm contact point moves from the outer grooves toward the label. */
 internal fun vinylArmContact(progress: Float): Offset {
     val p = if (progress.isFinite()) progress.coerceIn(0f, 1f) else 0f
-    return Offset(0.68f - 0.16f * p, 0.76f - 0.10f * p)
+    return Offset(0.70f - 0.12f * p, 0.79f - 0.06f * p)
 }
+
+internal const val VINYL_PLAYING_DEGREES_PER_SECOND = 65f
+internal const val VINYL_DISC_SIZE_FRACTION = 0.78f
+internal const val VINYL_LABEL_SIZE_FRACTION = 0.58f
+
+internal fun vinylArmTarget(
+    progress: Float,
+    isPlaying: Boolean,
+): Offset = if (isPlaying) vinylArmContact(progress) else Offset(0.91f, 0.66f)
 
 /** Original vector record; artwork is supplied by the player to retain its existing image pipeline. */
 @Composable
@@ -78,7 +94,7 @@ internal fun VinylRecord(
                     val now = clock.elapsedNow().inWholeMilliseconds
                     val seconds = ((now - previous).coerceIn(0, 100) / 1000f)
                     previous = now
-                    val target = if (isPlaying) 120f else 0f
+                    val target = if (isPlaying) VINYL_PLAYING_DEGREES_PER_SECOND else 0f
                     val amount = (seconds / if (isPlaying) 0.5f else 1.0f).coerceIn(0f, 1f)
                     velocity.floatValue += (target - velocity.floatValue) * amount
                     angle.floatValue = (angle.floatValue + velocity.floatValue * seconds) % 360f
@@ -88,26 +104,91 @@ internal fun VinylRecord(
         }
     }
 
+    val armEnd by animateOffsetAsState(
+        targetValue = vinylArmTarget(progress, isPlaying),
+        animationSpec = if (visible && motionScale > 0f) tween(600) else snap(),
+        label = "vinylTonearm",
+    )
+
     Box(modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().graphicsLayer {
-            translationX = -size.width * 0.24f
-            rotationZ = angle.floatValue
-        }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val corner = size.minDimension * 0.075f
+            val plate = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(corner))) }
+            drawRoundRect(
+                brush = Brush.linearGradient(listOf(Color(0xFFBFC5C7), Color(0xFF858D90), Color(0xFFCED2D3))),
+                cornerRadius = CornerRadius(corner),
+            )
+            clipPath(plate) {
+                // Stable deterministic grain: the texture does not shimmer during playback.
+                repeat(900) { index ->
+                    val x = ((index * 73 + 29) % 997) / 997f * size.width
+                    val y = ((index * 137 + 17) % 991) / 991f * size.height
+                    val tone = if (index % 3 == 0) Color.White else Color.Black
+                    drawCircle(tone.copy(alpha = 0.055f), size.minDimension * 0.0012f, Offset(x, y))
+                }
+            }
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xFF242629), Color(0xFF777E80), Color(0xFF323638))),
+                radius = size.minDimension * 0.425f,
+            )
+        }
+        Box(
+            Modifier.fillMaxSize(VINYL_DISC_SIZE_FRACTION).graphicsLayer {
+                rotationZ = angle.floatValue
+            },
+            contentAlignment = Alignment.Center,
+        ) {
             Canvas(Modifier.fillMaxSize()) {
                 val radius = size.minDimension / 2f
                 drawCircle(Color(0xFF101012), radius)
                 drawCircle(Brush.radialGradient(listOf(Color(0xFF3D3D42), Color(0xFF111114), Color(0xFF29292D))), radius)
+                // A subtle rim and concentric grooves give the disc depth without a blur layer.
+                drawCircle(Color(0xFF77777D).copy(alpha = 0.35f), radius * 0.985f, style = Stroke(radius * 0.012f))
+                drawCircle(Color.Black.copy(alpha = 0.55f), radius * 0.94f, style = Stroke(radius * 0.012f))
                 for (i in 0..13) {
-                    drawCircle(Color.White.copy(alpha = if (i % 2 == 0) 0.12f else 0.045f), radius * (0.48f + i * 0.035f), style = Stroke(radius * 0.004f))
+                    drawCircle(
+                        Color.White.copy(
+                            alpha =
+                                if (i % 2 ==
+                                    0
+                                ) {
+                                    0.12f
+                                } else {
+                                    0.045f
+                                },
+                        ),
+                        radius * (0.48f + i * 0.035f),
+                        style = Stroke(radius * 0.004f),
+                    )
                 }
-                drawCircle(Brush.sweepGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.14f), Color.Transparent, Color.Transparent)), radius)
+                drawCircle(
+                    Brush.sweepGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.14f),
+                            Color.Transparent,
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.10f),
+                            Color.Transparent,
+                        ),
+                    ),
+                    radius,
+                )
             }
-            Box(Modifier.fillMaxSize(0.47f).clip(CircleShape)) { artwork() }
-            Canvas(Modifier.size(5.dp)) { drawCircle(Color(0xFFD9D9DB)) }
+            Box(Modifier.fillMaxSize(VINYL_LABEL_SIZE_FRACTION).clip(CircleShape)) { artwork() }
+            Canvas(Modifier.fillMaxSize(VINYL_LABEL_SIZE_FRACTION)) {
+                val r = size.minDimension / 2f
+                drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.98f, style = Stroke(r * 0.035f))
+                drawCircle(Color.White.copy(alpha = 0.35f), r * 0.91f, style = Stroke(r * 0.012f))
+            }
+            Canvas(Modifier.size(9.dp)) {
+                drawCircle(Color(0xFF222226))
+                drawCircle(Color(0xFFE5E5E7), radius = size.minDimension * 0.27f)
+            }
         }
         Canvas(Modifier.fillMaxSize()) {
             val pivot = Offset(size.width * 0.87f, size.height * 0.12f)
-            val end = vinylArmContact(progress).let { Offset(it.x * size.width, it.y * size.height) }
+            val end = armEnd.let { Offset(it.x * size.width, it.y * size.height) }
             val width = size.minDimension * 0.018f
             val headStart = Offset(end.x + (pivot.x - end.x) * 0.16f, end.y + (pivot.y - end.y) * 0.16f)
             drawCircle(Color(0xFF1B1B1E), size.minDimension * 0.07f, pivot)
@@ -116,6 +197,8 @@ internal fun VinylRecord(
             drawLine(Color(0xFFD4D4D6), pivot, end, width, StrokeCap.Round)
             drawLine(Color(0xFF222226), headStart, end, width * 3.1f, StrokeCap.Round)
             drawCircle(Color(0xFF161618), size.minDimension * 0.035f, pivot)
+            drawCircle(Color(0xFF97979C), size.minDimension * 0.015f, pivot)
+            drawLine(Color.White.copy(alpha = 0.40f), pivot, headStart, width * 0.16f, StrokeCap.Round)
         }
     }
 }

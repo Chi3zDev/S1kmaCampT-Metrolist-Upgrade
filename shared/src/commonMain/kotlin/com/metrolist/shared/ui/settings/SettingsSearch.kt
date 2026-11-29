@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -76,7 +77,10 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.focusOutline
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.desktopArrowScroll
@@ -109,61 +113,68 @@ internal fun SettingsSearchField(
     var tvKeyboardRequested by remember { mutableStateOf(false) }
     val interactionSource = remember { MutableInteractionSource() }
     val isFocused by interactionSource.collectIsFocusedAsState()
-    Surface(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .focusOutline(CircleShape, focused = isFocused),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+    Box(modifier.fillMaxWidth().height(56.dp)) {
+        if (Settings.shared.liquidGlassTheme) {
+            LocalThemeGlassBackdrop.current?.Background(radius = 28.dp, modifier = Modifier.matchParentSize())
+        }
+        Surface(
+            modifier = Modifier.fillMaxSize().focusOutline(CircleShape, focused = isFocused),
+            shape = CircleShape,
+            color =
+                if (Settings.shared.liquidGlassTheme) {
+                    glassCardColor(MaterialTheme.colorScheme.surfaceContainerHighest)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                },
+            border = if (Settings.shared.liquidGlassTheme) glassCardBorder() else null,
         ) {
-            Icon(MetrolistIcons.Outlined.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) {
-                    Text(
-                        searchLabel,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(MetrolistIcons.Outlined.Search, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(
+                            searchLabel,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    BasicTextField(
+                        state = textFieldState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        interactionSource = interactionSource,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = !isTv || tvKeyboardRequested),
+                        onKeyboardAction = { focusManager.clearFocus() },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }
+                                .onPreviewKeyEvent { event ->
+                                    if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
+                                        if (event.type == KeyEventType.KeyUp) {
+                                            tvKeyboardRequested = true
+                                            keyboardController?.show()
+                                        }
+                                        return@onPreviewKeyEvent true
+                                    }
+                                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                                    when (event.key) {
+                                        Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
+                                        Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
+                                        else -> false
+                                    }
+                                }.semantics { contentDescription = searchLabel },
                     )
                 }
-                BasicTextField(
-                    state = textFieldState,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    interactionSource = interactionSource,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = !isTv || tvKeyboardRequested),
-                    onKeyboardAction = { focusManager.clearFocus() },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .onFocusChanged { if (!it.isFocused) tvKeyboardRequested = false }
-                            .onPreviewKeyEvent { event ->
-                                if (isTv && (event.key == Key.DirectionCenter || event.key == Key.Enter)) {
-                                    if (event.type == KeyEventType.KeyUp) {
-                                        tvKeyboardRequested = true
-                                        keyboardController?.show()
-                                    }
-                                    return@onPreviewKeyEvent true
-                                }
-                                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                                when (event.key) {
-                                    Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
-                                    Key.DirectionDown -> focusManager.moveFocus(FocusDirection.Down)
-                                    else -> false
-                                }
-                            }.semantics { contentDescription = searchLabel },
-                )
-            }
-            if (query.isNotEmpty()) {
-                IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
-                    Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close), modifier = Modifier.size(20.dp))
+                if (query.isNotEmpty()) {
+                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(36.dp), shapes = IconButtonDefaults.shapes()) {
+                        Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close), modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
@@ -217,6 +228,7 @@ internal fun SettingsSearchResults(
                     first = index == 0,
                     last = index == results.lastIndex,
                     onResultSelected = onResultSelected,
+                    backdropEnabled = true,
                 )
             }
         }
@@ -242,49 +254,64 @@ internal fun SearchResultRow(
     first: Boolean,
     last: Boolean,
     onResultSelected: (SettingsPageId, String?) -> Unit,
+    backdropEnabled: Boolean = false,
 ) {
     val title = result.item?.title ?: result.page.title
     val supportingText = result.context ?: if (result.item != null) result.page.title else result.page.subtitle
-    Surface(
-        onClick = { onResultSelected(result.page.id, result.item?.id) },
-        modifier = Modifier.fillMaxWidth(),
-        shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Box(Modifier.fillMaxWidth()) {
+        if (backdropEnabled && Settings.shared.liquidGlassTheme) {
+            LocalThemeGlassBackdrop.current?.Background(
+                radius = 5.dp,
+                modifier = Modifier.matchParentSize().clip(connectedShape(first, last, outer = 20.dp, inner = 5.dp)),
+            )
+        }
+        Surface(
+            onClick = { onResultSelected(result.page.id, result.item?.id) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
+            color =
+                if (Settings.shared.liquidGlassTheme) {
+                    glassCardColor(MaterialTheme.colorScheme.surfaceContainer)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
+            border = if (Settings.shared.liquidGlassTheme) glassCardBorder() else null,
         ) {
-            Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = result.page.icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    highlightSearchMatches(title, query),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                supportingText?.let {
-                    Text(
-                        highlightSearchMatches(it, query),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                modifier = Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = result.page.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-                if (result.item != null && supportingText != result.page.title) {
+                Spacer(Modifier.width(16.dp))
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        highlightSearchMatches(result.page.title, query),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        highlightSearchMatches(title, query),
+                        style = MaterialTheme.typography.bodyLarge,
                     )
+                    supportingText?.let {
+                        Text(
+                            highlightSearchMatches(it, query),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (result.item != null && supportingText != result.page.title) {
+                        Text(
+                            highlightSearchMatches(result.page.title, query),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
+                Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(MetrolistIcons.Outlined.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

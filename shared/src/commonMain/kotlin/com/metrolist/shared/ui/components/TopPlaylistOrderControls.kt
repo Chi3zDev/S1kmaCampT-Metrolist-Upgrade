@@ -87,15 +87,21 @@ fun TopPlaylistOrderControls(
     val leadingFocusRequester = remember { FocusRequester() }
     val trailingFocusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
+    val glass = liquidGlassBackdropReady()
     Row(
         modifier = modifier.fillMaxWidth().heightIn(min = SplitButtonDefaults.MediumContainerHeight),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(Modifier.trackPressPosition { menuOffset = it.round() }) {
+            if (glass) {
+                LocalThemeGlassBackdrop.current?.Background(radius = 24.dp, modifier = Modifier.matchParentSize())
+            }
             SplitButtonLayout(
                 leadingButton = {
                     SplitButtonDefaults.TonalLeadingButton(
+                        colors = liquidGlassTonalColors(),
+                        border = if (glass) glassCardBorder() else null,
                         onClick = {
                             if (!leadingFocusRequester.requestFocus()) focusManager.clearFocus()
                             menuExpanded = true
@@ -113,7 +119,8 @@ fun TopPlaylistOrderControls(
                 },
                 trailingButton = {
                     SplitButtonDefaults.TrailingButton(
-                        colors = ButtonDefaults.filledTonalButtonColors(),
+                        colors = liquidGlassTonalColors(),
+                        border = if (glass) glassCardBorder() else null,
                         elevation = ButtonDefaults.filledTonalButtonElevation(),
                         onClick = {
                             if (!trailingFocusRequester.requestFocus()) focusManager.clearFocus()

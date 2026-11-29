@@ -265,8 +265,8 @@ android {
         applicationId = "com.chi3zdev.metrolist"
         minSdk = 24
         targetSdk = 37
-        versionCode = 157
-        versionName = "$appVersion-upgrade.$upgradeNumber-beta.1"
+        versionCode = 167
+        versionName = "$appVersion-upgrade.$upgradeNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -447,6 +447,11 @@ configurations
 
 dependencies {
     implementation(project(":shared"))
+    implementation("com.github.QWEA0:liquidglass:v2.0.11")
+    implementation("io.github.neoruaa.glasmio:glasmio-scaffold:0.1.4") {
+        // The app already owns Navigation3; Glasmio's Miuix copy duplicates its classes.
+        exclude(group = "top.yukonga.miuix.kmp", module = "miuix-navigation3-ui-android")
+    }
 
     implementation(libs.activity)
     implementation(libs.lifecycle.process)
@@ -508,5 +513,6 @@ tasks.matching { it.name.endsWith("UnitTestJavaRes") }.configureEach {
 }
 
 tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
     jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
 }

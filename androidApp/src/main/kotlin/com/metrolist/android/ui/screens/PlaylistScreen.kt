@@ -28,13 +28,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -43,7 +40,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -142,12 +138,20 @@ import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.PlaylistOrderControls
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
+import com.metrolist.shared.ui.components.appPageBackground
+import com.metrolist.shared.ui.components.appTopBarBackground
+import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.glassScreenViewport
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.screens.PlaylistContent
@@ -548,6 +552,7 @@ fun PlaylistScreen(
     }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val glass = liquidGlassBackdropReady()
     val isTopBarCollapsed by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.5f } }
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
 
@@ -579,62 +584,81 @@ fun PlaylistScreen(
 
     Scaffold(
         modifier = Modifier.imePadding().nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = appPageBackground(MaterialTheme.colorScheme.background),
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (selection.active) {
                 selectionBar()
             } else {
-                TopAppBar(
-                    title = {
-                        if (isTopBarCollapsed) {
-                            Text(
-                                text = playlistInfo?.title ?: "",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBackClick,
-                            modifier = Modifier.tvFocusHighlight(CircleShape),
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(
-                                MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.back),
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
-                            onClick = { showMenu = true },
-                            shapes = IconButtonDefaults.shapes(),
-                        ) {
-                            Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                            scrolledContainerColor = if (isTopBarCollapsed) MaterialTheme.colorScheme.surface else Color.Transparent,
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
+                LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
+                    TopAppBar(
+                        title = {
+                            if (isTopBarCollapsed) {
+                                Text(
+                                    text = playlistInfo?.title ?: "",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        },
+                        navigationIcon = {
+                            LiquidGlassIconButton(
+                                onClick = onBackClick,
+                                modifier = Modifier.tvFocusHighlight(CircleShape),
+                            ) {
+                                Icon(
+                                    MetrolistIcons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(Res.string.back),
+                                )
+                            }
+                        },
+                        actions = {
+                            LiquidGlassIconButton(
+                                modifier = Modifier.tvFocusHighlight(CircleShape).navigationPopupSource(),
+                                onClick = { showMenu = true },
+                            ) {
+                                Icon(MetrolistIcons.Default.MoreVert, contentDescription = stringResource(Res.string.more))
+                            }
+                        },
+                        colors =
+                            TopAppBarDefaults.topAppBarColors(
+                                containerColor =
+                                    if (glass) {
+                                        glassCardColor(MaterialTheme.colorScheme.surface)
+                                    } else if (isTopBarCollapsed) {
+                                        appTopBarBackground(
+                                            MaterialTheme.colorScheme.surface,
+                                        )
+                                    } else {
+                                        Color.Transparent
+                                    },
+                                scrolledContainerColor =
+                                    if (glass) {
+                                        glassCardColor(MaterialTheme.colorScheme.surface)
+                                    } else if (isTopBarCollapsed) {
+                                        MaterialTheme.colorScheme.surface
+                                    } else {
+                                        Color.Transparent
+                                    },
+                            ),
+                        scrollBehavior = scrollBehavior,
+                    )
+                }
             }
         },
     ) { paddingValues ->
-        Box(modifier = Modifier.fillMaxSize().padding(bottom = paddingValues.calculateBottomPadding())) {
+        val contentTopPadding = if (glass) 0.dp else paddingValues.calculateTopPadding()
+        val contentViewport =
+            if (glass) Modifier.glassScreenViewport(paddingValues.calculateTopPadding()) else Modifier.fillMaxSize()
+        Box(modifier = contentViewport.padding(bottom = paddingValues.calculateBottomPadding())) {
             if (playlistInfo == null && preview == null && (isLoading || errorMessage == null)) {
-                CollectionLoadingPlaceholder(Modifier.padding(top = paddingValues.calculateTopPadding()))
+                CollectionLoadingPlaceholder(Modifier.padding(top = contentTopPadding))
             } else if (playlistInfo == null && !isLoading && errorMessage != null) {
                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(errorMessage ?: stringResource(Res.string.error_unknown))
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = { viewModel.loadPlaylist() },
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.retry)) }
                 }
             } else {
@@ -666,9 +690,8 @@ fun PlaylistScreen(
                                     if (isLoadingMore) {
                                         ContainedLoadingIndicator()
                                     } else if (errorMessage != null) {
-                                        TextButton(
+                                        LiquidGlassTextButton(
                                             onClick = { viewModel.loadMore(Int.MAX_VALUE, retry = true) },
-                                            shapes = ButtonDefaults.shapes(),
                                         ) {
                                             Text(stringResource(Res.string.retry))
                                         }
@@ -735,7 +758,7 @@ fun PlaylistScreen(
                     listState = listState,
                     contentPadding =
                         PaddingValues(
-                            top = paddingValues.calculateTopPadding(),
+                            top = contentTopPadding,
                             bottom =
                                 paddingValues.calculateBottomPadding() +
                                     miniPlayerInset,
@@ -807,10 +830,9 @@ fun PlaylistScreen(
                             }
                         } else {
                             { song, _ ->
-                                IconButton(
+                                LiquidGlassIconButton(
                                     modifier = Modifier.navigationPopupSource(),
                                     onClick = { selectedSongForMenu = song },
-                                    shapes = IconButtonDefaults.shapes(),
                                 ) {
                                     Icon(
                                         MetrolistIcons.Default.MoreVert,
@@ -846,7 +868,7 @@ fun PlaylistScreen(
                     modifier =
                         Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = paddingValues.calculateTopPadding()),
+                            .padding(top = contentTopPadding),
                 ) {
                     ContainedLoadingIndicator()
                 }
@@ -857,7 +879,7 @@ fun PlaylistScreen(
                         Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
-                            .padding(top = paddingValues.calculateTopPadding()),
+                            .padding(top = contentTopPadding),
                 )
             }
         }
@@ -993,19 +1015,17 @@ fun PlaylistScreen(
                                 )
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                TextButton(
+                                LiquidGlassTextButton(
                                     onClick = { launchCoverPicker() },
                                     enabled = coverReadJob == null,
                                     modifier = Modifier.tvFocusHighlight(CircleShape),
-                                    shapes = ButtonDefaults.shapes(),
                                 ) {
                                     Text(stringResource(Res.string.choose_from_library))
                                 }
                                 if (stagedCoverUri != null || hasStagedCustom) {
-                                    TextButton(
+                                    LiquidGlassTextButton(
                                         onClick = { stageCoverRemoval() },
                                         modifier = Modifier.tvFocusHighlight(CircleShape),
-                                        shapes = ButtonDefaults.shapes(),
                                     ) {
                                         Text(stringResource(Res.string.remove_custom_image))
                                     }
@@ -1031,21 +1051,19 @@ fun PlaylistScreen(
                 },
                 confirmButton = {
                     if (isEditablePlaylist) {
-                        TextButton(
+                        LiquidGlassTextButton(
                             enabled = editName.isNotBlank() && coverReadJob == null,
                             onClick = { saveFullEdit() },
-                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.save)) }
                     } else {
-                        TextButton(
+                        LiquidGlassTextButton(
                             enabled = coverReadJob == null,
                             onClick = { saveFullEdit() },
-                            shapes = ButtonDefaults.shapes(),
                         ) { Text(stringResource(Res.string.done)) }
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { cancelFullEdit() }, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.cancel)) }
+                    LiquidGlassTextButton(onClick = { cancelFullEdit() }) { Text(stringResource(Res.string.cancel)) }
                 },
             )
         }
@@ -1073,7 +1091,7 @@ fun PlaylistScreen(
                         null
                     },
                 confirmButton = {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = {
                             viewModel.deletePlaylist { result ->
                                 result.onSuccess {
@@ -1090,7 +1108,6 @@ fun PlaylistScreen(
                                 }
                             }
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) {
                         Text(
                             stringResource(
@@ -1106,9 +1123,8 @@ fun PlaylistScreen(
                     }
                 },
                 dismissButton = {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = { showDeleteDialog = false },
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.cancel)) }
                 },
             )
@@ -1129,18 +1145,16 @@ fun PlaylistScreen(
                     }
                 },
                 confirmButton = {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = {
                             showCoverNoteDialog = false
                             coverPicker.launch(arrayOf("image/*"))
                         },
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.ok)) }
                 },
                 dismissButton = {
-                    TextButton(
+                    LiquidGlassTextButton(
                         onClick = { showCoverNoteDialog = false },
-                        shapes = ButtonDefaults.shapes(),
                     ) { Text(stringResource(Res.string.cancel)) }
                 },
             )

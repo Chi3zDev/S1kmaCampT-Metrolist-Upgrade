@@ -24,8 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
@@ -47,6 +47,7 @@ import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
+import com.metrolist.android.ui.glass.rememberQweGlassAvailable
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.shareImage
@@ -72,9 +73,11 @@ import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
+import com.metrolist.shared.ui.player.PlayerGlassMaterial
 import com.metrolist.shared.ui.player.PlayerPlatform
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackResource
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
@@ -97,7 +100,24 @@ class AndroidPlayerPlatform(
     override val supportsCasting = true
 
     @Composable
-    override fun SystemMusicVolume(modifier: Modifier, contentColor: Color, active: Boolean) {
+    override fun rememberPlayerGlassMaterial(
+        enabled: Boolean,
+        preferCompose: Boolean,
+    ): PlayerGlassMaterial? {
+        if (!enabled || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
+        val useQwe = rememberQweGlassAvailable(enabled = !preferCompose, lightMode = Settings.shared.glassLightMode)
+        if (useQwe) return remember { QwePlayerGlassMaterial() }
+        // Preserve the existing Compose renderer for image capture and clipped layouts.
+        val backdrop = rememberLayerBackdrop()
+        return remember(backdrop) { AndroidPlayerGlassMaterial(backdrop) }
+    }
+
+    @Composable
+    override fun SystemMusicVolume(
+        modifier: Modifier,
+        contentColor: Color,
+        active: Boolean,
+    ) {
         SystemMusicVolumeControl(modifier, contentColor, active)
     }
 
