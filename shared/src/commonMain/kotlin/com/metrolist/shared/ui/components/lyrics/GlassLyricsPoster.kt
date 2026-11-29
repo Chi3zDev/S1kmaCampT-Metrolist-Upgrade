@@ -139,8 +139,9 @@ internal fun renderGlassLyricsPoster(
     layoutDirection: LayoutDirection,
     sizePx: Int,
     story: Boolean,
+    aspect: Float = 1f,
 ): ImageBitmap {
-    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else sizePx)
+    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else (sizePx * aspect).toInt())
     val scale = sizePx / 340f
     val density = Density(scale, fontScale = 1f)
     val width = bitmap.width.toFloat()
@@ -162,13 +163,8 @@ internal fun renderGlassLyricsPoster(
                     color = style.textColor,
                     fontFamily = family,
                     fontWeight =
-                        if (style.font ==
-                            LyricsPosterFont.NUNITO_EXTRABOLD
-                        ) {
-                            FontWeight.ExtraBold
-                        } else {
-                            FontWeight.Bold
-                        },
+                        style.weight?.fontWeight
+                            ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) FontWeight.ExtraBold else FontWeight.Bold,
                     fontSize = fontSize.sp,
                     lineHeight = (fontSize * 1.15f).sp,
                     textAlign = style.alignment,

@@ -5768,4 +5768,10 @@
     <string name="player_share_style_clear">Clear</string>
     <string name="player_share_style_flat">Flat</string>
     <string name="player_share_style_frosted">Frosted</string>
+    <string name="lyrics_share_portrait_image">Portrait image (4:5)</string>
+    <string name="lyrics_poster_weight">Weight</string>
+    <string name="lyrics_poster_weight_normal">Regular</string>
+    <string name="lyrics_poster_weight_medium">Medium</string>
+    <string name="lyrics_poster_weight_bold">Bold</string>
+    <string name="lyrics_poster_weight_extrabold">Extra bold</string>
 </resources>

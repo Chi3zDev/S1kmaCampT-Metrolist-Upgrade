@@ -84,11 +84,17 @@ import com.metrolist.shared.generated.resources.lyrics_poster_format
 import com.metrolist.shared.generated.resources.lyrics_poster_glass
 import com.metrolist.shared.generated.resources.lyrics_poster_glass_card
 import com.metrolist.shared.generated.resources.lyrics_poster_style
+import com.metrolist.shared.generated.resources.lyrics_poster_weight
+import com.metrolist.shared.generated.resources.lyrics_poster_weight_bold
+import com.metrolist.shared.generated.resources.lyrics_poster_weight_extrabold
+import com.metrolist.shared.generated.resources.lyrics_poster_weight_medium
+import com.metrolist.shared.generated.resources.lyrics_poster_weight_normal
 import com.metrolist.shared.generated.resources.lyrics_share_artwork_failed
 import com.metrolist.shared.generated.resources.lyrics_share_auto_fit
 import com.metrolist.shared.generated.resources.lyrics_share_color
 import com.metrolist.shared.generated.resources.lyrics_share_content_scale
 import com.metrolist.shared.generated.resources.lyrics_share_failed
+import com.metrolist.shared.generated.resources.lyrics_share_portrait_image
 import com.metrolist.shared.generated.resources.lyrics_share_square_image
 import com.metrolist.shared.generated.resources.lyrics_share_story_image
 import com.metrolist.shared.generated.resources.lyrics_share_story_style
@@ -146,7 +152,8 @@ fun LyricsShareDialog(
     onShareText: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var useStoryLayout by remember(songId) { mutableStateOf(storyMode) }
+    var format by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
+    val useStoryLayout = format.story
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -276,7 +283,7 @@ fun LyricsShareDialog(
         palette,
         loadingArtwork,
         direction,
-        useStoryLayout,
+        format,
         storyBackgroundColor,
         storyCardColor,
         storyTextColor,
@@ -293,7 +300,7 @@ fun LyricsShareDialog(
         palette,
         loadingArtwork,
         direction,
-        useStoryLayout,
+        format,
         storyBackgroundColor,
         storyCardColor,
         storyTextColor,
@@ -321,6 +328,7 @@ fun LyricsShareDialog(
                                 direction,
                                 sizePx = 540,
                                 story = useStoryLayout,
+                                aspect = format.aspect,
                                 storyBackgroundColor = storyBackgroundColor,
                                 storyCardColor = storyCardColor,
                                 storyTextColor = storyTextColor,
@@ -381,9 +389,9 @@ fun LyricsShareDialog(
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     Box(
                                         Modifier
-                                            .widthIn(max = if (useStoryLayout) 144.dp else 220.dp)
+                                            .widthIn(max = if (useStoryLayout) 200.dp else 240.dp)
                                             .fillMaxWidth()
-                                            .aspectRatio(if (useStoryLayout) 9f / 16f else 1f)
+                                            .aspectRatio(1f / format.aspect)
                                             .clip(RoundedCornerShape(12.dp)),
                                         contentAlignment = Alignment.Center,
                                     ) {
@@ -494,13 +502,21 @@ fun LyricsShareDialog(
 
                             item {
                                 Text(stringResource(Res.string.lyrics_poster_format))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    LiquidGlassChip(selected = !useStoryLayout, enabled = !busy, onClick = {
-                                        useStoryLayout = false
-                                    }, label = { Text(stringResource(Res.string.lyrics_share_square_image)) })
-                                    LiquidGlassChip(selected = useStoryLayout, enabled = !busy, onClick = {
-                                        useStoryLayout = true
-                                    }, label = { Text(stringResource(Res.string.lyrics_share_story_image)) })
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    LyricsPosterFormat.entries.forEach { option ->
+                                        val label =
+                                            when (option) {
+                                                LyricsPosterFormat.SQUARE -> Res.string.lyrics_share_square_image
+                                                LyricsPosterFormat.PORTRAIT -> Res.string.lyrics_share_portrait_image
+                                                LyricsPosterFormat.STORY -> Res.string.lyrics_share_story_image
+                                            }
+                                        LiquidGlassChip(selected = format == option, enabled = !busy, onClick = {
+                                            format = option
+                                        }, label = { Text(stringResource(label), maxLines = 1) })
+                                    }
                                 }
                             }
                             item {
@@ -523,6 +539,29 @@ fun LyricsShareDialog(
                                         LiquidGlassChip(selected = style.font == font, enabled = !busy, onClick = {
                                             style =
                                                 style.copy(font = font)
+                                        }, label = { Text(stringResource(label), maxLines = 1) })
+                                    }
+                                }
+                            }
+                            item {
+                                Text(stringResource(Res.string.lyrics_poster_weight))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    val currentWeight =
+                                        style.weight
+                                            ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) LyricsPosterWeight.EXTRABOLD else LyricsPosterWeight.BOLD
+                                    LyricsPosterWeight.entries.forEach { option ->
+                                        val label =
+                                            when (option) {
+                                                LyricsPosterWeight.NORMAL -> Res.string.lyrics_poster_weight_normal
+                                                LyricsPosterWeight.MEDIUM -> Res.string.lyrics_poster_weight_medium
+                                                LyricsPosterWeight.BOLD -> Res.string.lyrics_poster_weight_bold
+                                                LyricsPosterWeight.EXTRABOLD -> Res.string.lyrics_poster_weight_extrabold
+                                            }
+                                        LiquidGlassChip(selected = currentWeight == option, enabled = !busy, onClick = {
+                                            style = style.copy(weight = option)
                                         }, label = { Text(stringResource(label), maxLines = 1) })
                                     }
                                 }
@@ -571,6 +610,7 @@ fun LyricsShareDialog(
                                                         logo,
                                                         direction,
                                                         story = useStoryLayout,
+                                                        aspect = format.aspect,
                                                         storyBackgroundColor = storyBackgroundColor,
                                                         storyCardColor = storyCardColor,
                                                         storyTextColor = storyTextColor,

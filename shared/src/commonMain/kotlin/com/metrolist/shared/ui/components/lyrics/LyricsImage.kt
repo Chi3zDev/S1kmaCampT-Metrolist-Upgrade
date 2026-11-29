@@ -127,6 +127,7 @@ internal fun blurLyricsArtwork(
 internal data class LyricsImageLayout(
     val contentScale: Float,
     val story: Boolean = false,
+    val canvasHeight: Float = 340f,
 ) {
     val padding = 28f * contentScale
     val artworkSize = 64f * contentScale
@@ -136,7 +137,7 @@ internal data class LyricsImageLayout(
     val titleTop = if (story) 58f * contentScale else 34f * contentScale
     val artistTop = if (story) 84f * contentScale else 63f * contentScale
     val lyricsTop = if (story) 138f * contentScale else 110f * contentScale
-    val footerTop = if (story) 544f else 340f - 72f * contentScale
+    val footerTop = if (story) 544f else canvasHeight - 72f * contentScale
     val lyricsWidth = 340f - 2f * padding
     val lyricsHeight = footerTop - (if (story) 10f else 12f * contentScale) - lyricsTop
 }
@@ -144,7 +145,8 @@ internal data class LyricsImageLayout(
 internal fun lyricsImageLayout(
     contentScale: Float,
     story: Boolean = false,
-): LyricsImageLayout = LyricsImageLayout(contentScale.coerceIn(0.6f, 1.35f), story)
+    canvasHeight: Float = 340f,
+): LyricsImageLayout = LyricsImageLayout(contentScale.coerceIn(0.6f, 1.35f), story, canvasHeight)
 
 internal data class LyricsTextFit(
     val fontSize: Float,
@@ -182,6 +184,7 @@ private data class StoredLyricsImageStyle(
     val contentScale: Float,
     val font: String = "SANS",
     val posterStyle: String = "CLASSIC",
+    val weight: String? = null,
 )
 
 internal fun LyricsImageStyle.encodeForStorage(): String =
@@ -195,6 +198,7 @@ internal fun LyricsImageStyle.encodeForStorage(): String =
             contentScale,
             font.name,
             posterStyle.name,
+            weight?.name,
         ),
     )
 
@@ -204,15 +208,18 @@ internal fun decodeLyricsImageStyle(
 ): LyricsImageStyle =
     runCatching {
         val style = Json.decodeFromString<StoredLyricsImageStyle>(stored)
+        val posterStyle = LyricsPosterStyle.entries.firstOrNull { it.name == style.posterStyle } ?: LyricsPosterStyle.CLASSIC
         LyricsImageStyle(
             background = LyricsImageBackground.valueOf(style.background),
             backgroundColor = Color(style.backgroundColor),
             textColor = Color(style.textColor),
             secondaryColor = Color(style.secondaryColor),
-            alignment = alignment,
+            // The glass card is always left-aligned, whatever the lyrics screen's text position is.
+            alignment = if (posterStyle == LyricsPosterStyle.GLASS_CARD) TextAlign.Start else alignment,
             textScale = style.textScale.takeIf { it.isFinite() }?.coerceIn(0.5f, 2f) ?: 1f,
             contentScale = style.contentScale.takeIf { it.isFinite() }?.coerceIn(0.6f, 1.35f) ?: 1f,
             font = LyricsPosterFont.entries.firstOrNull { it.name == style.font } ?: LyricsPosterFont.SANS,
-            posterStyle = LyricsPosterStyle.entries.firstOrNull { it.name == style.posterStyle } ?: LyricsPosterStyle.CLASSIC,
+            posterStyle = posterStyle,
+            weight = LyricsPosterWeight.entries.firstOrNull { it.name == style.weight },
         )
     }.getOrDefault(LyricsImageStyle(alignment = alignment))
