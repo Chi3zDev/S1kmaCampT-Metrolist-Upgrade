@@ -47,6 +47,25 @@ internal enum class LyricsPosterStyle { CLASSIC, GLASS_CARD }
 
 internal enum class LyricsImageBackground { GLASS, SOLID, BLUR, GRADIENT }
 
+internal enum class LyricsPosterWeight(
+    val fontWeight: FontWeight,
+) {
+    NORMAL(FontWeight.Normal),
+    MEDIUM(FontWeight.Medium),
+    BOLD(FontWeight.Bold),
+    EXTRABOLD(FontWeight.ExtraBold),
+}
+
+/** [aspect] is the image height divided by its width; a story has its own layout and ignores it. */
+internal enum class LyricsPosterFormat(
+    val story: Boolean,
+    val aspect: Float,
+) {
+    SQUARE(false, 1f),
+    PORTRAIT(false, 5f / 4f),
+    STORY(true, 16f / 9f),
+}
+
 internal enum class LyricsPosterFont(
     val family: FontFamily,
 ) {
@@ -72,6 +91,7 @@ internal data class LyricsImageStyle(
     val glassEnabled: Boolean = false,
     val glassStyle: String = "BLUR",
     val glassTint: Float = 0.55f,
+    val weight: LyricsPosterWeight? = null,
 )
 
 private fun DrawScope.drawCover(
@@ -125,6 +145,7 @@ internal fun renderLyricsImage(
     layoutDirection: LayoutDirection,
     sizePx: Int = 2160,
     story: Boolean = false,
+    aspect: Float = 1f,
     storyBackgroundColor: Color = style.backgroundColor,
     storyCardColor: Color = style.backgroundColor,
     storyTextColor: Color = style.textColor,
@@ -146,12 +167,13 @@ internal fun renderLyricsImage(
             layoutDirection,
             sizePx,
             story,
+            aspect,
         )
     }
-    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else sizePx)
+    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else (sizePx * aspect).toInt())
     val scale = sizePx / 340f
     val density = Density(scale, fontScale = 1f)
-    val layout = lyricsImageLayout(style.contentScale, story)
+    val layout = lyricsImageLayout(style.contentScale, story, canvasHeight = 340f * aspect)
     val contentScale = layout.contentScale
     val padding = layout.padding * scale
     val width = layout.lyricsWidth * scale
@@ -165,7 +187,9 @@ internal fun renderLyricsImage(
     val textStyle =
         TextStyle(
             color = style.textColor,
-            fontWeight = if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) FontWeight.ExtraBold else FontWeight.Bold,
+            fontWeight =
+                style.weight?.fontWeight
+                    ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) FontWeight.ExtraBold else FontWeight.Bold,
             fontFamily = style.fontFamilyOverride ?: style.font.family,
             textAlign = style.alignment,
         )

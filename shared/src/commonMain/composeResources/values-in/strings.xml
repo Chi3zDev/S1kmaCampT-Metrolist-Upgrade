@@ -2689,4 +2689,14 @@
     <string name="player_share_style_clear">Jernih</string>
     <string name="player_share_style_flat">Datar</string>
     <string name="player_share_style_frosted">Buram kaca</string>
+    <string name="lyrics_share_story_style">Sesuaikan gambar</string>
+    <string name="share_song_to_story">Bagikan ke Story</string>
+    <string name="lyrics_share_square_image">Persegi (1:1)</string>
+    <string name="lyrics_share_story_image">Story (9:16)</string>
+    <string name="lyrics_share_portrait_image">Potret (4:5)</string>
+    <string name="lyrics_poster_weight">Ketebalan</string>
+    <string name="lyrics_poster_weight_normal">Biasa</string>
+    <string name="lyrics_poster_weight_medium">Sedang</string>
+    <string name="lyrics_poster_weight_bold">Tebal</string>
+    <string name="lyrics_poster_weight_extrabold">Sangat tebal</string>
 </resources>
