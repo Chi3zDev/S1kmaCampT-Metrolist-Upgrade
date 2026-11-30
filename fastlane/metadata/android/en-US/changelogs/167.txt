@@ -1,0 +1,1 @@
+Upgrade 2 adds Liquid Glass appearance options, player and lyric improvements, Streak and Recap updates, and experimental video search and playback. Video playback may be unstable; synced YouTube history can still include videos in Recap.
