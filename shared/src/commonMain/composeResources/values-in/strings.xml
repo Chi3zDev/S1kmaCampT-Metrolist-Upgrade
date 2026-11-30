@@ -2699,4 +2699,6 @@
     <string name="lyrics_poster_weight_medium">Sedang</string>
     <string name="lyrics_poster_weight_bold">Tebal</string>
     <string name="lyrics_poster_weight_extrabold">Sangat tebal</string>
+    <string name="lyrics_poster_focus">Fokus</string>
+    <string name="lyrics_share_landscape_image">Lanskap (16:9)</string>
 </resources>
