@@ -193,7 +193,7 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.Dialog
-import com.metrolist.shared.ui.components.ExpressiveFilterChip
+import com.metrolist.shared.ui.components.LiquidGlassChip
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.menu.CsvColumnMappingDialog
@@ -1230,7 +1230,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExpressiveFilterChip(
+                        LiquidGlassChip(
                             selected = selectedDestinationPlaylist == null && destinationType == DesktopDestinationType.LOCAL,
                             onClick = {
                                 selectedDestinationPlaylist = null
@@ -1238,7 +1238,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             },
                             label = { Text(stringResource(Res.string.local_playlist)) },
                         )
-                        ExpressiveFilterChip(
+                        LiquidGlassChip(
                             selected = selectedDestinationPlaylist == null && destinationType == DesktopDestinationType.FAVORITES,
                             onClick = {
                                 selectedDestinationPlaylist = null
@@ -1247,7 +1247,7 @@ fun BackupRestoreSettingsScreen(colorScheme: ColorScheme) {
                             label = { Text(stringResource(Res.string.import_destination_favorites)) },
                         )
                         if (GlobalYouTubeRepository.instance.canManagePlaylists()) {
-                            ExpressiveFilterChip(
+                            LiquidGlassChip(
                                 selected = selectedDestinationPlaylist == null && destinationType == DesktopDestinationType.SYNCED,
                                 onClick = {
                                     selectedDestinationPlaylist = null
