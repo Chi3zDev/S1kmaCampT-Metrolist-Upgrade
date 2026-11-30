@@ -551,7 +551,11 @@ fun LyricsShareDialog(
                                 ) {
                                     val currentWeight =
                                         style.weight
-                                            ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) LyricsPosterWeight.EXTRABOLD else LyricsPosterWeight.BOLD
+                                            ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) {
+                                                LyricsPosterWeight.EXTRABOLD
+                                            } else {
+                                                LyricsPosterWeight.BOLD
+                                            }
                                     LyricsPosterWeight.entries.forEach { option ->
                                         val label =
                                             when (option) {
