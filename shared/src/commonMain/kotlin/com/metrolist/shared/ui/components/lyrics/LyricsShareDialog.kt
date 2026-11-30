@@ -75,6 +75,7 @@ import com.metrolist.shared.generated.resources.customize_colors
 import com.metrolist.shared.generated.resources.gradient
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.lyrics_poster_classic
+import com.metrolist.shared.generated.resources.lyrics_poster_focus
 import com.metrolist.shared.generated.resources.lyrics_poster_font
 import com.metrolist.shared.generated.resources.lyrics_poster_font_handwriting
 import com.metrolist.shared.generated.resources.lyrics_poster_font_mono
@@ -94,6 +95,7 @@ import com.metrolist.shared.generated.resources.lyrics_share_auto_fit
 import com.metrolist.shared.generated.resources.lyrics_share_color
 import com.metrolist.shared.generated.resources.lyrics_share_content_scale
 import com.metrolist.shared.generated.resources.lyrics_share_failed
+import com.metrolist.shared.generated.resources.lyrics_share_landscape_image
 import com.metrolist.shared.generated.resources.lyrics_share_portrait_image
 import com.metrolist.shared.generated.resources.lyrics_share_square_image
 import com.metrolist.shared.generated.resources.lyrics_share_story_image
@@ -152,8 +154,7 @@ fun LyricsShareDialog(
     onShareText: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var format by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
-    val useStoryLayout = format.story
+    var requestedFormat by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -174,6 +175,14 @@ fun LyricsShareDialog(
     }
     val latestStyle by rememberUpdatedState(style)
     DisposableEffect(Unit) { onDispose { Settings.shared.lyricsShareImageStyle = latestStyle.encodeForStorage() } }
+    // Landscape only exists for the Focus style; the other styles are laid out for portrait and square canvases.
+    val format =
+        if (requestedFormat == LyricsPosterFormat.LANDSCAPE && style.posterStyle != LyricsPosterStyle.FOCUS) {
+            LyricsPosterFormat.SQUARE
+        } else {
+            requestedFormat
+        }
+    val useStoryLayout = format.story
     val context = LocalPlatformContext.current
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
     var blurredArtwork by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -462,6 +471,12 @@ fun LyricsShareDialog(
                                         },
                                         label = { Text(stringResource(Res.string.lyrics_poster_glass_card)) },
                                     )
+                                    LiquidGlassChip(
+                                        selected = style.posterStyle == LyricsPosterStyle.FOCUS,
+                                        enabled = !busy,
+                                        onClick = { style = style.copy(posterStyle = LyricsPosterStyle.FOCUS, textScale = 1f, contentScale = 1f) },
+                                        label = { Text(stringResource(Res.string.lyrics_poster_focus)) },
+                                    )
                                 }
                             }
                             run {
@@ -506,15 +521,16 @@ fun LyricsShareDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    LyricsPosterFormat.entries.forEach { option ->
+                                    LyricsPosterFormat.entries.filter { it != LyricsPosterFormat.LANDSCAPE || style.posterStyle == LyricsPosterStyle.FOCUS }.forEach { option ->
                                         val label =
                                             when (option) {
                                                 LyricsPosterFormat.SQUARE -> Res.string.lyrics_share_square_image
                                                 LyricsPosterFormat.PORTRAIT -> Res.string.lyrics_share_portrait_image
                                                 LyricsPosterFormat.STORY -> Res.string.lyrics_share_story_image
+                                                LyricsPosterFormat.LANDSCAPE -> Res.string.lyrics_share_landscape_image
                                             }
                                         LiquidGlassChip(selected = format == option, enabled = !busy, onClick = {
-                                            format = option
+                                            requestedFormat = option
                                         }, label = { Text(stringResource(label), maxLines = 1) })
                                     }
                                 }

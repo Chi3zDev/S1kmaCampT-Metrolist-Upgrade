@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.theme.getGradientColors
 
-internal enum class LyricsPosterStyle { CLASSIC, GLASS_CARD }
+internal enum class LyricsPosterStyle { CLASSIC, GLASS_CARD, FOCUS }
 
 internal enum class LyricsImageBackground { GLASS, SOLID, BLUR, GRADIENT }
 
@@ -63,6 +63,7 @@ internal enum class LyricsPosterFormat(
 ) {
     SQUARE(false, 1f),
     PORTRAIT(false, 5f / 4f),
+    LANDSCAPE(false, 9f / 16f),
     STORY(true, 16f / 9f),
 }
 
@@ -94,7 +95,7 @@ internal data class LyricsImageStyle(
     val weight: LyricsPosterWeight? = null,
 )
 
-private fun DrawScope.drawCover(
+internal fun DrawScope.drawCover(
     image: ImageBitmap,
     topLeft: Offset,
     side: Float,
@@ -168,6 +169,24 @@ internal fun renderLyricsImage(
             sizePx,
             story,
             aspect,
+        )
+    }
+    if (style.posterStyle == LyricsPosterStyle.FOCUS) {
+        return renderFocusLyricsPoster(
+            lyrics,
+            title,
+            artist,
+            appName,
+            artwork,
+            blurredArtwork,
+            palette,
+            style,
+            textMeasurer,
+            logo,
+            layoutDirection,
+            sizePx,
+            if (story) 16f / 9f else aspect,
+            square = !story,
         )
     }
     val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else (sizePx * aspect).toInt())
