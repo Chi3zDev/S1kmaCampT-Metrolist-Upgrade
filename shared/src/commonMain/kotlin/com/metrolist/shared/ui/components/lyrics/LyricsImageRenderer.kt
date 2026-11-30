@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.theme.getGradientColors
 
-internal enum class LyricsPosterStyle { CLASSIC, GLASS_CARD, FOCUS }
+internal enum class LyricsPosterStyle { CLASSIC, GLASS_CARD, FOCUS, PLAYER }
 
 internal enum class LyricsImageBackground { GLASS, SOLID, BLUR, GRADIENT }
 
@@ -183,6 +183,22 @@ internal fun renderLyricsImage(
             style,
             textMeasurer,
             logo,
+            layoutDirection,
+            sizePx,
+            if (story) 16f / 9f else aspect,
+            square = !story,
+        )
+    }
+    if (style.posterStyle == LyricsPosterStyle.PLAYER) {
+        return renderPlayerLyricsPoster(
+            lyrics,
+            title,
+            artist,
+            artwork,
+            blurredArtwork,
+            palette,
+            style,
+            textMeasurer,
             layoutDirection,
             sizePx,
             if (story) 16f / 9f else aspect,

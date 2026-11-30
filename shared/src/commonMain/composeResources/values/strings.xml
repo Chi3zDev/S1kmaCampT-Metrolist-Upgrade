@@ -5776,4 +5776,5 @@
     <string name="lyrics_poster_weight_extrabold">Extra bold</string>
     <string name="lyrics_poster_focus">Focus</string>
     <string name="lyrics_share_landscape_image">Landscape (16:9)</string>
+    <string name="lyrics_poster_player">Player</string>
 </resources>

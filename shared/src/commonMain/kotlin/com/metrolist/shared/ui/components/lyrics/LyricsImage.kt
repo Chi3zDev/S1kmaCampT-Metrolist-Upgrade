@@ -214,8 +214,8 @@ internal fun decodeLyricsImageStyle(
             backgroundColor = Color(style.backgroundColor),
             textColor = Color(style.textColor),
             secondaryColor = Color(style.secondaryColor),
-            // The glass card is always left-aligned, whatever the lyrics screen's text position is.
-            alignment = if (posterStyle == LyricsPosterStyle.GLASS_CARD) TextAlign.Start else alignment,
+            // The card styles are always left-aligned, whatever the lyrics screen's text position is.
+            alignment = if (posterStyle == LyricsPosterStyle.GLASS_CARD || posterStyle == LyricsPosterStyle.PLAYER) TextAlign.Start else alignment,
             textScale = style.textScale.takeIf { it.isFinite() }?.coerceIn(0.5f, 2f) ?: 1f,
             contentScale = style.contentScale.takeIf { it.isFinite() }?.coerceIn(0.6f, 1.35f) ?: 1f,
             font = LyricsPosterFont.entries.firstOrNull { it.name == style.font } ?: LyricsPosterFont.SANS,
