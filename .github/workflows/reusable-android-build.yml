@@ -141,7 +141,10 @@ jobs:
             test -n "$LYPRIO_HMAC_KEY" || { echo "LYPRIO_HMAC_KEY is required for release builds" >&2; exit 1; }
           fi
 
+          upgrade_number="$(sed -n 's/^upgradeNumber=//p' gradle.properties)"
+          [[ "$upgrade_number" =~ ^[0-9]+$ ]] || { echo "Invalid upgradeNumber" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "apk_version=$version-upgrade.$upgrade_number" >> "$GITHUB_OUTPUT"
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
@@ -237,7 +240,7 @@ jobs:
         shell: bash
         env:
           BUILD_VARIANT: ${{ inputs.variant }}
-          APP_VERSION: ${{ steps.config.outputs.version }}
+          APP_VERSION: ${{ steps.config.outputs.apk_version }}
         run: |
           set -euo pipefail
           python3 scripts/collect_android_apks.py \
