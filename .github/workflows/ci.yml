@@ -17,8 +17,8 @@ concurrency:
 jobs:
   changes:
     name: Select checks and repository checks
-    runs-on: blacksmith-2vcpu-ubuntu-2604
-    timeout-minutes: 5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       android: ${{ steps.paths.outputs.android }}
       desktop: ${{ steps.paths.outputs.desktop }}
@@ -62,7 +62,7 @@ jobs:
       assemble: ${{ github.event_name != 'push' }}
       cache-read-only: ${{ github.event_name == 'pull_request' }}
     secrets:
-      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
+      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE || secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}

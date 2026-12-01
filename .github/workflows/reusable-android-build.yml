@@ -78,8 +78,8 @@ on:
 jobs:
   build:
     name: APK
-    runs-on: blacksmith-8vcpu-ubuntu-2604
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -141,7 +141,10 @@ jobs:
             test -n "$LYPRIO_HMAC_KEY" || { echo "LYPRIO_HMAC_KEY is required for release builds" >&2; exit 1; }
           fi
 
+          upgrade_number="$(sed -n 's/^upgradeNumber=//p' gradle.properties)"
+          [[ "$upgrade_number" =~ ^[0-9]+$ ]] || { echo "Invalid upgradeNumber" >&2; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "apk_version=$version-upgrade.$upgrade_number" >> "$GITHUB_OUTPUT"
 
       - name: Prepare CI Gradle
         uses: ./.github/actions/prepare-ci-gradle
@@ -222,6 +225,17 @@ jobs:
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
             "${extra_args[@]}"
 
+      - name: Upload Android test reports
+        if: failure() && inputs.variant == 'debug'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-test-reports
+          path: |
+            shared/build/test-results/testAndroidHostTest/*.xml
+            androidApp/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore
+          retention-days: 4
+
       - name: Upload lint report
         if: failure() && inputs.variant == 'debug'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -237,7 +251,7 @@ jobs:
         shell: bash
         env:
           BUILD_VARIANT: ${{ inputs.variant }}
-          APP_VERSION: ${{ steps.config.outputs.version }}
+          APP_VERSION: ${{ steps.config.outputs.apk_version }}
         run: |
           set -euo pipefail
           python3 scripts/collect_android_apks.py \

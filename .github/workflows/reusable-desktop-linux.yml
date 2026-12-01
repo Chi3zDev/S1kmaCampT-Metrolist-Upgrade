@@ -55,8 +55,8 @@ on:
 jobs:
   package:
     name: ${{ matrix.arch }} AppImage
-    runs-on: ${{ matrix.arch == 'arm64' && 'blacksmith-8vcpu-ubuntu-2404-arm' || 'blacksmith-4vcpu-ubuntu-2404' }}
-    timeout-minutes: 45
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       # Per-architecture values are expressions: include entries would add jobs for architectures left out.

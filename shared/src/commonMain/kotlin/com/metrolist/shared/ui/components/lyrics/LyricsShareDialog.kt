@@ -474,7 +474,14 @@ fun LyricsShareDialog(
                                     LiquidGlassChip(
                                         selected = style.posterStyle == LyricsPosterStyle.FOCUS,
                                         enabled = !busy,
-                                        onClick = { style = style.copy(posterStyle = LyricsPosterStyle.FOCUS, textScale = 1f, contentScale = 1f) },
+                                        onClick = {
+                                            style =
+                                                style.copy(
+                                                    posterStyle = LyricsPosterStyle.FOCUS,
+                                                    textScale = 1f,
+                                                    contentScale = 1f,
+                                                )
+                                        },
                                         label = { Text(stringResource(Res.string.lyrics_poster_focus)) },
                                     )
                                 }
@@ -521,18 +528,22 @@ fun LyricsShareDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    LyricsPosterFormat.entries.filter { it != LyricsPosterFormat.LANDSCAPE || style.posterStyle == LyricsPosterStyle.FOCUS }.forEach { option ->
-                                        val label =
-                                            when (option) {
-                                                LyricsPosterFormat.SQUARE -> Res.string.lyrics_share_square_image
-                                                LyricsPosterFormat.PORTRAIT -> Res.string.lyrics_share_portrait_image
-                                                LyricsPosterFormat.STORY -> Res.string.lyrics_share_story_image
-                                                LyricsPosterFormat.LANDSCAPE -> Res.string.lyrics_share_landscape_image
-                                            }
-                                        LiquidGlassChip(selected = format == option, enabled = !busy, onClick = {
-                                            requestedFormat = option
-                                        }, label = { Text(stringResource(label), maxLines = 1) })
-                                    }
+                                    LyricsPosterFormat.entries
+                                        .filter {
+                                            it != LyricsPosterFormat.LANDSCAPE ||
+                                                style.posterStyle == LyricsPosterStyle.FOCUS
+                                        }.forEach { option ->
+                                            val label =
+                                                when (option) {
+                                                    LyricsPosterFormat.SQUARE -> Res.string.lyrics_share_square_image
+                                                    LyricsPosterFormat.PORTRAIT -> Res.string.lyrics_share_portrait_image
+                                                    LyricsPosterFormat.STORY -> Res.string.lyrics_share_story_image
+                                                    LyricsPosterFormat.LANDSCAPE -> Res.string.lyrics_share_landscape_image
+                                                }
+                                            LiquidGlassChip(selected = format == option, enabled = !busy, onClick = {
+                                                requestedFormat = option
+                                            }, label = { Text(stringResource(label), maxLines = 1) })
+                                        }
                                 }
                             }
                             item {
@@ -567,7 +578,11 @@ fun LyricsShareDialog(
                                 ) {
                                     val currentWeight =
                                         style.weight
-                                            ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) LyricsPosterWeight.EXTRABOLD else LyricsPosterWeight.BOLD
+                                            ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) {
+                                                LyricsPosterWeight.EXTRABOLD
+                                            } else {
+                                                LyricsPosterWeight.BOLD
+                                            }
                                     LyricsPosterWeight.entries.forEach { option ->
                                         val label =
                                             when (option) {

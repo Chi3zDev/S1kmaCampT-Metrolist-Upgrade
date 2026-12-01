@@ -20,7 +20,7 @@ jobs:
       actions: read
       checks: read
     name: Validate stable release
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -92,7 +92,7 @@ jobs:
       upload-sentry: true
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
+      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE || secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -117,7 +117,7 @@ jobs:
     # No Sentry or Lyprio secrets: the IzzyOnDroid APK must not carry them.
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE }}
+      KEYSTORE_PATH: ${{ secrets.KEYSTORE_PATH || secrets.KEYSTORE || secrets.KEYSTORE_BASE64 }}
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
@@ -265,7 +265,7 @@ jobs:
       - linux
       - macos
       - ios
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: write
@@ -398,7 +398,7 @@ jobs:
   distribution:
     name: Generate distribution recipes
     needs: [prepare, publish]
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
@@ -438,7 +438,7 @@ jobs:
   propose-distribution:
     name: Propose ${{ matrix.kind }} update
     needs: [prepare, distribution]
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -478,7 +478,7 @@ jobs:
   winget:
     name: Submit to WinGet
     needs: [prepare, publish]
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     # A WinGet hiccup must not fail a published release.
     continue-on-error: true
@@ -500,7 +500,7 @@ jobs:
   flatpark:
     name: Notify flatpark
     needs: publish
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     continue-on-error: true
     permissions: {}
@@ -514,7 +514,7 @@ jobs:
   homebrew:
     name: Update the Homebrew tap
     needs: publish
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     continue-on-error: true
     permissions: {}
@@ -557,7 +557,7 @@ jobs:
       - ios
       - publish
       - finalize-sentry
-    runs-on: blacksmith-2vcpu-ubuntu-2604
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: write
