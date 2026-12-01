@@ -84,6 +84,7 @@ import com.metrolist.shared.generated.resources.lyrics_poster_font_serif
 import com.metrolist.shared.generated.resources.lyrics_poster_format
 import com.metrolist.shared.generated.resources.lyrics_poster_glass
 import com.metrolist.shared.generated.resources.lyrics_poster_glass_card
+import com.metrolist.shared.generated.resources.lyrics_poster_player
 import com.metrolist.shared.generated.resources.lyrics_poster_style
 import com.metrolist.shared.generated.resources.lyrics_poster_weight
 import com.metrolist.shared.generated.resources.lyrics_poster_weight_bold
@@ -193,7 +194,7 @@ fun LyricsShareDialog(
     val glassVariant = Settings.shared.glassStyle
     val glassStrength = Settings.shared.glassBlurStrength.coerceIn(0f, 100f)
     val artworkBlurRadius =
-        if (style.posterStyle == LyricsPosterStyle.GLASS_CARD) {
+        if (style.posterStyle == LyricsPosterStyle.GLASS_CARD || style.posterStyle == LyricsPosterStyle.PLAYER) {
             12
         } else if (glassEnabled && style.background == LyricsImageBackground.GLASS) {
             (
@@ -442,7 +443,10 @@ fun LyricsShareDialog(
                             }
                             item {
                                 Text(stringResource(Res.string.lyrics_poster_style))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
                                     LiquidGlassChip(
                                         selected = style.posterStyle == LyricsPosterStyle.CLASSIC,
                                         enabled = !busy,
@@ -476,6 +480,21 @@ fun LyricsShareDialog(
                                         enabled = !busy,
                                         onClick = { style = style.copy(posterStyle = LyricsPosterStyle.FOCUS, textScale = 1f, contentScale = 1f) },
                                         label = { Text(stringResource(Res.string.lyrics_poster_focus)) },
+                                    )
+                                    LiquidGlassChip(
+                                        selected = style.posterStyle == LyricsPosterStyle.PLAYER,
+                                        enabled = !busy,
+                                        onClick = {
+                                            style =
+                                                style.copy(
+                                                    posterStyle = LyricsPosterStyle.PLAYER,
+                                                    alignment = TextAlign.Start,
+                                                    textScale = 1f,
+                                                    contentScale = 1f,
+                                                    background = if (artwork != null) LyricsImageBackground.BLUR else LyricsImageBackground.SOLID,
+                                                )
+                                        },
+                                        label = { Text(stringResource(Res.string.lyrics_poster_player)) },
                                     )
                                 }
                             }
