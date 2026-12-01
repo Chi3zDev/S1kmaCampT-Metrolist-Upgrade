@@ -225,6 +225,17 @@ jobs:
             "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC -Dfile.encoding=UTF-8" \
             "${extra_args[@]}"
 
+      - name: Upload Android test reports
+        if: failure() && inputs.variant == 'debug'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: android-test-reports
+          path: |
+            shared/build/test-results/testAndroidHostTest/*.xml
+            androidApp/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore
+          retention-days: 4
+
       - name: Upload lint report
         if: failure() && inputs.variant == 'debug'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
