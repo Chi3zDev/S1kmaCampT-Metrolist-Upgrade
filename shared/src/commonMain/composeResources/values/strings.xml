@@ -5777,4 +5777,5 @@
     <string name="lyrics_poster_focus">Focus</string>
     <string name="lyrics_share_landscape_image">Landscape (16:9)</string>
     <string name="lyrics_poster_player">Player</string>
+    <string name="lyrics_share_as_video">Share as video</string>
 </resources>

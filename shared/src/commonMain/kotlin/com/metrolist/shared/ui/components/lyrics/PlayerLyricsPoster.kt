@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -34,6 +35,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.theme.getGradientColors
+import kotlin.math.roundToInt
 
 /** A now-playing card: artwork, song, the chosen lyrics and player controls. Needs a portrait or square canvas. */
 internal fun renderPlayerLyricsPoster(
@@ -50,7 +52,7 @@ internal fun renderPlayerLyricsPoster(
     aspect: Float,
     square: Boolean,
 ): ImageBitmap {
-    val bitmap = ImageBitmap(sizePx, (sizePx * aspect).toInt())
+    val bitmap = ImageBitmap(sizePx, (sizePx * aspect).roundToInt())
     val scale = sizePx / 340f
     val density = Density(scale, fontScale = 1f)
     val contentScale = style.contentScale.coerceIn(0.6f, 1.35f)
@@ -76,7 +78,7 @@ internal fun renderPlayerLyricsPoster(
 
     fun measureLyrics(size: Float) =
         textMeasurer.measure(
-            lyrics,
+            AnnotatedString(lyrics).dimAfter(style.revealedChars, style.textColor.copy(alpha = style.textColor.alpha * 0.35f)),
             style = textStyle.copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp),
             constraints = Constraints(minWidth = textWidth.toInt(), maxWidth = textWidth.toInt()),
             density = density,
@@ -89,7 +91,7 @@ internal fun renderPlayerLyricsPoster(
     val cardTop = (height - cardHeight) / 2f
 
     CanvasDrawScope().draw(density, layoutDirection, Canvas(bitmap), Size(bitmap.width.toFloat(), bitmap.height.toFloat())) {
-        val frame = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(if (square) 20 * scale else 0f))) }
+        val frame = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(if (square && !style.flatFrame) 20 * scale else 0f))) }
         clipPath(frame) {
             drawRect(style.backgroundColor)
             when (style.background) {

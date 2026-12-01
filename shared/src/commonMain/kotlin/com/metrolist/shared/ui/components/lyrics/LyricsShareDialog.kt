@@ -92,6 +92,7 @@ import com.metrolist.shared.generated.resources.lyrics_poster_weight_extrabold
 import com.metrolist.shared.generated.resources.lyrics_poster_weight_medium
 import com.metrolist.shared.generated.resources.lyrics_poster_weight_normal
 import com.metrolist.shared.generated.resources.lyrics_share_artwork_failed
+import com.metrolist.shared.generated.resources.lyrics_share_as_video
 import com.metrolist.shared.generated.resources.lyrics_share_auto_fit
 import com.metrolist.shared.generated.resources.lyrics_share_color
 import com.metrolist.shared.generated.resources.lyrics_share_content_scale
@@ -151,6 +152,8 @@ fun LyricsShareDialog(
     exportLabel: String,
     storyMode: Boolean = false,
     isLocal: Boolean = false,
+    clip: LyricsShareClip? = null,
+    onExportVideo: (suspend (LyricsVideoRequest) -> Boolean)? = null,
     onExport: suspend (ImageBitmap) -> Boolean,
     onShareText: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -622,6 +625,68 @@ fun LyricsShareDialog(
                                 onDismiss()
                             },
                         ) { Text(stringResource(Res.string.share_as_text)) }
+                        if (clip != null && onExportVideo != null && clip.isTimed) {
+                            LiquidGlassCompactButton(
+                                enabled = bitmap != null && !busy,
+                                onClick = {
+                                    busy = true
+                                    failed = false
+                                    scope.launch {
+                                        try {
+                                            val videoWidth = if (format == LyricsPosterFormat.LANDSCAPE) 1280 else 720
+                                            // H.264 encoders want sizes that are multiples of 16.
+                                            val videoHeight = (videoWidth * (if (useStoryLayout) 16f / 9f else format.aspect) / 16f).roundToInt() * 16
+                                            var lastChars = -1
+                                            var lastFrame: ImageBitmap? = null
+                                            val request =
+                                                LyricsVideoRequest(videoWidth, videoHeight, clip.durationMs, 24) { timeMs ->
+                                                    val chars = clip.revealedChars(timeMs)
+                                                    val cached = lastFrame
+                                                    if (cached != null && chars == lastChars) {
+                                                        cached
+                                                    } else {
+                                                        withContext(Dispatchers.Default) {
+                                                            renderMutex.withLock {
+                                                                renderLyricsImage(
+                                                                    text,
+                                                                    title,
+                                                                    artist,
+                                                                    appName,
+                                                                    artwork,
+                                                                    blurredArtwork,
+                                                                    palette,
+                                                                    renderStyle.copy(revealedChars = chars, flatFrame = true),
+                                                                    measurer,
+                                                                    logo,
+                                                                    direction,
+                                                                    sizePx = videoWidth,
+                                                                    story = useStoryLayout,
+                                                                    aspect = videoHeight / videoWidth.toFloat(),
+                                                                    storyBackgroundColor = storyBackgroundColor,
+                                                                    storyCardColor = storyCardColor,
+                                                                    storyTextColor = storyTextColor,
+                                                                    storySecondaryColor = storySecondaryColor,
+                                                                    shareUrl = null,
+                                                                )
+                                                            }
+                                                        }.also {
+                                                            lastFrame = it
+                                                            lastChars = chars
+                                                        }
+                                                    }
+                                                }
+                                            if (onExportVideo(request)) onDismiss()
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (_: Exception) {
+                                            failed = true
+                                        } finally {
+                                            busy = false
+                                        }
+                                    }
+                                },
+                            ) { Text(stringResource(Res.string.lyrics_share_as_video)) }
+                        }
                         LiquidGlassCompactButton(
                             enabled = bitmap != null && !busy,
                             onClick = {

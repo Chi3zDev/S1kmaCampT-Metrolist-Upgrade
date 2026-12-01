@@ -253,7 +253,7 @@ fun LyricsView(
     modifier: Modifier = Modifier,
     isLoading: Boolean = false,
     selectionState: LyricsSelectionState? = null,
-    onShareSelection: ((String) -> Unit)? = null,
+    onShareSelection: ((LyricsShareSelection) -> Unit)? = null,
     textSizeMultiplier: Float = 1.0f,
     textColor: Color = Color.White,
     onLyricsClosed: () -> Unit = {},
@@ -1698,12 +1698,7 @@ fun LyricsView(
                                 selectedIndices.isNotEmpty() && selectedIndices.size < shareableLineCount &&
                                     selectedTextLineCount in 1..LYRICS_SHARE_LINE_LIMIT,
                             onClick = {
-                                onShareSelection?.invoke(
-                                    selectedLyricsText(
-                                        displayLyrics,
-                                        selectedIndices,
-                                    ),
-                                )
+                                onShareSelection?.invoke(selectedLyricsSelection(displayLyrics, selectedIndices))
                             },
                         ) {
                             Text(stringResource(Res.string.share))

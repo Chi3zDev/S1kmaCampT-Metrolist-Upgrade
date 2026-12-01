@@ -7,6 +7,8 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import com.materialkolor.quantize.QuantizerCelebi
@@ -22,6 +24,16 @@ internal fun lyricsPosterTextColor(
     plainBackground: Boolean,
     luminance: Float,
 ): Color = if (posterStyle != LyricsPosterStyle.GLASS_CARD && plainBackground && luminance > 0.4f) Color.Black else Color.White
+
+/** Draws everything after the first [revealedChars] characters faint, as a sing-along does for words still to come. */
+internal fun AnnotatedString.dimAfter(
+    revealedChars: Int?,
+    color: Color,
+): AnnotatedString {
+    val start = revealedChars?.coerceIn(0, text.length) ?: return this
+    if (start >= text.length) return this
+    return AnnotatedString(text, spanStyles + AnnotatedString.Range(SpanStyle(color = color), start, text.length), paragraphStyles)
+}
 
 internal fun lyricsPosterScaleOffset(
     alignment: TextAlign,
