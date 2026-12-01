@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.theme.getGradientColors
+import kotlin.math.roundToInt
 
 /** Use the whole editor range while retaining the original default width and safe side margins. */
 internal fun glassPosterCardWidthFraction(contentScale: Float): Float {
@@ -141,7 +143,7 @@ internal fun renderGlassLyricsPoster(
     story: Boolean,
     aspect: Float = 1f,
 ): ImageBitmap {
-    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else (sizePx * aspect).toInt())
+    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else (sizePx * aspect).roundToInt())
     val scale = sizePx / 340f
     val density = Density(scale, fontScale = 1f)
     val width = bitmap.width.toFloat()
@@ -157,7 +159,7 @@ internal fun renderGlassLyricsPoster(
 
     fun measureText(fontSize: Float) =
         textMeasurer.measure(
-            text,
+            AnnotatedString(text).dimAfter(style.revealedChars, style.textColor.copy(alpha = style.textColor.alpha * 0.35f)),
             style =
                 TextStyle(
                     color = style.textColor,

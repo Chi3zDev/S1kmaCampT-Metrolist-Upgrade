@@ -51,6 +51,7 @@ import com.metrolist.android.ui.glass.rememberQweGlassAvailable
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.shareImage
+import com.metrolist.android.utils.shareLyricsVideo
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -72,6 +73,7 @@ import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
+import com.metrolist.shared.ui.components.lyrics.LyricsShareSelection
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerGlassMaterial
 import com.metrolist.shared.ui.player.PlayerPlatform
@@ -363,16 +365,17 @@ class AndroidPlayerPlatform(
     }
 
     @Composable
-    override fun lyricsShareAction(viewModel: PlayerViewModel): ((String) -> Unit)? {
+    override fun lyricsShareAction(viewModel: PlayerViewModel): ((LyricsShareSelection) -> Unit)? {
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong ?: return null
         val context = LocalContext.current
-        var selectedText by remember(song.id) { mutableStateOf<String?>(null) }
+        var selection by remember(song.id) { mutableStateOf<LyricsShareSelection?>(null) }
         val shareTitle = stringResource(Res.string.share_lyrics)
         val storyTitle = stringResource(Res.string.share_song_to_story)
-        PopupContent(selectedText) { text ->
+        PopupContent(selection) { shared ->
             LyricsShareDialog(
-                text = text,
+                text = shared.text,
+                clip = shared.clip,
                 songId = song.id,
                 title = song.title,
                 artist = song.artists.joinToString { it.name },
@@ -381,6 +384,7 @@ class AndroidPlayerPlatform(
                 storyMode = true,
                 isLocal = song.isLocal,
                 onExport = { shareImage(context, it, storyTitle) },
+                onExportVideo = { shareLyricsVideo(context, it, storyTitle) },
                 onShareText = { content ->
                     context.startActivity(
                         Intent.createChooser(
@@ -392,10 +396,10 @@ class AndroidPlayerPlatform(
                         ),
                     )
                 },
-                onDismiss = { selectedText = null },
+                onDismiss = { selection = null },
             )
         }
-        return { selectedText = it }
+        return { selection = it }
     }
 
     @Composable

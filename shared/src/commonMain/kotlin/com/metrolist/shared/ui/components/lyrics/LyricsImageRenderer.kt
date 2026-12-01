@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.theme.getGradientColors
+import kotlin.math.roundToInt
 
 internal enum class LyricsPosterStyle { CLASSIC, GLASS_CARD, FOCUS, PLAYER }
 
@@ -93,6 +94,10 @@ internal data class LyricsImageStyle(
     val glassStyle: String = "BLUR",
     val glassTint: Float = 0.55f,
     val weight: LyricsPosterWeight? = null,
+    /** When set, lyrics after this many characters are drawn faint; used for the animated video. */
+    val revealedChars: Int? = null,
+    /** Square outer corners, for video frames that have no transparency. */
+    val flatFrame: Boolean = false,
 )
 
 internal fun DrawScope.drawCover(
@@ -205,7 +210,7 @@ internal fun renderLyricsImage(
             square = !story,
         )
     }
-    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else (sizePx * aspect).toInt())
+    val bitmap = ImageBitmap(sizePx, if (story) sizePx * 16 / 9 else (sizePx * aspect).roundToInt())
     val scale = sizePx / 340f
     val density = Density(scale, fontScale = 1f)
     val layout = lyricsImageLayout(style.contentScale, story, canvasHeight = 340f * aspect)
@@ -239,7 +244,7 @@ internal fun renderLyricsImage(
                 }
                 withStyle(ParagraphStyle(lineHeight = (size * 1.2f).sp)) { append(line) }
             }
-        }
+        }.dimAfter(style.revealedChars, style.textColor.copy(alpha = style.textColor.alpha * 0.35f))
 
     fun measureLyrics(size: Float) =
         textMeasurer.measure(
@@ -272,7 +277,7 @@ internal fun renderLyricsImage(
     CanvasDrawScope().draw(density, layoutDirection, Canvas(bitmap), Size(bitmap.width.toFloat(), bitmap.height.toFloat())) {
         val path =
             Path().apply {
-                addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(if (story) 0f else 20 * scale)))
+                addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(if (story || style.flatFrame) 0f else 20 * scale)))
             }
         clipPath(path) {
             drawRect(style.backgroundColor)
