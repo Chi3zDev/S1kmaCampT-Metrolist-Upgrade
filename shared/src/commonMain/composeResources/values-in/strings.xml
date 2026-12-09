@@ -2703,4 +2703,8 @@
     <string name="lyrics_share_landscape_image">Lanskap (16:9)</string>
     <string name="lyrics_poster_player">Pemutar</string>
     <string name="lyrics_share_as_video">Bagikan sebagai video</string>
+    <string name="lyrics_video_start">Mulai</string>
+    <string name="lyrics_video_start_earlier">−0,5 dtk</string>
+    <string name="lyrics_video_start_later">+0,5 dtk</string>
+    <string name="lyrics_video_start_value">Mulai %1$s · %2$d dtk</string>
 </resources>

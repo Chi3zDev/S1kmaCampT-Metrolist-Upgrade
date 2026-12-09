@@ -104,6 +104,10 @@ import com.metrolist.shared.generated.resources.lyrics_share_story_image
 import com.metrolist.shared.generated.resources.lyrics_share_story_style
 import com.metrolist.shared.generated.resources.lyrics_share_text
 import com.metrolist.shared.generated.resources.lyrics_share_text_size
+import com.metrolist.shared.generated.resources.lyrics_video_start
+import com.metrolist.shared.generated.resources.lyrics_video_start_earlier
+import com.metrolist.shared.generated.resources.lyrics_video_start_later
+import com.metrolist.shared.generated.resources.lyrics_video_start_value
 import com.metrolist.shared.generated.resources.nunito_poster_bold
 import com.metrolist.shared.generated.resources.nunito_poster_extrabold
 import com.metrolist.shared.generated.resources.player_background_style
@@ -158,6 +162,7 @@ fun LyricsShareDialog(
     onShareText: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var startShiftMs by remember(songId) { mutableStateOf(0L) }
     var requestedFormat by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -581,6 +586,35 @@ fun LyricsShareDialog(
                                     }
                                 }
                             }
+                            if (clip != null && onExportVideo != null && clip.isTimed) {
+                                item {
+                                    val startAt = (clip.startMs + startShiftMs).coerceAtLeast(0L)
+                                    val seconds = startAt / 1000L
+                                    val length = (clip.durationMs - startShiftMs).coerceIn(3_000L, 30_000L) / 1000L
+                                    Text(stringResource(Res.string.lyrics_video_start))
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            stringResource(
+                                                Res.string.lyrics_video_start_value,
+                                                "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}",
+                                                length.toInt(),
+                                            ),
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        LiquidGlassCompactButton(
+                                            enabled = !busy && startAt > 0L,
+                                            onClick = { startShiftMs -= 500L },
+                                        ) { Text(stringResource(Res.string.lyrics_video_start_earlier)) }
+                                        LiquidGlassCompactButton(
+                                            enabled = !busy && length > 3L,
+                                            onClick = { startShiftMs += 500L },
+                                        ) { Text(stringResource(Res.string.lyrics_video_start_later)) }
+                                    }
+                                }
+                            }
                             item {
                                 Text(stringResource(Res.string.lyrics_poster_weight))
                                 FlowRow(
@@ -639,8 +673,14 @@ fun LyricsShareDialog(
                                             var lastChars = -1
                                             var lastFrame: ImageBitmap? = null
                                             val request =
-                                                LyricsVideoRequest(videoWidth, videoHeight, clip.durationMs, 24, clip.startMs) { timeMs ->
-                                                    val chars = clip.revealedChars(timeMs)
+                                                LyricsVideoRequest(
+                                                    videoWidth,
+                                                    videoHeight,
+                                                    (clip.durationMs - startShiftMs).coerceIn(3_000L, 30_000L),
+                                                    24,
+                                                    (clip.startMs + startShiftMs).coerceAtLeast(0L),
+                                                ) { timeMs ->
+                                                    val chars = clip.revealedChars(timeMs + startShiftMs)
                                                     val cached = lastFrame
                                                     if (cached != null && chars == lastChars) {
                                                         cached
