@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -128,6 +129,7 @@ import com.metrolist.shared.ui.components.Dialog
 import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import com.metrolist.shared.ui.components.LiquidGlassCompactButton
+import com.metrolist.shared.ui.components.LiquidGlassDropdownMenu
 import com.metrolist.shared.ui.components.LiquidGlassSliderContainer
 import com.metrolist.shared.ui.components.LiquidGlassSurface
 import com.metrolist.shared.ui.components.LiquidGlassTextButton
@@ -147,6 +149,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.Font
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -161,6 +164,7 @@ fun LyricsShareDialog(
     exportLabel: String,
     storyMode: Boolean = false,
     isLocal: Boolean = false,
+    songDurationMs: Long? = null,
     clip: LyricsShareClip? = null,
     onExportVideo: (suspend (LyricsVideoRequest) -> Boolean)? = null,
     onExport: suspend (ImageBitmap) -> Boolean,
@@ -289,6 +293,8 @@ fun LyricsShareDialog(
             glassEnabled = glassEnabled,
             glassStyle = glassVariant,
             glassTint = Settings.shared.glassTintStrength.coerceIn(0f, 100f) / 100f,
+            songPositionMs = clip?.let { (it.startMs + startShiftMs).coerceAtLeast(0L) }.takeIf { songDurationMs != null },
+            songDurationMs = songDurationMs,
         )
     val storyBackgroundColor = MaterialTheme.colorScheme.surface
     val storyCardColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -594,25 +600,21 @@ fun LyricsShareDialog(
                             }
                             if (tab == LyricsShareTab.TEXT) item {
                                 Text(stringResource(Res.string.lyrics_poster_font))
-                                val fontScroll = rememberScrollState()
-                                Row(
-                                    Modifier.fillMaxWidth().carouselScroll(fontScroll).horizontalScroll(fontScroll),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    LyricsPosterFont.entries.forEach { font ->
-                                        val label =
-                                            when (font) {
-                                                LyricsPosterFont.SANS -> Res.string.lyrics_poster_font_sans
-                                                LyricsPosterFont.SERIF -> Res.string.lyrics_poster_font_serif
-                                                LyricsPosterFont.MONO -> Res.string.lyrics_poster_font_mono
-                                                LyricsPosterFont.HANDWRITING -> Res.string.lyrics_poster_font_handwriting
-                                                LyricsPosterFont.NUNITO_BOLD -> Res.string.app_font_nunito_bold
-                                                LyricsPosterFont.NUNITO_EXTRABOLD -> Res.string.app_font_nunito_extrabold
-                                            }
-                                        LiquidGlassChip(selected = style.font == font, enabled = !busy, onClick = {
-                                            style =
-                                                style.copy(font = font)
-                                        }, label = { Text(stringResource(label), maxLines = 1) })
+                                var fontMenu by remember { mutableStateOf(false) }
+                                Box {
+                                    LiquidGlassTextButton(enabled = !busy, onClick = { fontMenu = true }) {
+                                        Text(stringResource(lyricsPosterFontLabel(style.font)), maxLines = 1)
+                                    }
+                                    LiquidGlassDropdownMenu(expanded = fontMenu, onDismissRequest = { fontMenu = false }) {
+                                        LyricsPosterFont.entries.forEach { font ->
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(lyricsPosterFontLabel(font))) },
+                                                onClick = {
+                                                    style = style.copy(font = font)
+                                                    fontMenu = false
+                                                },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -725,7 +727,13 @@ fun LyricsShareDialog(
                                                                     artwork,
                                                                     blurredArtwork,
                                                                     palette,
-                                                                    renderStyle.copy(revealedChars = chars, flatFrame = true),
+                                                                    renderStyle.copy(
+                                                                        revealedChars = chars,
+                                                                        activeFrom = clip.activeLineStart(timeMs + startShiftMs),
+                                                                        songPositionMs =
+                                                                            songDurationMs?.let { (clip.startMs + startShiftMs + timeMs).coerceAtLeast(0L) },
+                                                                        flatFrame = true,
+                                                                    ),
                                                                     measurer,
                                                                     logo,
                                                                     direction,
@@ -844,3 +852,13 @@ private fun LyricsColorSwatches(
 }
 
 private enum class LyricsShareTab { STYLE, BACKGROUND, TEXT, FORMAT }
+
+private fun lyricsPosterFontLabel(font: LyricsPosterFont): StringResource =
+    when (font) {
+        LyricsPosterFont.SANS -> Res.string.lyrics_poster_font_sans
+        LyricsPosterFont.SERIF -> Res.string.lyrics_poster_font_serif
+        LyricsPosterFont.MONO -> Res.string.lyrics_poster_font_mono
+        LyricsPosterFont.HANDWRITING -> Res.string.lyrics_poster_font_handwriting
+        LyricsPosterFont.NUNITO_BOLD -> Res.string.app_font_nunito_bold
+        LyricsPosterFont.NUNITO_EXTRABOLD -> Res.string.app_font_nunito_extrabold
+    }

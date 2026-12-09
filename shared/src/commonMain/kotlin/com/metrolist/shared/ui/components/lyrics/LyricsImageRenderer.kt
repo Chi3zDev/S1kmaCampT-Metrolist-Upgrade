@@ -98,6 +98,11 @@ internal data class LyricsImageStyle(
     val revealedChars: Int? = null,
     /** Square outer corners, for video frames that have no transparency. */
     val flatFrame: Boolean = false,
+    /** Where the line being sung starts in the lyrics; earlier lines are drawn softer. */
+    val activeFrom: Int? = null,
+    /** Where the lyrics are in the song, for the progress bar of the Player style. */
+    val songPositionMs: Long? = null,
+    val songDurationMs: Long? = null,
 )
 
 internal fun DrawScope.drawCover(
@@ -244,7 +249,7 @@ internal fun renderLyricsImage(
                 }
                 withStyle(ParagraphStyle(lineHeight = (size * 1.2f).sp)) { append(line) }
             }
-        }.dimAfter(style.revealedChars, style.textColor.copy(alpha = style.textColor.alpha * 0.35f))
+        }.revealed(style)
 
     fun measureLyrics(size: Float) =
         textMeasurer.measure(

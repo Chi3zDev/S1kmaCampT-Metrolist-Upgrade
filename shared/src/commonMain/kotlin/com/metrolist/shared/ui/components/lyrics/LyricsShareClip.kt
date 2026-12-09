@@ -44,6 +44,19 @@ class LyricsShareClip internal constructor(
             return (lastEnd - startMs + CLIP_TAIL_MS).coerceIn(CLIP_MIN_MS, CLIP_MAX_MS)
         }
 
+    /** Where the line being sung [elapsedMs] after the clip starts begins in the joined text. */
+    internal fun activeLineStart(elapsedMs: Long): Int {
+        val position = startMs + elapsedMs
+        var offset = 0
+        var active = 0
+        lines.forEachIndexed { index, line ->
+            if (index > 0) offset += 1
+            if (position >= line.startMs) active = offset
+            offset += line.text.length
+        }
+        return active
+    }
+
     /** How many characters of the joined text have been sung [elapsedMs] after the clip starts. */
     internal fun revealedChars(elapsedMs: Long): Int {
         val position = startMs + elapsedMs
