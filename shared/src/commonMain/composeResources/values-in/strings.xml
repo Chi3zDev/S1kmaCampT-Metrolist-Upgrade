@@ -2707,4 +2707,8 @@
     <string name="lyrics_video_start_earlier">−0,5 dtk</string>
     <string name="lyrics_video_start_later">+0,5 dtk</string>
     <string name="lyrics_video_start_value">Mulai %1$s · %2$d dtk</string>
+    <string name="lyrics_tab_style">Gaya</string>
+    <string name="lyrics_tab_background">Latar</string>
+    <string name="lyrics_tab_text">Teks</string>
+    <string name="lyrics_tab_format">Format</string>
 </resources>

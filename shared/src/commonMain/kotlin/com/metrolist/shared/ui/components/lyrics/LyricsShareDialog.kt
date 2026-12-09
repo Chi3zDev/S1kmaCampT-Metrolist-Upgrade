@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -104,6 +105,10 @@ import com.metrolist.shared.generated.resources.lyrics_share_story_image
 import com.metrolist.shared.generated.resources.lyrics_share_story_style
 import com.metrolist.shared.generated.resources.lyrics_share_text
 import com.metrolist.shared.generated.resources.lyrics_share_text_size
+import com.metrolist.shared.generated.resources.lyrics_tab_background
+import com.metrolist.shared.generated.resources.lyrics_tab_format
+import com.metrolist.shared.generated.resources.lyrics_tab_style
+import com.metrolist.shared.generated.resources.lyrics_tab_text
 import com.metrolist.shared.generated.resources.lyrics_video_start
 import com.metrolist.shared.generated.resources.lyrics_video_start_earlier
 import com.metrolist.shared.generated.resources.lyrics_video_start_later
@@ -163,6 +168,7 @@ fun LyricsShareDialog(
     onDismiss: () -> Unit,
 ) {
     var startShiftMs by remember(songId) { mutableStateOf(0L) }
+    var tab by remember { mutableStateOf(LyricsShareTab.STYLE) }
     var requestedFormat by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -397,29 +403,53 @@ fun LyricsShareDialog(
                         stringResource(if (useStoryLayout) Res.string.lyrics_share_story_style else Res.string.customize_colors),
                         style = MaterialTheme.typography.headlineSmall,
                     )
+                    // The preview stays in view while the options below scroll.
+                    Box(Modifier.fillMaxWidth().height(if (useStoryLayout) 260.dp else 220.dp), contentAlignment = Alignment.Center) {
+                        Box(
+                            Modifier
+                                .fillMaxHeight()
+                                .aspectRatio(1f / format.aspect)
+                                .clip(RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
+                            if (bitmap == null && !failed) ContainedLoadingIndicator()
+                        }
+                    }
+                    val tabScroll = rememberScrollState()
+                    Row(
+                        Modifier.fillMaxWidth().carouselScroll(tabScroll).horizontalScroll(tabScroll),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LyricsShareTab.entries.forEach { option ->
+                            LiquidGlassChip(
+                                selected = tab == option,
+                                onClick = { tab = option },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            when (option) {
+                                                LyricsShareTab.STYLE -> Res.string.lyrics_tab_style
+                                                LyricsShareTab.BACKGROUND -> Res.string.lyrics_tab_background
+                                                LyricsShareTab.TEXT -> Res.string.lyrics_tab_text
+                                                LyricsShareTab.FORMAT -> Res.string.lyrics_tab_format
+                                            },
+                                        ),
+                                        maxLines = 1,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                    LaunchedEffect(tab) { scrollState.scrollToItem(0) }
                     Box(Modifier.weight(1f)) {
                         DragScrollableColumn(
                             state = scrollState,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxSize().padding(end = 16.dp),
                         ) {
-                            item {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    Box(
-                                        Modifier
-                                            .widthIn(max = if (useStoryLayout) 200.dp else 240.dp)
-                                            .fillMaxWidth()
-                                            .aspectRatio(1f / format.aspect)
-                                            .clip(RoundedCornerShape(12.dp)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxWidth()) }
-                                        if (bitmap == null && !failed) ContainedLoadingIndicator()
-                                    }
-                                }
-                            }
                             if (artworkFailed) item { Text(stringResource(Res.string.lyrics_share_artwork_failed)) }
-                            item {
+                            if (tab == LyricsShareTab.TEXT) item {
                                 Text(stringResource(Res.string.lyrics_share_text_size, (style.textScale * 100).roundToInt()))
                                 val textScaleState = rememberSliderState(value = style.textScale, trackRange = 0.5f..2f)
                                 textScaleState.value = style.textScale
@@ -449,7 +479,7 @@ fun LyricsShareDialog(
                                     Text(stringResource(Res.string.lyrics_share_auto_fit))
                                 }
                             }
-                            item {
+                            if (tab == LyricsShareTab.STYLE) item {
                                 Text(stringResource(Res.string.lyrics_poster_style))
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -506,7 +536,7 @@ fun LyricsShareDialog(
                                     )
                                 }
                             }
-                            run {
+                            if (tab == LyricsShareTab.BACKGROUND) run {
                                 item {
                                     Text(stringResource(Res.string.player_background_style))
                                     val scrollState = rememberScrollState()
@@ -542,7 +572,7 @@ fun LyricsShareDialog(
                                 }
                             }
 
-                            item {
+                            if (tab == LyricsShareTab.FORMAT) item {
                                 Text(stringResource(Res.string.lyrics_poster_format))
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -562,7 +592,7 @@ fun LyricsShareDialog(
                                     }
                                 }
                             }
-                            item {
+                            if (tab == LyricsShareTab.TEXT) item {
                                 Text(stringResource(Res.string.lyrics_poster_font))
                                 val fontScroll = rememberScrollState()
                                 Row(
@@ -586,7 +616,7 @@ fun LyricsShareDialog(
                                     }
                                 }
                             }
-                            if (clip != null && onExportVideo != null && clip.isTimed) {
+                            if (tab == LyricsShareTab.FORMAT && clip != null && onExportVideo != null && clip.isTimed) {
                                 item {
                                     val startAt = (clip.startMs + startShiftMs).coerceAtLeast(0L)
                                     val seconds = startAt / 1000L
@@ -615,7 +645,7 @@ fun LyricsShareDialog(
                                     }
                                 }
                             }
-                            item {
+                            if (tab == LyricsShareTab.TEXT) item {
                                 Text(stringResource(Res.string.lyrics_poster_weight))
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -812,3 +842,5 @@ private fun LyricsColorSwatches(
         }
     }
 }
+
+private enum class LyricsShareTab { STYLE, BACKGROUND, TEXT, FORMAT }
