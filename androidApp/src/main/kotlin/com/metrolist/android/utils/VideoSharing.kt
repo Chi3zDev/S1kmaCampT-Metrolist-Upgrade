@@ -9,28 +9,38 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
+import androidx.core.net.toUri
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.inspector.MediaExtractorCompat
 import com.metrolist.shared.ui.components.lyrics.LyricsVideoRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.nio.ByteBuffer
 
-/** Encodes the frames as a silent H.264 MP4 in the cache directory and opens the share sheet for it. */
+/**
+ * Encodes the frames as an H.264 MP4 in the cache directory and opens the share sheet for it. The song's audio from
+ * [LyricsVideoRequest.audioStartMs] is added when [audioUri] can be read and its format fits an MP4; otherwise the video is silent.
+ */
 suspend fun shareLyricsVideo(
     context: Context,
     request: LyricsVideoRequest,
     chooserTitle: String,
+    audioUri: String? = null,
 ): Boolean {
     val uri =
         withContext(Dispatchers.Default) {
             val directory = File(context.cacheDir, "images").apply { mkdirs() }
             val file = File.createTempFile("lyrics_", ".mp4", directory)
             try {
-                encodeSilentVideo(request, file)
+                encodeVideo(context, request, file, audioUri)
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             } catch (e: Exception) {
                 file.delete()
@@ -50,9 +60,11 @@ suspend fun shareLyricsVideo(
 
 private const val TIMEOUT_US = 10_000L
 
-private suspend fun encodeSilentVideo(
+private suspend fun encodeVideo(
+    context: Context,
     request: LyricsVideoRequest,
     output: File,
+    audioUri: String?,
 ) {
     val width = request.width
     val height = request.height
@@ -67,6 +79,8 @@ private suspend fun encodeSilentVideo(
     val muxer = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
     var muxerStarted = false
     var trackIndex = -1
+    var audioTrackIndex = -1
+    val audio = openAudio(context, audioUri)
     val info = MediaCodec.BufferInfo()
 
     fun drain(untilEnd: Boolean) {
@@ -80,6 +94,7 @@ private suspend fun encodeSilentVideo(
                 index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                     check(!muxerStarted) { "Encoder format changed twice" }
                     trackIndex = muxer.addTrack(codec.outputFormat)
+                    audioTrackIndex = audio?.let { runCatching { muxer.addTrack(it.format) }.getOrDefault(-1) } ?: -1
                     muxer.start()
                     muxerStarted = true
                 }
@@ -130,11 +145,80 @@ private suspend fun encodeSilentVideo(
         }
         codec.queueInputBuffer(endIndex, 0, 0, totalFrames * 1000L * 1000L / request.frameRate, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
         drain(true)
+        if (audio != null && audioTrackIndex >= 0) {
+            writeAudio(audio.extractor, muxer, audioTrackIndex, request.audioStartMs, request.durationMs)
+        }
     } finally {
+        audio?.extractor?.release()
         runCatching { codec.stop() }
         codec.release()
         if (muxerStarted) runCatching { muxer.stop() }
         muxer.release()
+    }
+}
+
+private class AudioSource(
+    val extractor: MediaExtractorCompat,
+    val format: MediaFormat,
+)
+
+/** The first audio track of [uri], when an MP4 can carry it; null leaves the video silent. */
+private fun openAudio(
+    context: Context,
+    uri: String?,
+): AudioSource? {
+    if (uri == null) return null
+    val extractor = MediaExtractorCompat(DefaultExtractorsFactory(), DefaultDataSource.Factory(context))
+    return try {
+        extractor.setDataSource(uri.toUri(), 0L)
+        val track =
+            (0 until extractor.trackCount).firstOrNull {
+                extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            }
+        val format = track?.let(extractor::getTrackFormat)
+        val mime = format?.getString(MediaFormat.KEY_MIME)
+        // MP4 muxing of Opus needs Android 10.
+        val supported = mime == MediaFormat.MIMETYPE_AUDIO_AAC || (mime == MediaFormat.MIMETYPE_AUDIO_OPUS && Build.VERSION.SDK_INT >= 29)
+        if (track == null || format == null || !supported) {
+            extractor.release()
+            null
+        } else {
+            extractor.selectTrack(track)
+            AudioSource(extractor, format)
+        }
+    } catch (_: Exception) {
+        extractor.release()
+        null
+    }
+}
+
+private suspend fun writeAudio(
+    extractor: MediaExtractorCompat,
+    muxer: MediaMuxer,
+    track: Int,
+    startMs: Long,
+    durationMs: Long,
+) {
+    extractor.seekTo(startMs * 1000L, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
+    var buffer = ByteBuffer.allocateDirect(64 * 1024)
+    val info = MediaCodec.BufferInfo()
+    var firstUs = -1L
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        val sampleTime = extractor.sampleTime
+        if (sampleTime < 0L) break
+        if (firstUs < 0L) firstUs = sampleTime
+        val relativeUs = sampleTime - firstUs
+        if (relativeUs >= durationMs * 1000L) break
+        val size = extractor.sampleSize
+        check(size in 1..Int.MAX_VALUE.toLong()) { "Invalid audio sample size" }
+        if (buffer.capacity() < size) buffer = ByteBuffer.allocateDirect(size.toInt())
+        buffer.clear()
+        val read = extractor.readSampleData(buffer, 0)
+        check(read == size.toInt()) { "Incomplete audio sample" }
+        info.set(0, read, relativeUs, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+        muxer.writeSampleData(track, buffer, info)
+        if (!extractor.advance()) break
     }
 }
 
