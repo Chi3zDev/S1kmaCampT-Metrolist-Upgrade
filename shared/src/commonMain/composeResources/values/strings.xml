@@ -5782,4 +5782,8 @@
     <string name="lyrics_video_start_earlier">−0.5 s</string>
     <string name="lyrics_video_start_later">+0.5 s</string>
     <string name="lyrics_video_start_value">Start %1$s · %2$d s</string>
+    <string name="lyrics_tab_style">Style</string>
+    <string name="lyrics_tab_background">Background</string>
+    <string name="lyrics_tab_text">Text</string>
+    <string name="lyrics_tab_format">Format</string>
 </resources>
