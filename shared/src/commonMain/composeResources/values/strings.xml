@@ -5778,4 +5778,8 @@
     <string name="lyrics_share_landscape_image">Landscape (16:9)</string>
     <string name="lyrics_poster_player">Player</string>
     <string name="lyrics_share_as_video">Share as video</string>
+    <string name="lyrics_video_start">Start</string>
+    <string name="lyrics_video_start_earlier">−0.5 s</string>
+    <string name="lyrics_video_start_later">+0.5 s</string>
+    <string name="lyrics_video_start_value">Start %1$s · %2$d s</string>
 </resources>
