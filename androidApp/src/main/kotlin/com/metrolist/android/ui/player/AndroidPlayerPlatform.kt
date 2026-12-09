@@ -43,6 +43,7 @@ import com.metrolist.android.App
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
+import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -369,6 +370,7 @@ class AndroidPlayerPlatform(
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong ?: return null
         val context = LocalContext.current
+        val audioCacheManager: AudioCacheManager = koinInject()
         var selection by remember(song.id) { mutableStateOf<LyricsShareSelection?>(null) }
         val shareTitle = stringResource(Res.string.share_lyrics)
         val storyTitle = stringResource(Res.string.share_song_to_story)
@@ -384,7 +386,7 @@ class AndroidPlayerPlatform(
                 storyMode = true,
                 isLocal = song.isLocal,
                 onExport = { shareImage(context, it, storyTitle) },
-                onExportVideo = { shareLyricsVideo(context, it, storyTitle) },
+                onExportVideo = { shareLyricsVideo(context, it, storyTitle, audioCacheManager.cachedAudioUri(song.id)) },
                 onShareText = { content ->
                     context.startActivity(
                         Intent.createChooser(

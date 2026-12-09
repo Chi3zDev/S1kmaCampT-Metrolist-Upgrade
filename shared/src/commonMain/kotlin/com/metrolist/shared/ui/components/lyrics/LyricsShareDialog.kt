@@ -639,7 +639,7 @@ fun LyricsShareDialog(
                                             var lastChars = -1
                                             var lastFrame: ImageBitmap? = null
                                             val request =
-                                                LyricsVideoRequest(videoWidth, videoHeight, clip.durationMs, 24) { timeMs ->
+                                                LyricsVideoRequest(videoWidth, videoHeight, clip.durationMs, 24, clip.startMs) { timeMs ->
                                                     val chars = clip.revealedChars(timeMs)
                                                     val cached = lastFrame
                                                     if (cached != null && chars == lastChars) {

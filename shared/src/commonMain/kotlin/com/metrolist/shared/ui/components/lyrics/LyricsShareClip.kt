@@ -72,6 +72,8 @@ class LyricsVideoRequest(
     val height: Int,
     val durationMs: Long,
     val frameRate: Int,
+    /** Where in the song the clip starts, so a platform can add the matching audio. */
+    val audioStartMs: Long,
     /** The frame at [timeMs] since the start. Consecutive frames with the same lyrics are the same instance. */
     val frameAt: suspend (timeMs: Long) -> ImageBitmap,
 )

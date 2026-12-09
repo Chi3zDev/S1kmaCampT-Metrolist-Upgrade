@@ -302,6 +302,18 @@ class AudioCacheManager(
             audioAvailable(entry.filePath)
         }
 
+    /** A URI a media extractor can open for the cached audio, or null when it is missing or needs a custom data source. */
+    suspend fun cachedAudioUri(songId: String): String? =
+        withContext(Dispatchers.IO) {
+            val entry = database.dao().cachedAudio(songId) ?: return@withContext null
+            when {
+                !audioAvailable(entry.filePath) -> null
+                isContentUri(entry.filePath) -> entry.filePath
+                LegacyAudioFile.fromPath(context, entry.filePath) != null -> null
+                else -> File(entry.filePath).toUri().toString()
+            }
+        }
+
     suspend fun getCachedPlaybackResource(
         song: SongItem,
         touch: Boolean = true,
