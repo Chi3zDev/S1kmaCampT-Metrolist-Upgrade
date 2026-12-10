@@ -66,7 +66,10 @@ internal fun renderPlayerLyricsPoster(
     val artistHeight = 16f * contentScale
     val controlsHeight = 28f * contentScale
     val gap = 10f * contentScale
-    val fixed = inner + (if (artwork != null) artSide + gap else 0f) + titleHeight + artistHeight + gap + gap + controlsHeight + inner
+    val showProgress = style.songPositionMs != null && (style.songDurationMs ?: 0L) > 0L
+    val progressHeight = if (showProgress) 22f * contentScale else 0f
+    val fixed =
+        inner + (if (artwork != null) artSide + gap else 0f) + titleHeight + artistHeight + gap + gap + progressHeight + controlsHeight + inner
     val lyricsMax = ((height * 0.92f - fixed) * scale).coerceAtLeast(40f * scale)
     val textStyle =
         TextStyle(
@@ -78,7 +81,7 @@ internal fun renderPlayerLyricsPoster(
 
     fun measureLyrics(size: Float) =
         textMeasurer.measure(
-            AnnotatedString(lyrics).dimAfter(style.revealedChars, style.textColor.copy(alpha = style.textColor.alpha * 0.35f)),
+            AnnotatedString(lyrics).revealed(style),
             style = textStyle.copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp),
             constraints = Constraints(minWidth = textWidth.toInt(), maxWidth = textWidth.toInt()),
             density = density,
@@ -157,6 +160,32 @@ internal fun renderPlayerLyricsPoster(
                 translate(textX, y * scale) { scale(fit.drawScale, pivot = Offset.Zero) { drawText(lyricsLayout) } }
             }
             y += lyricsHeight + gap
+
+            if (showProgress) {
+                val duration = (style.songDurationMs ?: 1L).coerceAtLeast(1L)
+                val position = (style.songPositionMs ?: 0L).coerceIn(0L, duration)
+                val trackLeft = (cardLeft + inner) * scale
+                val trackWidth = (cardWidth - 2f * inner) * scale
+                val trackTop = (y + 3f * contentScale) * scale
+                val trackHeight = 3f * contentScale * scale
+                drawRoundRect(style.textColor.copy(alpha = 0.25f), Offset(trackLeft, trackTop), Size(trackWidth, trackHeight), CornerRadius(trackHeight / 2f))
+                drawRoundRect(
+                    style.textColor,
+                    Offset(trackLeft, trackTop),
+                    Size(trackWidth * (position.toFloat() / duration), trackHeight),
+                    CornerRadius(trackHeight / 2f),
+                )
+
+                fun clock(ms: Long) = "${ms / 60_000L}:${(ms / 1000L % 60L).toString().padStart(2, '0')}"
+                val timeStyle = TextStyle(color = style.secondaryColor, fontSize = (10f * contentScale).sp, fontWeight = FontWeight.Medium)
+                val elapsedLabel = textMeasurer.measure(clock(position), style = timeStyle, density = density, layoutDirection = layoutDirection)
+                val remainingLabel =
+                    textMeasurer.measure("-" + clock(duration - position), style = timeStyle, density = density, layoutDirection = layoutDirection)
+                val timeTop = (y + 10f * contentScale) * scale
+                drawText(elapsedLabel, topLeft = Offset(trackLeft, timeTop))
+                drawText(remainingLabel, topLeft = Offset(trackLeft + trackWidth - remainingLabel.size.width, timeTop))
+                y += progressHeight
+            }
 
             // Decorative transport controls, centered in the card.
             val centerX = (cardLeft + cardWidth / 2f) * scale

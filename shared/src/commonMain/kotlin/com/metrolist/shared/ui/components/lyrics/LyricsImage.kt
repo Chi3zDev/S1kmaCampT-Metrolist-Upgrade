@@ -35,6 +35,19 @@ internal fun AnnotatedString.dimAfter(
     return AnnotatedString(text, spanStyles + AnnotatedString.Range(SpanStyle(color = color), start, text.length), paragraphStyles)
 }
 
+/** Lines already sung are drawn softer, the one being sung is brightest and the rest are faint. */
+internal fun AnnotatedString.revealed(style: LyricsImageStyle): AnnotatedString {
+    val color = style.textColor
+    val past = style.activeFrom?.coerceIn(0, text.length)?.takeIf { it > 0 }
+    val softened =
+        if (past == null) {
+            this
+        } else {
+            AnnotatedString(text, spanStyles + AnnotatedString.Range(SpanStyle(color = color.copy(alpha = color.alpha * 0.6f)), 0, past), paragraphStyles)
+        }
+    return softened.dimAfter(style.revealedChars, color.copy(alpha = color.alpha * 0.35f))
+}
+
 internal fun lyricsPosterScaleOffset(
     alignment: TextAlign,
     direction: LayoutDirection,

@@ -76,7 +76,7 @@ internal fun renderFocusLyricsPoster(
 
     fun measureLyrics(size: Float) =
         textMeasurer.measure(
-            AnnotatedString(lyrics).dimAfter(style.revealedChars, style.textColor.copy(alpha = style.textColor.alpha * 0.35f)),
+            AnnotatedString(lyrics).revealed(style),
             style = textStyle.copy(fontSize = size.sp, lineHeight = (size * 1.25f).sp),
             constraints = Constraints(minWidth = textWidth.toInt(), maxWidth = textWidth.toInt()),
             density = density,

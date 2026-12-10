@@ -159,7 +159,7 @@ internal fun renderGlassLyricsPoster(
 
     fun measureText(fontSize: Float) =
         textMeasurer.measure(
-            AnnotatedString(text).dimAfter(style.revealedChars, style.textColor.copy(alpha = style.textColor.alpha * 0.35f)),
+            AnnotatedString(text).revealed(style),
             style =
                 TextStyle(
                     color = style.textColor,
