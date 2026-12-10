@@ -17,6 +17,7 @@ import androidx.core.net.toUri
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.inspector.MediaExtractorCompat
+import com.metrolist.shared.ui.components.lyrics.LyricsVideoOutcome
 import com.metrolist.shared.ui.components.lyrics.LyricsVideoRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -34,13 +35,14 @@ suspend fun shareLyricsVideo(
     request: LyricsVideoRequest,
     chooserTitle: String,
     audioUri: String? = null,
-): Boolean {
+): LyricsVideoOutcome {
+    var withAudio = false
     val uri =
         withContext(Dispatchers.Default) {
             val directory = File(context.cacheDir, "images").apply { mkdirs() }
             val file = File.createTempFile("lyrics_", ".mp4", directory)
             try {
-                encodeVideo(context, request, file, audioUri)
+                withAudio = encodeVideo(context, request, file, audioUri)
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             } catch (e: Exception) {
                 file.delete()
@@ -55,7 +57,7 @@ suspend fun shareLyricsVideo(
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     context.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    return true
+    return if (withAudio) LyricsVideoOutcome.SHARED else LyricsVideoOutcome.SHARED_WITHOUT_AUDIO
 }
 
 private const val TIMEOUT_US = 10_000L
@@ -65,7 +67,7 @@ private suspend fun encodeVideo(
     request: LyricsVideoRequest,
     output: File,
     audioUri: String?,
-) {
+): Boolean {
     val width = request.width
     val height = request.height
     val format =
@@ -145,9 +147,11 @@ private suspend fun encodeVideo(
         }
         codec.queueInputBuffer(endIndex, 0, 0, totalFrames * 1000L * 1000L / request.frameRate, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
         drain(true)
-        if (audio != null && audioTrackIndex >= 0) {
+        val withAudio = audio != null && audioTrackIndex >= 0
+        if (audio != null && withAudio) {
             writeAudio(audio.extractor, muxer, audioTrackIndex, request.audioStartMs, request.durationMs)
         }
+        return withAudio
     } finally {
         audio?.extractor?.release()
         runCatching { codec.stop() }

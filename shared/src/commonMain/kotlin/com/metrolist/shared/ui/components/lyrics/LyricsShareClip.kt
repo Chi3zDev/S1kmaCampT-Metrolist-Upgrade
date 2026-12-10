@@ -79,6 +79,9 @@ class LyricsShareSelection internal constructor(
     val clip: LyricsShareClip,
 )
 
+/** Whether the shared video carries the song's audio. */
+enum class LyricsVideoOutcome { SHARED, SHARED_WITHOUT_AUDIO }
+
 /** Everything a platform needs to encode the lyrics as a silent video, frame by frame. */
 class LyricsVideoRequest(
     val width: Int,

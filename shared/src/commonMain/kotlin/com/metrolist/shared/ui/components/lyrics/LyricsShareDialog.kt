@@ -110,6 +110,7 @@ import com.metrolist.shared.generated.resources.lyrics_tab_background
 import com.metrolist.shared.generated.resources.lyrics_tab_format
 import com.metrolist.shared.generated.resources.lyrics_tab_style
 import com.metrolist.shared.generated.resources.lyrics_tab_text
+import com.metrolist.shared.generated.resources.lyrics_video_no_audio
 import com.metrolist.shared.generated.resources.lyrics_video_start
 import com.metrolist.shared.generated.resources.lyrics_video_start_earlier
 import com.metrolist.shared.generated.resources.lyrics_video_start_later
@@ -166,12 +167,13 @@ fun LyricsShareDialog(
     isLocal: Boolean = false,
     songDurationMs: Long? = null,
     clip: LyricsShareClip? = null,
-    onExportVideo: (suspend (LyricsVideoRequest) -> Boolean)? = null,
+    onExportVideo: (suspend (LyricsVideoRequest) -> LyricsVideoOutcome)? = null,
     onExport: suspend (ImageBitmap) -> Boolean,
     onShareText: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var startShiftMs by remember(songId) { mutableStateOf(0L) }
+    var silentNotice by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(LyricsShareTab.STYLE) }
     var requestedFormat by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
     var busy by remember { mutableStateOf(false) }
@@ -674,6 +676,7 @@ fun LyricsShareDialog(
                         LazyListScrollbar(scrollState, Modifier.align(Alignment.CenterEnd))
                     }
                     if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
+                    if (silentNotice) Text(stringResource(Res.string.lyrics_video_no_audio))
                     if (busy) LoadingIndicator(Modifier.size(24.dp))
                     FlowRow(
                         Modifier.fillMaxWidth(),
@@ -697,6 +700,7 @@ fun LyricsShareDialog(
                                 onClick = {
                                     busy = true
                                     failed = false
+                                    silentNotice = false
                                     scope.launch {
                                         try {
                                             val videoWidth = if (format == LyricsPosterFormat.LANDSCAPE) 1280 else 720
@@ -753,7 +757,7 @@ fun LyricsShareDialog(
                                                         }
                                                     }
                                                 }
-                                            if (onExportVideo(request)) onDismiss()
+                                            if (onExportVideo(request) == LyricsVideoOutcome.SHARED) onDismiss() else silentNotice = true
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (_: Exception) {

@@ -5786,4 +5786,5 @@
     <string name="lyrics_tab_background">Background</string>
     <string name="lyrics_tab_text">Text</string>
     <string name="lyrics_tab_format">Format</string>
+    <string name="lyrics_video_no_audio">The video has no sound: the song is not saved on this device or its format is not supported.</string>
 </resources>
