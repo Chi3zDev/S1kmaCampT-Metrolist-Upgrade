@@ -2711,4 +2711,5 @@
     <string name="lyrics_tab_background">Latar</string>
     <string name="lyrics_tab_text">Teks</string>
     <string name="lyrics_tab_format">Format</string>
+    <string name="lyrics_video_no_audio">Video dibuat tanpa suara: lagu belum tersimpan di perangkat atau formatnya tidak didukung.</string>
 </resources>
