@@ -348,7 +348,7 @@ class Settings(
         ) {
             return
         }
-        androidActiveFontId = "nunito_extrabold"
+        androidActiveFontId = "plus_jakarta_sans_bold"
     }
 
     /** Apply fork defaults only on a fresh Android install and only for absent keys. */

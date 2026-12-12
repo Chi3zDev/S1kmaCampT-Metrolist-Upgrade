@@ -81,6 +81,7 @@ import com.metrolist.shared.generated.resources.about_glasmio_credit
 import com.metrolist.shared.generated.resources.about_liquid_glass_android_credit
 import com.metrolist.shared.generated.resources.about_nunito_credit
 import com.metrolist.shared.generated.resources.about_play_favorite_song
+import com.metrolist.shared.generated.resources.about_plus_jakarta_sans_credit
 import com.metrolist.shared.generated.resources.about_upgrade_candidate_five
 import com.metrolist.shared.generated.resources.about_upgrade_candidate_four
 import com.metrolist.shared.generated.resources.about_upgrade_candidate_six
@@ -347,6 +348,12 @@ fun AboutScreen(
             )
 
             if (upgradeNumber != null) {
+                Text(
+                    text = stringResource(Res.string.about_plus_jakarta_sans_credit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = colorScheme.onSurfaceVariant,
+                )
                 Text(
                     text = stringResource(Res.string.about_nunito_credit),
                     style = MaterialTheme.typography.bodyMedium,

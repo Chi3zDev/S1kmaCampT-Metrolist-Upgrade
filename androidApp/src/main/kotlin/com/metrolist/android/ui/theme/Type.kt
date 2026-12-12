@@ -61,6 +61,10 @@ private fun resolveFontFamily(
     activeFontId: String,
 ): FontFamily {
     when (activeFontId) {
+        QuickFontManager.PLUS_JAKARTA_SANS_BOLD_ID -> {
+            return FontFamily(Font(R.font.plus_jakarta_sans_bold, weight = FontWeight.Bold))
+        }
+
         QuickFontManager.NUNITO_EXTRABOLD_ID -> {
             return FontFamily(Font(R.font.nunito_extrabold, weight = FontWeight.ExtraBold))
         }
