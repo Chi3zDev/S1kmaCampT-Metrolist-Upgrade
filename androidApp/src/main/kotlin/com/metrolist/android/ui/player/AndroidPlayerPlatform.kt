@@ -51,8 +51,8 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.glass.rememberQweGlassAvailable
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
+import com.metrolist.android.utils.exportLyricsVideo
 import com.metrolist.android.utils.shareImage
-import com.metrolist.android.utils.shareLyricsVideo
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.lyrics.LyricsUtils
@@ -387,7 +387,9 @@ class AndroidPlayerPlatform(
                 isLocal = song.isLocal,
                 songDurationMs = song.duration?.takeIf { it > 0L },
                 onExport = { shareImage(context, it, storyTitle) },
-                onExportVideo = { shareLyricsVideo(context, it, storyTitle, audioCacheManager.cachedAudioUri(song.id)) },
+                onExportVideo = { request, destination ->
+                    exportLyricsVideo(context, request, destination, storyTitle, audioCacheManager.cachedAudioUri(song.id))
+                },
                 onShareText = { content ->
                     context.startActivity(
                         Intent.createChooser(

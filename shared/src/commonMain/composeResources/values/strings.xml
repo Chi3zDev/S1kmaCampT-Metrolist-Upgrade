@@ -5784,6 +5784,10 @@
     <string name="lyrics_poster_focus">Focus</string>
     <string name="lyrics_share_landscape_image">Landscape (16:9)</string>
     <string name="lyrics_poster_player">Player</string>
+    <string name="lyrics_video_choose">What do you want to do with the video?</string>
+    <string name="lyrics_video_save_gallery">Save to gallery</string>
+    <string name="lyrics_video_share">Share</string>
+    <string name="lyrics_video_saved">Video saved to your gallery.</string>
     <string name="lyrics_share_as_video">Share as video</string>
     <string name="lyrics_video_start">Start</string>
     <string name="lyrics_video_start_earlier">−0.5 s</string>

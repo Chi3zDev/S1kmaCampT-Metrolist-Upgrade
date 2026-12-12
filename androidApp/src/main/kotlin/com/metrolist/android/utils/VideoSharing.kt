@@ -1,6 +1,7 @@
 package com.metrolist.android.utils
 
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -9,7 +10,10 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import android.media.MediaScannerConnection
 import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
@@ -17,6 +21,7 @@ import androidx.core.net.toUri
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.inspector.MediaExtractorCompat
+import com.metrolist.shared.ui.components.lyrics.LyricsVideoDestination
 import com.metrolist.shared.ui.components.lyrics.LyricsVideoOutcome
 import com.metrolist.shared.ui.components.lyrics.LyricsVideoRequest
 import kotlinx.coroutines.Dispatchers
@@ -27,28 +32,39 @@ import java.io.File
 import java.nio.ByteBuffer
 
 /**
- * Encodes the frames as an H.264 MP4 in the cache directory and opens the share sheet for it. The song's audio from
- * [LyricsVideoRequest.audioStartMs] is added when [audioUri] can be read and its format fits an MP4; otherwise the video is silent.
+ * Encodes the frames as an H.264 MP4 in the cache directory, then either opens the share sheet for it or saves it to the
+ * gallery. The song's audio from [LyricsVideoRequest.audioStartMs] is added when [audioUri] can be read and its format fits
+ * an MP4; otherwise the video is silent.
  */
-suspend fun shareLyricsVideo(
+suspend fun exportLyricsVideo(
     context: Context,
     request: LyricsVideoRequest,
+    destination: LyricsVideoDestination,
     chooserTitle: String,
     audioUri: String? = null,
 ): LyricsVideoOutcome {
     var withAudio = false
-    val uri =
+    val file =
         withContext(Dispatchers.Default) {
             val directory = File(context.cacheDir, "images").apply { mkdirs() }
             val file = File.createTempFile("lyrics_", ".mp4", directory)
             try {
                 withAudio = encodeVideo(context, request, file, audioUri)
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                file
             } catch (e: Exception) {
                 file.delete()
                 throw e
             }
         }
+    if (destination == LyricsVideoDestination.GALLERY) {
+        try {
+            withContext(Dispatchers.IO) { saveVideoToGallery(context, file) }
+        } finally {
+            file.delete()
+        }
+        return if (withAudio) LyricsVideoOutcome.SAVED else LyricsVideoOutcome.SAVED_WITHOUT_AUDIO
+    }
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent =
         Intent(Intent.ACTION_SEND).apply {
             type = "video/mp4"
@@ -58,6 +74,38 @@ suspend fun shareLyricsVideo(
         }
     context.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     return if (withAudio) LyricsVideoOutcome.SHARED else LyricsVideoOutcome.SHARED_WITHOUT_AUDIO
+}
+
+/** Copies [source] into the shared Movies collection so it shows up in the gallery. */
+private fun saveVideoToGallery(
+    context: Context,
+    source: File,
+) {
+    val name = "Metrolist_lyrics_${System.currentTimeMillis()}.mp4"
+    val resolver = context.contentResolver
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val values =
+            ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/Metrolist")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+        val target = checkNotNull(resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)) { "Could not create the gallery entry" }
+        try {
+            checkNotNull(resolver.openOutputStream(target)).use { out -> source.inputStream().use { it.copyTo(out) } }
+            resolver.update(target, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
+        } catch (e: Exception) {
+            resolver.delete(target, null, null)
+            throw e
+        }
+    } else {
+        // Before Android 10 the file is written to the public Movies folder, which needs the legacy storage permission.
+        val directory = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "Metrolist").apply { mkdirs() }
+        val target = File(directory, name)
+        source.copyTo(target, overwrite = true)
+        MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf("video/mp4"), null)
+    }
 }
 
 private const val TIMEOUT_US = 10_000L

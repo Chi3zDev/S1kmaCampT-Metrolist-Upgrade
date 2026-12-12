@@ -16,21 +16,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -70,7 +71,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_font_nunito_bold
 import com.metrolist.shared.generated.resources.app_font_nunito_extrabold
 import com.metrolist.shared.generated.resources.app_name
-import com.metrolist.shared.generated.resources.background_color
+import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.blurred_artwork
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.customize_colors
@@ -110,7 +111,11 @@ import com.metrolist.shared.generated.resources.lyrics_tab_background
 import com.metrolist.shared.generated.resources.lyrics_tab_format
 import com.metrolist.shared.generated.resources.lyrics_tab_style
 import com.metrolist.shared.generated.resources.lyrics_tab_text
+import com.metrolist.shared.generated.resources.lyrics_video_choose
 import com.metrolist.shared.generated.resources.lyrics_video_no_audio
+import com.metrolist.shared.generated.resources.lyrics_video_save_gallery
+import com.metrolist.shared.generated.resources.lyrics_video_saved
+import com.metrolist.shared.generated.resources.lyrics_video_share
 import com.metrolist.shared.generated.resources.lyrics_video_start
 import com.metrolist.shared.generated.resources.lyrics_video_start_earlier
 import com.metrolist.shared.generated.resources.lyrics_video_start_later
@@ -119,11 +124,9 @@ import com.metrolist.shared.generated.resources.nunito_poster_bold
 import com.metrolist.shared.generated.resources.nunito_poster_extrabold
 import com.metrolist.shared.generated.resources.player_background_style
 import com.metrolist.shared.generated.resources.preview
-import com.metrolist.shared.generated.resources.secondary_text_color
 import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.share_as_text
-import com.metrolist.shared.generated.resources.text_color
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.Dialog
@@ -131,17 +134,16 @@ import com.metrolist.shared.ui.components.LazyListScrollbar
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import com.metrolist.shared.ui.components.LiquidGlassCompactButton
 import com.metrolist.shared.ui.components.LiquidGlassDropdownMenu
+import com.metrolist.shared.ui.components.LiquidGlassIconButton
 import com.metrolist.shared.ui.components.LiquidGlassSliderContainer
-import com.metrolist.shared.ui.components.LiquidGlassSurface
 import com.metrolist.shared.ui.components.LiquidGlassTextButton
-import com.metrolist.shared.ui.components.glassCardBorder
-import com.metrolist.shared.ui.components.glassCardColor
-import com.metrolist.shared.ui.components.liquidGlassBackdropReady
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.utils.ShareUrls
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -153,7 +155,6 @@ import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 @Composable
 fun LyricsShareDialog(
@@ -167,13 +168,15 @@ fun LyricsShareDialog(
     isLocal: Boolean = false,
     songDurationMs: Long? = null,
     clip: LyricsShareClip? = null,
-    onExportVideo: (suspend (LyricsVideoRequest) -> LyricsVideoOutcome)? = null,
+    onExportVideo: (suspend (LyricsVideoRequest, LyricsVideoDestination) -> LyricsVideoOutcome)? = null,
     onExport: suspend (ImageBitmap) -> Boolean,
     onShareText: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var startShiftMs by remember(songId) { mutableStateOf(0L) }
     var silentNotice by remember { mutableStateOf(false) }
+    var savedNotice by remember { mutableStateOf(false) }
+    var videoChoice by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(LyricsShareTab.STYLE) }
     var requestedFormat by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
     var busy by remember { mutableStateOf(false) }
@@ -379,40 +382,28 @@ fun LyricsShareDialog(
     val scrollState = rememberLazyListState()
     Dialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !busy, dismissOnClickOutside = !busy),
+        properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !busy, dismissOnClickOutside = false),
     ) {
-        val glass = liquidGlassBackdropReady()
-        LiquidGlassSurface(
-            radius = 24.dp,
-            enabled = glass,
-            modifier =
-                Modifier
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-                    .widthIn(max = 560.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = 880.dp)
-                    .fillMaxHeight(0.9f),
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.surface,
         ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(24.dp),
-                color =
-                    if (glass) {
-                        glassCardColor(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    } else if (useStoryLayout) {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                border = if (glass) glassCardBorder() else null,
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(if (useStoryLayout) Res.string.lyrics_share_story_style else Res.string.customize_colors),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
+            run {
+                Column(
+                    Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        LiquidGlassIconButton(onClick = onDismiss, enabled = !busy) {
+                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
+                        }
+                        Text(
+                            stringResource(if (useStoryLayout) Res.string.lyrics_share_story_style else Res.string.customize_colors),
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                    }
                     // The preview stays in view while the options below scroll.
-                    Box(Modifier.fillMaxWidth().height(if (useStoryLayout) 260.dp else 220.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxWidth().weight(1.1f), contentAlignment = Alignment.Center) {
                         Box(
                             Modifier
                                 .fillMaxHeight()
@@ -675,30 +666,12 @@ fun LyricsShareDialog(
                         }
                         LazyListScrollbar(scrollState, Modifier.align(Alignment.CenterEnd))
                     }
-                    if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
-                    if (silentNotice) Text(stringResource(Res.string.lyrics_video_no_audio))
-                    if (busy) LoadingIndicator(Modifier.size(24.dp))
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        LiquidGlassTextButton(
-                            enabled = !busy,
-                            onClick = onDismiss,
-                        ) { Text(stringResource(Res.string.cancel)) }
-                        LiquidGlassCompactButton(
-                            enabled = !busy,
-                            onClick = {
-                                onShareText(shareText)
-                                onDismiss()
-                            },
-                        ) { Text(stringResource(Res.string.share_as_text)) }
-                        if (clip != null && onExportVideo != null && clip.isTimed) {
-                            LiquidGlassCompactButton(
-                                enabled = bitmap != null && !busy,
-                                onClick = {
-                                    busy = true
+                    fun startVideo(destination: LyricsVideoDestination) {
+                        val clip = clip ?: return
+                        val exportVideo = onExportVideo ?: return
+                        busy = true
+                                    videoChoice = false
+                                    savedNotice = false
                                     failed = false
                                     silentNotice = false
                                     scope.launch {
@@ -757,7 +730,15 @@ fun LyricsShareDialog(
                                                         }
                                                     }
                                                 }
-                                            if (onExportVideo(request) == LyricsVideoOutcome.SHARED) onDismiss() else silentNotice = true
+                                            when (exportVideo(request, destination)) {
+                                                LyricsVideoOutcome.SHARED -> onDismiss()
+                                                LyricsVideoOutcome.SHARED_WITHOUT_AUDIO -> silentNotice = true
+                                                LyricsVideoOutcome.SAVED -> savedNotice = true
+                                                LyricsVideoOutcome.SAVED_WITHOUT_AUDIO -> {
+                                                    savedNotice = true
+                                                    silentNotice = true
+                                                }
+                                            }
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (_: Exception) {
@@ -766,7 +747,42 @@ fun LyricsShareDialog(
                                             busy = false
                                         }
                                     }
-                                },
+                    }
+                    if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
+                    if (savedNotice) Text(stringResource(Res.string.lyrics_video_saved))
+                    if (videoChoice && !busy) {
+                        Text(stringResource(Res.string.lyrics_video_choose), style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LiquidGlassCompactButton(onClick = { startVideo(LyricsVideoDestination.GALLERY) }) {
+                                Text(stringResource(Res.string.lyrics_video_save_gallery))
+                            }
+                            LiquidGlassCompactButton(onClick = { startVideo(LyricsVideoDestination.SHARE) }) {
+                                Text(stringResource(Res.string.lyrics_video_share))
+                            }
+                        }
+                    }
+                    if (silentNotice) Text(stringResource(Res.string.lyrics_video_no_audio))
+                    if (busy) LoadingIndicator(Modifier.size(24.dp))
+                    FlowRow(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LiquidGlassTextButton(
+                            enabled = !busy,
+                            onClick = onDismiss,
+                        ) { Text(stringResource(Res.string.cancel)) }
+                        LiquidGlassCompactButton(
+                            enabled = !busy,
+                            onClick = {
+                                onShareText(shareText)
+                                onDismiss()
+                            },
+                        ) { Text(stringResource(Res.string.share_as_text)) }
+                        if (clip != null && onExportVideo != null && clip.isTimed) {
+                            LiquidGlassCompactButton(
+                                enabled = bitmap != null && !busy,
+                                onClick = { videoChoice = !videoChoice },
                             ) { Text(stringResource(Res.string.lyrics_share_as_video)) }
                         }
                         LiquidGlassCompactButton(
