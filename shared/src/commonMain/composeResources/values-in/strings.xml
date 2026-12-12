@@ -2622,6 +2622,11 @@
     <string name="about_upgrade_two_player_poster">Tampilan pemutar dan lirik dipoles, serta ukuran dan penyesuaian teks poster ditingkatkan.</string>
     <string name="about_upgrade_two_interface">Kaca navigasi, Profil, Tentang, dan Pengaturan diperbaiki tanpa menghapus kredit atau preferensi yang ada.</string>
     <string name="about_upgrade_candidate_two">Upgrade %1$d (kandidat 2)</string>
+    <string name="app_font_available">Font tersedia</string>
+    <string name="app_font_own">Font milikmu</string>
+    <string name="font_preview_heading">Musik untuk setiap momen</string>
+    <string name="font_preview_body">Lagu, lirik, dan playlist ditampilkan dengan font yang dipilih.</string>
+    <string name="font_preview_caption">ABC abc 0123456789</string>
     <string name="app_font_plus_jakarta_sans_bold">Plus Jakarta Sans Bold</string>
     <string name="about_plus_jakarta_sans_credit">Font: Plus Jakarta Sans oleh The Plus Jakarta Sans Project Authors (SIL OFL 1.1)</string>
     <string name="app_font_nunito_extrabold">Nunito ExtraBold</string>

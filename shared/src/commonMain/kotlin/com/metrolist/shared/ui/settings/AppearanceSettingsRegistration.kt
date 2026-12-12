@@ -911,9 +911,12 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
             icon = MetrolistIcons.Outlined.Tune,
             tone = SettingsTone.ORANGE,
         ) {
-            if (host.fontPrimaryActions.isNotEmpty()) {
-                group("fonts", stringResource(Res.string.fonts)) {
-                    host.fontPrimaryActions.forEach { item ->
+            group("fontPreview", stringResource(Res.string.preview)) {
+                custom(id = "fontPreview", title = stringResource(Res.string.preview)) { FontSettingsPreview() }
+            }
+            if (host.fontDownloadActions.isNotEmpty()) {
+                group("downloads", stringResource(Res.string.app_font_available)) {
+                    host.fontDownloadActions.forEach { item ->
                         action(
                             item.id,
                             item.title,
@@ -925,9 +928,9 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     }
                 }
             }
-            if (host.fontDownloadActions.isNotEmpty()) {
-                group("downloads", stringResource(Res.string.app_font_downloads)) {
-                    host.fontDownloadActions.forEach { item ->
+            if (host.fontPrimaryActions.isNotEmpty()) {
+                group("fonts", stringResource(Res.string.app_font_own)) {
+                    host.fontPrimaryActions.forEach { item ->
                         action(
                             item.id,
                             item.title,
