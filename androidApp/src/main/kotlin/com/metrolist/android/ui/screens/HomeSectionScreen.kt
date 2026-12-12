@@ -2,6 +2,8 @@
 
 package com.metrolist.android.ui.screens
 
+import com.metrolist.shared.ui.components.LiquidGlassTonalButton
+import com.metrolist.shared.ui.components.LiquidGlassButton
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -12,10 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -196,19 +195,18 @@ internal fun HomeSectionActions(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(
+            LiquidGlassButton(
                 onClick = onPlayAll,
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
-                shapes = ButtonDefaults.shapes(),
             ) {
                 Icon(MetrolistIcons.Default.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(Res.string.play))
             }
-            FilledTonalButton(
+            LiquidGlassTonalButton(
                 onClick = onShuffle,
                 modifier = Modifier.weight(1f).tvFocusHighlight(),
-                shapes = ButtonDefaults.shapes(),
+                fillWidth = true,
             ) {
                 Icon(MetrolistIcons.Rounded.Shuffle, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
