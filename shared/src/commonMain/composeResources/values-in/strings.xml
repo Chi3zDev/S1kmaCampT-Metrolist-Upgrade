@@ -2627,6 +2627,8 @@
     <string name="font_preview_heading">Musik untuk setiap momen</string>
     <string name="font_preview_body">Lagu, lirik, dan playlist ditampilkan dengan font yang dipilih.</string>
     <string name="font_preview_caption">ABC abc 0123456789</string>
+    <string name="app_font_plus_jakarta_sans_bold">Plus Jakarta Sans Bold</string>
+    <string name="about_plus_jakarta_sans_credit">Font: Plus Jakarta Sans oleh The Plus Jakarta Sans Project Authors (SIL OFL 1.1)</string>
     <string name="app_font_nunito_extrabold">Nunito ExtraBold</string>
     <string name="app_font_nunito_bold">Nunito Bold</string>
     <string name="about_nunito_credit">Font: Nunito oleh The Nunito Project Authors (SIL OFL 1.1)</string>

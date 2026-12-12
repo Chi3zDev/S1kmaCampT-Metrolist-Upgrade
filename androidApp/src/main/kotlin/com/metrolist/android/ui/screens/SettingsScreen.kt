@@ -86,6 +86,7 @@ import com.metrolist.shared.generated.resources.app_font_installed
 import com.metrolist.shared.generated.resources.app_font_invalid
 import com.metrolist.shared.generated.resources.app_font_nunito_bold
 import com.metrolist.shared.generated.resources.app_font_nunito_extrabold
+import com.metrolist.shared.generated.resources.app_font_plus_jakarta_sans_bold
 import com.metrolist.shared.generated.resources.app_font_reset
 import com.metrolist.shared.generated.resources.app_font_reset_confirm
 import com.metrolist.shared.generated.resources.app_font_reset_description
@@ -301,6 +302,7 @@ fun SettingsScreen(
         )
     val bundledFontActions =
         listOf(
+            QuickFontManager.PLUS_JAKARTA_SANS_BOLD_ID to stringResource(Res.string.app_font_plus_jakarta_sans_bold),
             QuickFontManager.NUNITO_EXTRABOLD_ID to stringResource(Res.string.app_font_nunito_extrabold),
             QuickFontManager.NUNITO_BOLD_ID to stringResource(Res.string.app_font_nunito_bold),
         ).map { (id, label) ->

@@ -9,7 +9,7 @@ class ForkFontDefaultsTest {
     fun freshInstallGetsBundledFontOnlyWhenNoFontWasStored() {
         val fresh = Settings(MapSettings())
         fresh.applyFreshAndroidFontDefault(true)
-        assertEquals("nunito_extrabold", fresh.androidActiveFontId)
+        assertEquals("plus_jakarta_sans_bold", fresh.androidActiveFontId)
         fresh.androidActiveFontId = "SYSTEM"
         fresh.applyFreshAndroidFontDefault(true)
         assertEquals("SYSTEM", fresh.androidActiveFontId)
