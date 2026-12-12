@@ -2709,6 +2709,8 @@
     <string name="lyrics_poster_focus">Fokus</string>
     <string name="lyrics_share_landscape_image">Lanskap (16:9)</string>
     <string name="lyrics_poster_player">Pemutar</string>
+    <string name="lyrics_mode_image">Gambar</string>
+    <string name="lyrics_mode_video">Video</string>
     <string name="lyrics_video_choose">Mau diapakan videonya?</string>
     <string name="lyrics_video_save_gallery">Simpan ke galeri</string>
     <string name="lyrics_video_share">Bagikan</string>
