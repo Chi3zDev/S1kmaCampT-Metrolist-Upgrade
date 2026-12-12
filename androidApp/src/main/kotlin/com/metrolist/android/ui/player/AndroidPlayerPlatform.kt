@@ -385,7 +385,7 @@ class AndroidPlayerPlatform(
                 exportLabel = storyTitle,
                 storyMode = true,
                 isLocal = song.isLocal,
-                songDurationMs = song.duration?.takeIf { it > 0 }?.let { it * 1000L },
+                songDurationMs = song.duration?.takeIf { it > 0L },
                 onExport = { shareImage(context, it, storyTitle) },
                 onExportVideo = { shareLyricsVideo(context, it, storyTitle, audioCacheManager.cachedAudioUri(song.id)) },
                 onShareText = { content ->
