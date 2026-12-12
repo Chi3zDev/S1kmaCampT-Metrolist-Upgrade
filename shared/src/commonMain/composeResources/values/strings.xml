@@ -5701,6 +5701,11 @@
     <string name="about_upgrade_two_player_poster">Polished player and lyrics visuals, and improved poster sizing and text fitting.</string>
     <string name="about_upgrade_two_interface">Improved navigation glass, Profile, About and Settings while retaining existing credits and preferences.</string>
     <string name="about_upgrade_candidate_two">Upgrade %1$d (candidate 2)</string>
+    <string name="app_font_available">Available fonts</string>
+    <string name="app_font_own">Your own font</string>
+    <string name="font_preview_heading">Music for every moment</string>
+    <string name="font_preview_body">Songs, lyrics and playlists are shown in the selected font.</string>
+    <string name="font_preview_caption">ABC abc 0123456789</string>
     <string name="app_font_nunito_extrabold">Nunito ExtraBold</string>
     <string name="app_font_nunito_bold">Nunito Bold</string>
     <string name="about_nunito_credit">Font: Nunito by The Nunito Project Authors (SIL OFL 1.1)</string>
