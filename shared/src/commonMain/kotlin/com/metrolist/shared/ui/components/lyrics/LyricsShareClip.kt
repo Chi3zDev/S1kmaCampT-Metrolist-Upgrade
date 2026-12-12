@@ -82,6 +82,14 @@ class LyricsShareSelection internal constructor(
 /** What happened to the video and whether it carries the song's audio. */
 enum class LyricsVideoOutcome { SHARED, SHARED_WITHOUT_AUDIO, SAVED, SAVED_WITHOUT_AUDIO }
 
+/** Plays the song from a position while the video preview runs. Pausing whatever else is playing is up to the platform. */
+interface LyricsPreviewAudio {
+    /** Starts the audio at [positionMs] and returns whether any sound is playing. */
+    suspend fun start(positionMs: Long): Boolean
+
+    fun stop()
+}
+
 /** What the person wants to do with the finished video. */
 enum class LyricsVideoDestination { SHARE, GALLERY }
 
