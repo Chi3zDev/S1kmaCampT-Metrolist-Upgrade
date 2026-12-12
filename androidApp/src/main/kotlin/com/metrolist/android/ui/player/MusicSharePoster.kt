@@ -82,7 +82,7 @@ private fun drawMusicPoster(
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     canvas.drawColor(Color.rgb(35, 37, 42))
     if (artwork != null && artwork.width > 0 && artwork.height > 0) {
-        val small = Bitmap.createScaledBitmap(artwork, 18, 18, true)
+        val small = smoothBackdrop(artwork, BACKDROP_SIDE, 8)
         canvas.drawBitmap(small, null, Rect(0, 0, 1080, 1920), paint)
         if (small !== artwork) small.recycle()
     }
@@ -91,14 +91,14 @@ private fun drawMusicPoster(
     paint.shader = null
     val cardRect = RectF(80f, 165f, 1000f, 1740f)
     if (surface != MusicShareSurface.FLAT && artwork != null && artwork.width > 0 && artwork.height > 0) {
-        val detail =
+        val radius =
             when (surface) {
-                MusicShareSurface.CLEAR -> 160
-                MusicShareSurface.BLUR -> 24
-                MusicShareSurface.FROSTED -> 10
-                MusicShareSurface.FLAT -> 18
+                MusicShareSurface.CLEAR -> 0
+                MusicShareSurface.BLUR -> 5
+                MusicShareSurface.FROSTED -> 12
+                MusicShareSurface.FLAT -> 8
             }
-        val backdrop = Bitmap.createScaledBitmap(artwork, detail, detail, true)
+        val backdrop = smoothBackdrop(artwork, if (radius == 0) CLEAR_BACKDROP_SIDE else BACKDROP_SIDE, radius)
         val clip = Path().apply { addRoundRect(cardRect, 88f, 88f, Path.Direction.CW) }
         canvas.save()
         canvas.clipPath(clip)
@@ -211,4 +211,53 @@ private fun drawMusicPoster(
     paint.color = 0xFFE8E5E6.toInt()
     canvas.drawRoundRect(RectF(230f, 1550f, 230f + 620f * volume, 1566f), 8f, 8f, paint)
     return output.asImageBitmap()
+}
+
+private const val BACKDROP_SIDE = 96
+private const val CLEAR_BACKDROP_SIDE = 256
+
+/**
+ * Downsamples in halving steps and box-blurs the result. A straight jump to a tiny bitmap aliases and
+ * shows blocks once it is stretched over the poster.
+ */
+private fun smoothBackdrop(
+    source: Bitmap,
+    side: Int,
+    radius: Int,
+): Bitmap {
+    var current = source
+    while (current.width / 2 >= side && current.height / 2 >= side) {
+        val next = Bitmap.createScaledBitmap(current, current.width / 2, current.height / 2, true)
+        if (current !== source) current.recycle()
+        current = next
+    }
+    val scaled = Bitmap.createScaledBitmap(current, side, side, true)
+    if (current !== source && current !== scaled) current.recycle()
+    if (radius == 0) return scaled
+    var pixels = IntArray(side * side).also { scaled.getPixels(it, 0, side, 0, 0, side, side) }
+    repeat(2) {
+        for (horizontal in booleanArrayOf(true, false)) {
+            val output = IntArray(pixels.size)
+            for (y in 0 until side) {
+                for (x in 0 until side) {
+                    var red = 0
+                    var green = 0
+                    var blue = 0
+                    for (offset in -radius..radius) {
+                        val sx = if (horizontal) (x + offset).coerceIn(0, side - 1) else x
+                        val sy = if (horizontal) y else (y + offset).coerceIn(0, side - 1)
+                        val color = pixels[sy * side + sx]
+                        red += color ushr 16 and 255
+                        green += color ushr 8 and 255
+                        blue += color and 255
+                    }
+                    val count = radius * 2 + 1
+                    output[y * side + x] = (255 shl 24) or ((red / count) shl 16) or ((green / count) shl 8) or (blue / count)
+                }
+            }
+            pixels = output
+        }
+    }
+    scaled.setPixels(pixels, 0, side, 0, 0, side, side)
+    return scaled
 }

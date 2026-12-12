@@ -125,22 +125,36 @@ internal fun prepareLyricsArtwork(
     image: ImageBitmap,
     blurRadius: Int = 6,
 ): Pair<List<Color>, ImageBitmap> {
-    val sample = ImageBitmap(64, 64)
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(sample), Size(64f, 64f)) {
+    val paletteSample = ImageBitmap(64, 64)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(paletteSample), Size(64f, 64f)) {
         drawRect(Color.Black)
         drawCover(image, Offset.Zero, 64f)
     }
-    val pixels = IntArray(64 * 64)
+    val palettePixels = IntArray(64 * 64)
+    paletteSample.readPixels(palettePixels)
+    val palette = lyricsArtworkPalette(palettePixels)
+
+    // The backdrop is stretched over the whole poster, so it needs far more samples than the palette
+    // does; the radius scales with the sample so the blur looks the same as before, only smoother.
+    val side = BACKDROP_SAMPLE
+    val factor = side / 64
+    val sample = ImageBitmap(side, side)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(sample), Size(side.toFloat(), side.toFloat())) {
+        drawRect(Color.Black)
+        drawCover(image, Offset.Zero, side.toFloat())
+    }
+    val pixels = IntArray(side * side)
     sample.readPixels(pixels)
-    val palette = lyricsArtworkPalette(pixels)
-    val blurred = blurLyricsArtwork(pixels, 64, 64, blurRadius.coerceIn(0, 9))
-    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(sample), Size(64f, 64f)) {
+    val blurred = blurLyricsArtwork(pixels, side, side, blurRadius.coerceIn(0, 9) * factor)
+    CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(sample), Size(side.toFloat(), side.toFloat())) {
         blurred.forEachIndexed { index, pixel ->
-            drawRect(Color(pixel), Offset((index % 64).toFloat(), (index / 64).toFloat()), Size(1f, 1f))
+            drawRect(Color(pixel), Offset((index % side).toFloat(), (index / side).toFloat()), Size(1f, 1f))
         }
     }
     return palette to sample
 }
+
+private const val BACKDROP_SAMPLE = 192
 
 internal fun renderLyricsImage(
     lyrics: String,
