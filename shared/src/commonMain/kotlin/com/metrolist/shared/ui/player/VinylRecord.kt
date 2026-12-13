@@ -228,7 +228,15 @@ internal fun VinylRecord(
         }
         Canvas(Modifier.fillMaxSize()) {
             val pivot = Offset(size.width * 0.87f, size.height * 0.12f)
-            val end = armEnd.let { Offset(it.x * size.width, it.y * size.height) }
+            // The stylus follows the record as it slides aside and grows.
+            val grown = 1f + slide.value * 0.32f
+            val end =
+                armEnd.let {
+                    Offset(
+                        size.width * (0.5f + (it.x - 0.5f) * grown) - slide.value * size.width * VINYL_DISC_SIZE_FRACTION * 0.62f,
+                        size.height * (0.5f + (it.y - 0.5f) * grown),
+                    )
+                }
             val width = size.minDimension * 0.018f
             val headStart = Offset(end.x + (pivot.x - end.x) * 0.16f, end.y + (pivot.y - end.y) * 0.16f)
             drawCircle(Color(0xFF1B1B1E), size.minDimension * 0.07f, pivot)
