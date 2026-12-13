@@ -51,6 +51,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
@@ -934,6 +935,19 @@ private fun SettingsPageList(
     }
 }
 
+private val SettingsBadgePalette =
+    listOf(
+        Color(0xFF3D8BFD),
+        Color(0xFF34C77B),
+        Color(0xFFFF8A3D),
+        Color(0xFFE5484D),
+        Color(0xFF8E6CEF),
+        Color(0xFF14B8C4),
+        Color(0xFFF2B01E),
+        Color(0xFF6B7280),
+        Color(0xFFEC4899),
+    )
+
 @Composable
 private fun SettingsRootGroup(
     group: SettingsRootGroupRegistration,
@@ -941,36 +955,93 @@ private fun SettingsRootGroup(
     customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit>,
     onPageSelected: (SettingsPageId) -> Unit,
 ) {
+    val groupShape = RoundedCornerShape(14.dp)
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = group.title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 16.dp, end = 32.dp, top = 8.dp, bottom = 12.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 12.dp, bottom = 8.dp),
         )
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             if (Settings.shared.liquidGlassTheme) {
-                LocalThemeGlassBackdrop.current?.Background(radius = 20.dp, modifier = Modifier.matchParentSize())
+                LocalThemeGlassBackdrop.current?.Background(radius = 14.dp, modifier = Modifier.matchParentSize())
             }
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                group.pages.forEachIndexed { index, pageId ->
+            Column(modifier = Modifier.fillMaxWidth().clip(groupShape)) {
+                val pages = group.pages.filter { registry[it] != null }
+                pages.forEachIndexed { index, pageId ->
                     registry[pageId]?.let { page ->
-                        SettingsNavigationRow(
+                        SettingsRootRow(
                             title = page.title,
-                            subtitle = page.subtitle,
                             icon = page.icon,
                             customIcon = customPageIcons[pageId],
-                            first = index == 0,
-                            last = index == group.pages.lastIndex,
+                            badgeColor = SettingsBadgePalette[pageId.name.hashCode().absoluteValue % SettingsBadgePalette.size],
+                            showDivider = index != pages.lastIndex,
                             onClick = { onPageSelected(pageId) },
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SettingsRootRow(
+    title: String,
+    icon: ImageVector,
+    customIcon: (@Composable (Color) -> Unit)?,
+    badgeColor: Color,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val rowColor = if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
+    val containerColor by animateColorAsState(
+        if (Settings.shared.liquidGlassTheme) glassCardColor(rowColor) else rowColor,
+        label = "settingsRootRow",
+    )
+    Column(Modifier.fillMaxWidth().background(containerColor)) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .clickable(interactionSource = interactionSource, indication = ripple(), onClick = onClick)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (customIcon != null) {
+                    customIcon(Color.White)
+                } else {
+                    Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Text(
+                title,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(12.dp))
+            Icon(
+                MetrolistIcons.Outlined.ChevronRight,
+                null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        if (showDivider) {
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 62.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
         }
     }
 }
