@@ -18,8 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -53,8 +51,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.math.exp
 import kotlin.time.TimeSource
 
 /** Normalized arm contact point moves from the outer grooves toward the label. */
@@ -66,19 +62,6 @@ internal fun vinylArmContact(progress: Float): Offset {
 internal const val VINYL_PLAYING_DEGREES_PER_SECOND = 65f
 internal const val VINYL_DISC_SIZE_FRACTION = 0.78f
 internal const val VINYL_LABEL_SIZE_FRACTION = 0.58f
-
-/** Largest sideways shift of the record, as a fraction of the deck width. */
-internal const val VINYL_MAX_SHIFT_FRACTION = 0.2f
-
-/** Drag resistance: follows the finger at first and stiffens toward [maxShift]. */
-internal fun vinylShift(
-    rawDrag: Float,
-    maxShift: Float,
-): Float {
-    if (maxShift <= 0f || !rawDrag.isFinite()) return 0f
-    val resisted = maxShift * (1f - exp(-abs(rawDrag) / maxShift))
-    return if (rawDrag < 0f) -resisted else resisted
-}
 
 internal fun vinylArmTarget(
     progress: Float,
@@ -98,10 +81,9 @@ internal fun VinylRecord(
     val velocity = remember { mutableFloatStateOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val scope = rememberCoroutineScope()
-    val shift = remember { Animatable(0f) }
-    var rawDrag by remember { mutableFloatStateOf(0f) }
-    var dragging by remember { mutableStateOf(false) }
-    val spinning = isPlaying && !dragging
+    // 0 = record centred on the deck, 1 = record slid to the left side and enlarged.
+    val slide = remember { Animatable(0f) }
+    val spinning = isPlaying
     val visibility = LocalVisualWorkActive.current
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
     LaunchedEffect(spinning, visible, motionScale, lifecycle, visibility) {
@@ -139,7 +121,7 @@ internal fun VinylRecord(
     )
 
     Box(modifier.fillMaxWidth().aspectRatio(1f), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - slide.value }) {
             val corner = size.minDimension * 0.075f
             val plate = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(corner))) }
             drawRoundRect(
@@ -169,34 +151,30 @@ internal fun VinylRecord(
             Modifier
                 .fillMaxSize(VINYL_DISC_SIZE_FRACTION)
                 .pointerInput(Unit) {
-                    val maxShift = size.width * VINYL_MAX_SHIFT_FRACTION / VINYL_DISC_SIZE_FRACTION
+                    val range = size.width * 0.6f
                     detectHorizontalDragGestures(
-                        onDragStart = {
-                            dragging = true
-                            rawDrag = 0f
-                        },
                         onDragEnd = {
-                            dragging = false
                             scope.launch {
-                                shift.animateTo(
-                                    0f,
-                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                                slide.animateTo(
+                                    if (slide.value > 0.5f) 1f else 0f,
+                                    spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow),
                                 )
                             }
                         },
                         onDragCancel = {
-                            dragging = false
-                            scope.launch { shift.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                            scope.launch { slide.animateTo(if (slide.value > 0.5f) 1f else 0f, spring(stiffness = Spring.StiffnessMedium)) }
                         },
                     ) { change, delta ->
                         change.consume()
-                        rawDrag += delta
-                        scope.launch { shift.snapTo(vinylShift(rawDrag, maxShift)) }
+                        scope.launch { slide.snapTo((slide.value - delta / range).coerceIn(0f, 1f)) }
                     }
                 }.graphicsLayer {
-                    translationX = shift.value
-                    // The record rolls slightly with the shift, so it reads as sliding on the deck.
-                    rotationZ = angle.floatValue + shift.value / size.width * 40f
+                    // Slides toward the left edge while growing, like pulling the record out of the deck.
+                    val grown = 1f + slide.value * 0.32f
+                    translationX = -slide.value * size.width * 0.62f
+                    scaleX = grown
+                    scaleY = grown
+                    rotationZ = angle.floatValue
                 },
             contentAlignment = Alignment.Center,
         ) {
