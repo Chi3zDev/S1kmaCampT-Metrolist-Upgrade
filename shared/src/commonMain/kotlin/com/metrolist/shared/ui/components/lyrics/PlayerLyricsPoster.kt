@@ -57,19 +57,20 @@ internal fun renderPlayerLyricsPoster(
     val density = Density(scale, fontScale = 1f)
     val contentScale = style.contentScale.coerceIn(0.6f, 1.35f)
     val height = 340f * aspect
-    val cardWidth = 340f * 0.78f * contentScale.coerceAtMost(1.1f)
+    val cardWidth = 340f * 0.9f * contentScale.coerceAtMost(1.05f)
     val cardLeft = (340f - cardWidth) / 2f
     val inner = 16f * contentScale
     val textWidth = ((cardWidth - 2f * inner) * scale).coerceAtLeast(1f)
     val artSide = if (artwork != null) minOf(cardWidth - 2f * inner, height * 0.34f) else 0f
     val titleHeight = 20f * contentScale
     val artistHeight = 16f * contentScale
-    val controlsHeight = 28f * contentScale
+    val controlsHeight = 34f * contentScale
+    val volumeHeight = 22f * contentScale
     val gap = 10f * contentScale
     val showProgress = style.songPositionMs != null && (style.songDurationMs ?: 0L) > 0L
     val progressHeight = if (showProgress) 22f * contentScale else 0f
     val fixed =
-        inner + (if (artwork != null) artSide + gap else 0f) + titleHeight + artistHeight + gap + gap + progressHeight + controlsHeight + inner
+        inner + (if (artwork != null) artSide + gap else 0f) + titleHeight + artistHeight + gap + gap + progressHeight + controlsHeight + volumeHeight + inner
     val lyricsMax = ((height * 0.92f - fixed) * scale).coerceAtLeast(40f * scale)
     val textStyle =
         TextStyle(
@@ -117,9 +118,9 @@ internal fun renderPlayerLyricsPoster(
             }
 
             val light = style.textColor.luminance() < 0.5f
-            val card = RoundRect(cardLeft * scale, cardTop * scale, (cardLeft + cardWidth) * scale, (cardTop + cardHeight) * scale, CornerRadius(26f * scale))
+            val card = RoundRect(cardLeft * scale, cardTop * scale, (cardLeft + cardWidth) * scale, (cardTop + cardHeight) * scale, CornerRadius(34f * scale))
             val cardPath = Path().apply { addRoundRect(card) }
-            drawPath(cardPath, if (light) Color.Black.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.14f))
+            drawPath(cardPath, if (light) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.38f))
             drawPath(cardPath, style.textColor.copy(alpha = 0.18f), style = Stroke(scale))
 
             fun label(
@@ -149,9 +150,9 @@ internal fun renderPlayerLyricsPoster(
                 clipPath(clip) { drawCover(it, topLeft, side) }
                 y += artSide + gap
             }
-            label(title, y, 15f * contentScale, style.textColor)
+            label(title, y, 17f * contentScale, style.textColor)
             y += titleHeight
-            label(artist, y, 12f * contentScale, style.secondaryColor)
+            label(artist, y, 14f * contentScale, style.secondaryColor)
             y += artistHeight + gap
 
             val textLeft = (cardLeft + inner) * scale
@@ -167,7 +168,7 @@ internal fun renderPlayerLyricsPoster(
                 val trackLeft = (cardLeft + inner) * scale
                 val trackWidth = (cardWidth - 2f * inner) * scale
                 val trackTop = (y + 3f * contentScale) * scale
-                val trackHeight = 3f * contentScale * scale
+                val trackHeight = 4f * contentScale * scale
                 drawRoundRect(style.textColor.copy(alpha = 0.25f), Offset(trackLeft, trackTop), Size(trackWidth, trackHeight), CornerRadius(trackHeight / 2f))
                 drawRoundRect(
                     style.textColor,
@@ -190,7 +191,7 @@ internal fun renderPlayerLyricsPoster(
             // Decorative transport controls, centered in the card.
             val centerX = (cardLeft + cardWidth / 2f) * scale
             val centerY = (y + controlsHeight / 2f) * scale
-            val unit = 7f * contentScale * scale
+            val unit = 8f * contentScale * scale
 
             fun triangle(
                 cx: Float,
@@ -199,28 +200,72 @@ internal fun renderPlayerLyricsPoster(
                 val d = if (right) 1f else -1f
                 val path =
                     Path().apply {
-                        moveTo(cx - unit * d, centerY - unit)
-                        lineTo(cx + unit * d, centerY)
-                        lineTo(cx - unit * d, centerY + unit)
+                        moveTo(cx - unit * 0.9f * d, centerY - unit)
+                        lineTo(cx + unit * 0.9f * d, centerY)
+                        lineTo(cx - unit * 0.9f * d, centerY + unit)
                         close()
                     }
                 drawPath(path, style.secondaryColor)
             }
-            triangle(centerX - 4.5f * unit, false)
-            triangle(centerX + 4.5f * unit, true)
-            val barWidth = unit * 0.55f
+            // Rewind and fast-forward are drawn as double triangles, like the iOS media card.
+            triangle(centerX - 7.2f * unit, false)
+            triangle(centerX - 5.4f * unit, false)
+            triangle(centerX + 5.4f * unit, true)
+            triangle(centerX + 7.2f * unit, true)
+            val barWidth = unit * 0.7f
             drawRoundRect(
                 style.textColor,
-                Offset(centerX - unit * 0.9f, centerY - unit * 1.1f),
-                Size(barWidth, unit * 2.2f),
+                Offset(centerX - unit * 1.05f, centerY - unit * 1.5f),
+                Size(barWidth, unit * 3f),
                 CornerRadius(barWidth / 2f),
             )
             drawRoundRect(
                 style.textColor,
-                Offset(centerX + unit * 0.35f, centerY - unit * 1.1f),
-                Size(barWidth, unit * 2.2f),
+                Offset(centerX + unit * 0.35f, centerY - unit * 1.5f),
+                Size(barWidth, unit * 3f),
                 CornerRadius(barWidth / 2f),
             )
+            y += controlsHeight
+
+            // Decorative volume row: a quieter and a louder speaker around a short track.
+            val volumeLeft = (cardLeft + inner) * scale
+            val volumeWidth = (cardWidth - 2f * inner) * scale
+            val volumeY = (y + volumeHeight / 2f) * scale
+            val speaker = 3.2f * contentScale * scale
+            val volumeTrackLeft = volumeLeft + speaker * 4f
+            val volumeTrackWidth = volumeWidth - speaker * 8f
+            val volumeTrackHeight = 3f * contentScale * scale
+            drawRoundRect(
+                style.textColor.copy(alpha = 0.25f),
+                Offset(volumeTrackLeft, volumeY - volumeTrackHeight / 2f),
+                Size(volumeTrackWidth, volumeTrackHeight),
+                CornerRadius(volumeTrackHeight / 2f),
+            )
+            drawRoundRect(
+                style.secondaryColor,
+                Offset(volumeTrackLeft, volumeY - volumeTrackHeight / 2f),
+                Size(volumeTrackWidth * 0.35f, volumeTrackHeight),
+                CornerRadius(volumeTrackHeight / 2f),
+            )
+
+            fun speakerIcon(
+                left: Float,
+                size: Float,
+            ) {
+                val path =
+                    Path().apply {
+                        moveTo(left, volumeY - size * 0.45f)
+                        lineTo(left + size * 0.7f, volumeY - size * 0.45f)
+                        lineTo(left + size * 1.5f, volumeY - size * 1.1f)
+                        lineTo(left + size * 1.5f, volumeY + size * 1.1f)
+                        lineTo(left + size * 0.7f, volumeY + size * 0.45f)
+                        lineTo(left, volumeY + size * 0.45f)
+                        close()
+                    }
+                drawPath(path, style.secondaryColor)
+            }
+            speakerIcon(volumeLeft, speaker)
+            speakerIcon(volumeLeft + volumeWidth - speaker * 1.6f, speaker * 1.1f)
         }
     }
     return bitmap
