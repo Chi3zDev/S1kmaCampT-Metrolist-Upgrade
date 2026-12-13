@@ -206,6 +206,7 @@ import com.metrolist.shared.ui.components.BottomSheetState
 import com.metrolist.shared.ui.components.COLLAPSED_ANCHOR
 import com.metrolist.shared.ui.components.CrossfadeArtwork
 import com.metrolist.shared.ui.components.EXPANDED_ANCHOR
+import com.metrolist.shared.ui.components.IosPlayerControls
 import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalPlayerArtworkPrefetchUrls
@@ -2099,7 +2100,7 @@ fun PlayerScreen(
                                             exit = shrinkHorizontally(clip = false) + fadeOut(),
                                         ) {
                                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                                if (usesFullscreenThumbnail) {
+                                                if (usesFullscreenThumbnail || playerType == PlayerType.GLASS_CARD) {
                                                     CrossfadeArtwork(
                                                         animate =
                                                             LocalPlayerBackgroundAnimating.current &&
@@ -2451,7 +2452,26 @@ fun PlayerScreen(
                                                     )
                                                 }
 
-                                                PlayerType.VINTAGE, PlayerType.VINYL, PlayerType.GLASS_CARD -> {
+                                                PlayerType.GLASS_CARD -> {
+                                                    IosPlayerControls(
+                                                        isPlaying = isPlaying,
+                                                        isLoading = isPlaybackLoading && contentActive,
+                                                        showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
+                                                        onSkipPrevious = {
+                                                            hapticManager.perform(HapticEvent.PRESS)
+                                                            viewModel.previous()
+                                                        },
+                                                        onTogglePlay = viewModel::togglePlayPause,
+                                                        onSkipNext = {
+                                                            hapticManager.perform(HapticEvent.PRESS)
+                                                            viewModel.next()
+                                                        },
+                                                        color = textBackgroundColor,
+                                                        playPauseFocusRequester = playPauseFocusRequester,
+                                                    )
+                                                }
+
+                                                PlayerType.VINTAGE, PlayerType.VINYL -> {
                                                     VintagePlayerControls(
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                         text = vintagePlayerControlsText(),
