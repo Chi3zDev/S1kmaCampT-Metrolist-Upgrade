@@ -309,6 +309,8 @@ fun LyricsShareDialog(
             glassTint = Settings.shared.glassTintStrength.coerceIn(0f, 100f) / 100f,
             songPositionMs = clip?.let { (it.startMs + startShiftMs).coerceAtLeast(0L) }.takeIf { songDurationMs != null },
             songDurationMs = songDurationMs,
+            deviceLabel = appName,
+            glow = currentLyricGlowStrength(),
         )
     val storyBackgroundColor = MaterialTheme.colorScheme.surface
     val storyCardColor = MaterialTheme.colorScheme.surfaceContainerHigh
