@@ -66,11 +66,12 @@ internal fun renderPlayerLyricsPoster(
     val artistHeight = 16f * contentScale
     val controlsHeight = 34f * contentScale
     val volumeHeight = 22f * contentScale
+    val pillHeight = if (style.deviceLabel != null) 32f * contentScale else 0f
     val gap = 10f * contentScale
     val showProgress = style.songPositionMs != null && (style.songDurationMs ?: 0L) > 0L
     val progressHeight = if (showProgress) 22f * contentScale else 0f
     val fixed =
-        inner + (if (artwork != null) artSide + gap else 0f) + titleHeight + artistHeight + gap + gap + progressHeight + controlsHeight + volumeHeight + inner
+        inner + (if (artwork != null) artSide + gap else 0f) + titleHeight + artistHeight + gap + gap + progressHeight + controlsHeight + volumeHeight + pillHeight + inner
     val lyricsMax = ((height * 0.92f - fixed) * scale).coerceAtLeast(40f * scale)
     val textStyle =
         TextStyle(
@@ -266,6 +267,10 @@ internal fun renderPlayerLyricsPoster(
             }
             speakerIcon(volumeLeft, speaker)
             speakerIcon(volumeLeft + volumeWidth - speaker * 1.6f, speaker * 1.1f)
+            y += volumeHeight
+            style.deviceLabel?.let {
+                drawDevicePill(style, textMeasurer, density, layoutDirection, it, (cardLeft + cardWidth / 2f) * scale, (y + 6f * contentScale) * scale, scale)
+            }
         }
     }
     return bitmap

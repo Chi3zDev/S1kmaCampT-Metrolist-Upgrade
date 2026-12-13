@@ -103,6 +103,10 @@ internal data class LyricsImageStyle(
     /** Where the lyrics are in the song, for the progress bar of the Player style. */
     val songPositionMs: Long? = null,
     val songDurationMs: Long? = null,
+    /** Small output label of the media card, such as the app name. */
+    val deviceLabel: String? = null,
+    /** Strength of the glow around the sung lyric line, 0 when the glow is off. */
+    val glow: Float = 0f,
 )
 
 internal fun DrawScope.drawCover(

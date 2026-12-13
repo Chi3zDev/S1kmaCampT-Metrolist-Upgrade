@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -41,7 +42,7 @@ import com.metrolist.shared.ui.theme.getGradientColors
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-private const val LINE_TRANSITION_MS = 450f
+private const val LINE_TRANSITION_MS = 520f
 private const val DESIGN_WIDTH = 340f
 
 /**
@@ -74,9 +75,6 @@ internal fun renderLyricsVideoFrame(
     val sinceStart = (position - lines[active].startMs).coerceAtLeast(0L)
     val progress = (sinceStart / LINE_TRANSITION_MS).coerceIn(0f, 1f)
     val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
-    // Index of the line sitting in the middle slot. It slides from the previous line to the active one.
-    val middle = if (active == 0) 0f else (active - 1) + eased
-    val firstFade = if (active == 0) eased else 1f
 
     val inner = 16f
     val cardWidth = if (landscape) DESIGN_WIDTH * 0.94f else DESIGN_WIDTH * 0.9f
@@ -84,6 +82,7 @@ internal fun renderLyricsVideoFrame(
     val titleBlock = 34f
     val progressBlock = 22f
     val controlsBlock = if (landscape) 24f else 28f
+    val pillBlock = if (landscape || style.deviceLabel == null) 0f else 30f
     val gap = if (landscape) 6f else 10f
     val cardHeight: Float
     val cardTop: Float
@@ -102,12 +101,12 @@ internal fun renderLyricsVideoFrame(
         columnLeft = cardLeft + inner
         columnWidth = cardWidth - 2f * inner
         windowHeight = (height * 0.22f).coerceIn(60f, 140f)
-        val fixed = inner + titleBlock + gap + windowHeight + gap + progressBlock + controlsBlock + inner
+        val fixed = inner + titleBlock + gap + windowHeight + gap + progressBlock + controlsBlock + pillBlock + inner
         artSide = if (artwork != null) minOf(columnWidth, height * 0.9f - fixed - gap).coerceAtLeast(40f) else 0f
         cardHeight = fixed + (if (artwork != null) artSide + gap else 0f)
         cardTop = (height - cardHeight) / 2f
     }
-    val slot = windowHeight / 3f
+    val slot = windowHeight / 2f
     val textScale = style.textScale.coerceIn(0.7f, 1.4f)
     // A wrapped line must still fit its slot, otherwise neighbouring lines overlap; wide canvases show one line per slot.
     val maxLyricLines = if (landscape) 1 else 2
@@ -181,13 +180,15 @@ internal fun renderLyricsVideoFrame(
         y += titleBlock + gap
 
         clipRect(columnLeft * scale, y * scale, (columnLeft + columnWidth) * scale, (y + windowHeight) * scale) {
-            lines.indices.forEach { index ->
-                val relative = index - middle
-                if (abs(relative) >= 2f) return@forEach
-                val distance = abs(relative).coerceAtMost(1.5f)
-                val alpha = (if (distance <= 1f) 1f - distance * 0.62f else 0.38f * (1f - (distance - 1f) * 2f)) * (if (index == active) firstFade else 1f)
-                if (alpha <= 0.01f) return@forEach
-                val factor = 1f - 0.16f * distance.coerceAtMost(1f)
+            // One line at a time: the previous line lifts away while the new one rises in, then its words light up.
+            fun drawLine(
+                index: Int,
+                alpha: Float,
+                shiftY: Float,
+                factor: Float,
+                glowing: Boolean,
+            ) {
+                if (alpha <= 0.01f) return
                 val layout =
                     textMeasurer.measure(
                         lineText(index),
@@ -198,6 +199,12 @@ internal fun renderLyricsVideoFrame(
                                 fontWeight = weight,
                                 fontFamily = fontFamily,
                                 textAlign = TextAlign.Start,
+                                shadow =
+                                    if (glowing && style.glow > 0f) {
+                                        Shadow(style.textColor.copy(alpha = 0.75f * style.glow), Offset.Zero, 12f * scale)
+                                    } else {
+                                        null
+                                    },
                             ),
                         maxLines = maxLyricLines,
                         overflow = TextOverflow.Ellipsis,
@@ -205,13 +212,15 @@ internal fun renderLyricsVideoFrame(
                         density = density,
                         layoutDirection = layoutDirection,
                     )
-                val centerY = (y + slot * (1.5f + relative)) * scale
+                val centerY = (y + windowHeight / 2f + shiftY) * scale
                 val left = columnLeft * scale
                 val top = centerY - layout.size.height * factor / 2f
                 scale(factor, pivot = Offset(left, top + layout.size.height * factor / 2f)) {
                     drawText(layout, topLeft = Offset(left, top), alpha = alpha.coerceIn(0f, 1f))
                 }
             }
+            if (active > 0 && progress < 1f) drawLine(active - 1, 1f - eased, -slot * 0.5f * eased, 1f - 0.04f * eased, false)
+            drawLine(active, eased, slot * 0.5f * (1f - eased), 0.94f + 0.06f * eased, true)
         }
         y += windowHeight + gap
 
@@ -223,6 +232,9 @@ internal fun renderLyricsVideoFrame(
         }
         y += progressBlock
         drawTransport(style, (columnLeft + columnWidth / 2f) * scale, (y + controlsBlock / 2f) * scale, if (landscape) 6f * scale else 7f * scale)
+        style.deviceLabel?.takeIf { pillBlock > 0f }?.let {
+            drawDevicePill(style, textMeasurer, density, layoutDirection, it, (columnLeft + columnWidth / 2f) * scale, (y + controlsBlock + 4f) * scale, scale)
+        }
     }
     return bitmap
 }
@@ -303,4 +315,36 @@ private fun DrawScope.drawTransport(
     val barWidth = unit * 0.7f
     drawRoundRect(style.textColor, Offset(centerX - unit * 1.05f, centerY - unit * 1.5f), Size(barWidth, unit * 3f), CornerRadius(barWidth / 2f))
     drawRoundRect(style.textColor, Offset(centerX + unit * 0.35f, centerY - unit * 1.5f), Size(barWidth, unit * 3f), CornerRadius(barWidth / 2f))
+}
+
+/** The small rounded output pill under the transport controls, as on the iOS media card. */
+internal fun DrawScope.drawDevicePill(
+    style: LyricsImageStyle,
+    textMeasurer: TextMeasurer,
+    density: Density,
+    layoutDirection: LayoutDirection,
+    label: String,
+    centerX: Float,
+    top: Float,
+    scale: Float,
+) {
+    val measured =
+        textMeasurer.measure(
+            label,
+            style = TextStyle(color = style.textColor, fontSize = 11.sp, fontWeight = FontWeight.Medium),
+            maxLines = 1,
+            density = density,
+            layoutDirection = layoutDirection,
+        )
+    val iconSize = 12f * scale
+    val padding = 12f * scale
+    val gapIcon = 6f * scale
+    val width = padding * 2f + iconSize + gapIcon + measured.size.width
+    val height = 24f * scale
+    val left = centerX - width / 2f
+    drawRoundRect(style.textColor.copy(alpha = 0.16f), Offset(left, top), Size(width, height), CornerRadius(height / 2f))
+    val iconCenter = Offset(left + padding + iconSize / 2f, top + height / 2f)
+    drawCircle(style.textColor, iconSize * 0.46f, iconCenter, style = Stroke(1.4f * scale))
+    drawCircle(style.textColor, iconSize * 0.16f, iconCenter)
+    drawText(measured, topLeft = Offset(left + padding + iconSize + gapIcon, top + (height - measured.size.height) / 2f))
 }
