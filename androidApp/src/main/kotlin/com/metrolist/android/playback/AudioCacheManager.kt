@@ -57,6 +57,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
@@ -313,6 +315,46 @@ class AudioCacheManager(
                 else -> File(entry.filePath).toUri().toString()
             }
         }
+
+    private val lyricsAudioLock = Mutex()
+
+    /**
+     * Audio the lyrics video can carry: the cached or downloaded copy of [songId] when there is one, otherwise a short-lived
+     * download of [resource] into the app cache, so a song that was only streamed still gets its sound.
+     */
+    suspend fun lyricsAudioUri(
+        songId: String,
+        resource: PlaybackResource?,
+    ): String? {
+        cachedAudioUri(songId)?.let { return it }
+        val source = resource ?: return null
+        if (source.url.startsWith("content:")) return source.url
+        if (!source.isSabr && !source.isDirectFile) return null
+        return withContext(Dispatchers.IO) {
+            lyricsAudioLock.withLock {
+                val directory = File(context.cacheDir, "lyrics-audio").apply { mkdirs() }
+                val target = File(directory, "${songId.replace(Regex("[^A-Za-z0-9._-]"), "_")}.audio")
+                if (target.length() >= MIN_AUDIO_BYTES) return@withLock target.toUri().toString()
+                directory.listFiles()?.forEach { it.delete() }
+                val partial = File(directory, "${target.name}.part")
+                try {
+                    if (source.isSabr) {
+                        downloadSabrAudio(source, partial, maxBytes = LYRICS_AUDIO_MAX_BYTES)
+                    } else {
+                        downloadSingleStream(source, partial, null, { _, _ -> }, LYRICS_AUDIO_MAX_BYTES)
+                    }
+                    if (partial.length() >= MIN_AUDIO_BYTES && partial.renameTo(target)) target.toUri().toString() else null
+                } catch (e: CancellationException) {
+                    partial.delete()
+                    throw e
+                } catch (e: Exception) {
+                    Timber.tag(TAG).w(e, "lyrics audio download failed songId=%s", songId)
+                    partial.delete()
+                    null
+                }
+            }
+        }
+    }
 
     suspend fun getCachedPlaybackResource(
         song: SongItem,
@@ -1772,6 +1814,8 @@ internal class DownloadSpaceBudget(
 }
 
 internal class InsufficientAudioStorageException : IOException("Insufficient space for audio download")
+
+private const val LYRICS_AUDIO_MAX_BYTES = 64L * 1024L * 1024L
 
 internal const val CACHED_AUDIO_PROFILE_ID = "cached-audio"
 
