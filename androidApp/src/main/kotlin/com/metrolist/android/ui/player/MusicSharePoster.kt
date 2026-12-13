@@ -82,37 +82,20 @@ private fun drawMusicPoster(
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     canvas.drawColor(Color.rgb(35, 37, 42))
     if (artwork != null && artwork.width > 0 && artwork.height > 0) {
-        val small = smoothBackdrop(artwork, BACKDROP_SIDE, 8)
+        val small = smoothBackdrop(artwork, BACKDROP_SIDE, 14)
         canvas.drawBitmap(small, null, Rect(0, 0, 1080, 1920), paint)
         if (small !== artwork) small.recycle()
     }
-    paint.shader = LinearGradient(0f, 0f, 1080f, 1920f, 0xAA000000.toInt(), 0xDD17171C.toInt(), Shader.TileMode.CLAMP)
+    paint.shader = LinearGradient(0f, 0f, 1080f, 1920f, 0x66000000.toInt(), 0x99121216.toInt(), Shader.TileMode.CLAMP)
     canvas.drawRect(0f, 0f, 1080f, 1920f, paint)
     paint.shader = null
     val cardRect = RectF(80f, 165f, 1000f, 1740f)
-    if (surface != MusicShareSurface.FLAT && artwork != null && artwork.width > 0 && artwork.height > 0) {
-        val radius =
-            when (surface) {
-                MusicShareSurface.CLEAR -> 0
-                MusicShareSurface.BLUR -> 5
-                MusicShareSurface.FROSTED -> 12
-                MusicShareSurface.FLAT -> 8
-            }
-        val backdrop = smoothBackdrop(artwork, if (radius == 0) CLEAR_BACKDROP_SIDE else BACKDROP_SIDE, radius)
-        val clip = Path().apply { addRoundRect(cardRect, 88f, 88f, Path.Direction.CW) }
-        canvas.save()
-        canvas.clipPath(clip)
-        paint.color = Color.WHITE
-        canvas.drawBitmap(backdrop, null, Rect(0, 0, 1080, 1920), paint)
-        canvas.restore()
-        if (backdrop !== artwork) backdrop.recycle()
-    }
     paint.color =
         when (surface) {
             MusicShareSurface.FLAT -> 0xD91B1B20.toInt()
-            MusicShareSurface.CLEAR -> 0x991B1B20.toInt()
-            MusicShareSurface.BLUR -> 0xB51B1B20.toInt()
-            MusicShareSurface.FROSTED -> 0xC95C5C63.toInt()
+            MusicShareSurface.CLEAR -> 0x4D000000
+            MusicShareSurface.BLUR -> 0x80121216.toInt()
+            MusicShareSurface.FROSTED -> 0x8C6B6B72.toInt()
         }
     canvas.drawRoundRect(cardRect, 88f, 88f, paint)
     if (surface != MusicShareSurface.FLAT) {
@@ -246,7 +229,6 @@ private fun drawMusicPoster(
 }
 
 private const val BACKDROP_SIDE = 96
-private const val CLEAR_BACKDROP_SIDE = 256
 
 /**
  * Downsamples in halving steps and box-blurs the result. A straight jump to a tiny bitmap aliases and
