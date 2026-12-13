@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -37,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,6 +85,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
+import kotlin.math.sin
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.time.Instant
@@ -611,6 +615,21 @@ private fun InteractiveStreakFlame(
     val scope = rememberCoroutineScope()
     val haptics = rememberMetrolistHaptics()
     val burst = remember { Animatable(0f) }
+    // Level-up: the previous flame burns out while the new one grows in with a flash and a ring.
+    val evolve = remember { Animatable(1f) }
+    var settled by remember { mutableStateOf(variant to color) }
+    var evolvingFrom by remember { mutableStateOf<Pair<Int, Color>?>(null) }
+    LaunchedEffect(variant) {
+        val last = settled
+        if (variant > last.first && animate && !extinguished) {
+            haptics.perform(HapticEvent.PRESS)
+            evolvingFrom = last
+            evolve.snapTo(0f)
+            evolve.animateTo(1f, tween(1300, easing = FastOutSlowInEasing))
+            evolvingFrom = null
+        }
+        settled = variant to color
+    }
     var touch by remember { mutableStateOf(Offset.Zero) }
     val label = stringResource(Res.string.streak_flame_interaction)
 
@@ -644,6 +663,22 @@ private fun InteractiveStreakFlame(
             trackColor = color.copy(alpha = 0.18f),
             strokeWidth = 6.dp,
         )
+        evolvingFrom?.let { (oldVariant, oldColor) ->
+            Flame(
+                oldColor,
+                animate = animate,
+                particles = true,
+                variant = oldVariant,
+                modifier =
+                    Modifier.graphicsLayer {
+                        val fade = (1f - evolve.value / 0.45f).coerceIn(0f, 1f)
+                        alpha = fade
+                        val scale = 1f + (1f - fade) * 0.2f
+                        scaleX = scale
+                        scaleY = scale
+                    },
+            )
+        }
         Flame(
             color,
             animate = animate,
@@ -652,11 +687,32 @@ private fun InteractiveStreakFlame(
             variant = variant,
             modifier =
                 Modifier.graphicsLayer {
-                    val scale = 1f + burst.value * 0.15f
+                    val grow = if (evolvingFrom == null) 1f else ((evolve.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                    alpha = grow
+                    // Slight overshoot so the new flame settles into place.
+                    val scale = (0.55f + 0.45f * grow + sin(grow * PI.toFloat()) * 0.16f) * (1f + burst.value * 0.15f)
                     scaleX = scale
                     scaleY = scale
                 },
         )
+        if (evolvingFrom != null) {
+            Canvas(Modifier.fillMaxSize()) {
+                val t = evolve.value
+                val pulse = sin(t * PI.toFloat())
+                drawCircle(
+                    Brush.radialGradient(
+                        listOf(color.copy(alpha = 0.55f * pulse), Color.Transparent),
+                        radius = size.minDimension * (0.25f + 0.35f * t),
+                    ),
+                    radius = size.minDimension * (0.25f + 0.35f * t),
+                )
+                drawCircle(
+                    color.copy(alpha = 0.8f * (1f - t)),
+                    radius = size.minDimension * (0.32f + 0.2f * t),
+                    style = Stroke(size.minDimension * 0.02f * (1f - t)),
+                )
+            }
+        }
         Canvas(Modifier.fillMaxSize()) {
             val strength = burst.value
             if (strength > 0f) {
