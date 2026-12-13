@@ -379,7 +379,7 @@ class AndroidPlayerPlatform(
             remember(song.id) {
                 LyricsPreviewPlayer(
                     context,
-                    { audioCacheManager.cachedAudioUri(song.id) },
+                    { audioCacheManager.lyricsAudioUri(song.id, playerConnection.getCurrentPlaybackResource()) },
                     {
                         val playing = playerConnection.isPlaying.value
                         if (playing) playerConnection.togglePlayPause()
@@ -403,7 +403,7 @@ class AndroidPlayerPlatform(
                 onExport = { shareImage(context, it, storyTitle) },
                 previewAudio = previewPlayer,
                 onExportVideo = { request, destination ->
-                    exportLyricsVideo(context, request, destination, storyTitle, audioCacheManager.cachedAudioUri(song.id))
+                    exportLyricsVideo(context, request, destination, storyTitle, audioCacheManager.lyricsAudioUri(song.id, playerConnection.getCurrentPlaybackResource()))
                 },
                 onShareText = { content ->
                     context.startActivity(
