@@ -78,6 +78,12 @@ internal enum class LyricsPosterFont(
     HANDWRITING(FontFamily.Cursive),
     NUNITO_BOLD(FontFamily.SansSerif),
     NUNITO_EXTRABOLD(FontFamily.SansSerif),
+    PLUS_JAKARTA_BOLD(FontFamily.SansSerif),
+    POPPINS_BOLD(FontFamily.SansSerif),
+    FIRA_SANS_BOLD(FontFamily.SansSerif),
+    ARCHIVO_BLACK(FontFamily.SansSerif),
+    CRIMSON_BOLD(FontFamily.Serif),
+    COMIC_RELIEF_BOLD(FontFamily.SansSerif),
 }
 
 /** Backdrops follow the cover's colors, so the blurred artwork is pushed a little past its natural saturation. */
@@ -111,6 +117,8 @@ internal data class LyricsImageStyle(
     val deviceLabel: String? = null,
     /** Strength of the glow around the sung lyric line, 0 when the glow is off. */
     val glow: Float = 0f,
+    /** The app's logo, drawn in the output pill of the media card. */
+    val deviceIcon: Painter? = null,
 )
 
 internal fun DrawScope.drawCover(

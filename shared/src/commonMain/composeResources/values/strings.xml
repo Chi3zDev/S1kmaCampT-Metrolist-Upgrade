@@ -5619,6 +5619,11 @@
     <string name="lyrics_poster_font_serif">Serif</string>
     <string name="lyrics_poster_font_mono">Mono</string>
     <string name="lyrics_poster_font_handwriting">Handwriting</string>
+    <string name="lyrics_poster_font_poppins" translatable="false">Poppins Bold</string>
+    <string name="lyrics_poster_font_fira_sans" translatable="false">Fira Sans Bold</string>
+    <string name="lyrics_poster_font_archivo_black" translatable="false">Archivo Black</string>
+    <string name="lyrics_poster_font_crimson_text" translatable="false">Crimson Text Bold</string>
+    <string name="lyrics_poster_font_comic_relief" translatable="false">Comic Relief Bold</string>
     <string name="appearance_glass_navigation">Navbar liquid glass</string>
     <string name="appearance_glass_navigation_description">Use a translucent floating navigation bar and mini player. Blur is disabled on older or low-memory devices.</string>
     <string name="app_background_title">Application background</string>
@@ -5789,6 +5794,8 @@
     <string name="lyrics_mode_video">Video</string>
     <string name="lyrics_preview_play">Preview with sound</string>
     <string name="lyrics_preview_stop">Stop preview</string>
+    <string name="lyrics_video_preparing">Preparing video %1$s</string>
+    <string name="lyrics_video_stop">Stop</string>
     <string name="lyrics_video_choose">What do you want to do with the video?</string>
     <string name="lyrics_video_save_gallery">Save to gallery</string>
     <string name="lyrics_video_share">Share</string>

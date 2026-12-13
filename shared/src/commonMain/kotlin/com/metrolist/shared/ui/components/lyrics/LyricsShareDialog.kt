@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
@@ -29,7 +30,17 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import kotlinx.coroutines.Job
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
@@ -116,6 +127,8 @@ import com.metrolist.shared.generated.resources.lyrics_tab_format
 import com.metrolist.shared.generated.resources.lyrics_tab_style
 import com.metrolist.shared.generated.resources.lyrics_tab_text
 import com.metrolist.shared.generated.resources.lyrics_video_choose
+import com.metrolist.shared.generated.resources.lyrics_video_stop
+import com.metrolist.shared.generated.resources.lyrics_video_preparing
 import com.metrolist.shared.generated.resources.lyrics_video_no_audio
 import com.metrolist.shared.generated.resources.lyrics_video_save_gallery
 import com.metrolist.shared.generated.resources.lyrics_video_saved
@@ -124,9 +137,21 @@ import com.metrolist.shared.generated.resources.lyrics_video_start
 import com.metrolist.shared.generated.resources.lyrics_video_start_earlier
 import com.metrolist.shared.generated.resources.lyrics_video_start_later
 import com.metrolist.shared.generated.resources.lyrics_video_start_value
+import com.metrolist.shared.generated.resources.app_font_plus_jakarta_sans_bold
+import com.metrolist.shared.generated.resources.archivo_black_poster
+import com.metrolist.shared.generated.resources.comic_relief_poster_bold
+import com.metrolist.shared.generated.resources.crimson_text_poster_bold
+import com.metrolist.shared.generated.resources.fira_sans_poster_bold
+import com.metrolist.shared.generated.resources.lyrics_poster_font_archivo_black
+import com.metrolist.shared.generated.resources.lyrics_poster_font_comic_relief
+import com.metrolist.shared.generated.resources.lyrics_poster_font_crimson_text
+import com.metrolist.shared.generated.resources.lyrics_poster_font_fira_sans
+import com.metrolist.shared.generated.resources.lyrics_poster_font_poppins
 import com.metrolist.shared.generated.resources.nunito_poster_bold
 import com.metrolist.shared.generated.resources.nunito_poster_extrabold
 import com.metrolist.shared.generated.resources.player_background_style
+import com.metrolist.shared.generated.resources.plus_jakarta_poster_bold
+import com.metrolist.shared.generated.resources.poppins_poster_bold
 import com.metrolist.shared.generated.resources.preview
 import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share
@@ -190,6 +215,8 @@ fun LyricsShareDialog(
     var requestedFormat by remember(songId) { mutableStateOf(if (storyMode) LyricsPosterFormat.STORY else LyricsPosterFormat.SQUARE) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableStateOf(0f) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
     val shareUrl = ShareUrls.song(songId).takeUnless { isLocal }
     val shareText = stringResource(Res.string.lyrics_share_text, text, title, artist, shareUrl.orEmpty())
@@ -225,8 +252,10 @@ fun LyricsShareDialog(
     val glassEnabled = Settings.shared.glassNavigation && Settings.shared.glassLyricsPoster
     val glassVariant = Settings.shared.glassStyle
     val glassStrength = Settings.shared.glassBlurStrength.coerceIn(0f, 100f)
+    // The video always uses the media card, whichever poster style is picked for images.
+    val renderPosterStyle = if (videoMode) LyricsPosterStyle.PLAYER else style.posterStyle
     val artworkBlurRadius =
-        if (style.posterStyle == LyricsPosterStyle.GLASS_CARD || style.posterStyle == LyricsPosterStyle.PLAYER) {
+        if (renderPosterStyle == LyricsPosterStyle.GLASS_CARD || renderPosterStyle == LyricsPosterStyle.PLAYER) {
             12
         } else if (glassEnabled && style.background == LyricsImageBackground.GLASS) {
             (
@@ -282,23 +311,21 @@ fun LyricsShareDialog(
             style.background == LyricsImageBackground.GLASS
         ) {
             LyricsImageBackground.SOLID
+        } else if (videoMode && style.background == LyricsImageBackground.SOLID && artwork != null) {
+            LyricsImageBackground.BLUR
         } else {
             style.background
         }
     val posterText =
         lyricsPosterTextColor(
-            style.posterStyle,
+            renderPosterStyle,
             effectiveBackground == LyricsImageBackground.SOLID || artwork == null,
             posterBackground.luminance(),
         )
-    val posterFont =
-        when (style.font) {
-            LyricsPosterFont.NUNITO_BOLD -> FontFamily(Font(Res.font.nunito_poster_bold, weight = FontWeight.Bold))
-            LyricsPosterFont.NUNITO_EXTRABOLD -> FontFamily(Font(Res.font.nunito_poster_extrabold, weight = FontWeight.ExtraBold))
-            else -> null
-        }
+    val posterFont = lyricsPosterFontFamily(style.font)
     val renderStyle =
         style.copy(
+            posterStyle = renderPosterStyle,
             fontFamilyOverride = posterFont,
             background = effectiveBackground,
             backgroundColor = posterBackground,
@@ -310,6 +337,7 @@ fun LyricsShareDialog(
             songPositionMs = clip?.let { (it.startMs + startShiftMs).coerceAtLeast(0L) }.takeIf { songDurationMs != null },
             songDurationMs = songDurationMs,
             deviceLabel = appName,
+            deviceIcon = logo,
             glow = currentLyricGlowStrength(),
         )
     val storyBackgroundColor = MaterialTheme.colorScheme.surface
@@ -473,30 +501,18 @@ fun LyricsShareDialog(
                         }
                         Text(
                             stringResource(if (useStoryLayout) Res.string.lyrics_share_story_style else Res.string.customize_colors),
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
                         )
                     }
                     if (videoAvailable) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LyricsShareMode.entries.forEach { option ->
-                                LiquidGlassChip(
-                                    selected = mode == option,
-                                    enabled = !busy,
-                                    onClick = { mode = option },
-                                    label = {
-                                        Text(
-                                            stringResource(if (option == LyricsShareMode.IMAGE) Res.string.lyrics_mode_image else Res.string.lyrics_mode_video),
-                                            maxLines = 1,
-                                        )
-                                    },
-                                )
-                            }
-                            if (videoMode) {
-                                LiquidGlassCompactButton(enabled = bitmap != null && !busy, onClick = { previewing = !previewing }) {
-                                    Text(stringResource(if (previewing) Res.string.lyrics_preview_stop else Res.string.lyrics_preview_play))
-                                }
-                            }
-                        }
+                        LyricsSegmented(
+                            labels = LyricsShareMode.entries.map { stringResource(if (it == LyricsShareMode.IMAGE) Res.string.lyrics_mode_image else Res.string.lyrics_mode_video) },
+                            selected = mode.ordinal,
+                            enabled = !busy,
+                            onSelect = { mode = LyricsShareMode.entries[it] },
+                        )
                     }
                     // The preview stays in view while the options below scroll.
                     Box(
@@ -504,46 +520,62 @@ fun LyricsShareDialog(
                             .fillMaxWidth()
                             .weight(1.1f)
                             .clip(RoundedCornerShape(28.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .padding(12.dp),
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(posterBackground.copy(alpha = 0.32f), MaterialTheme.colorScheme.surfaceContainerLow),
+                                ),
+                            ).padding(12.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
                             Modifier
                                 .fillMaxHeight()
                                 .aspectRatio(1f / format.aspect)
+                                .shadow(18.dp, RoundedCornerShape(18.dp))
                                 .clip(RoundedCornerShape(18.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             (previewFrame ?: bitmap)?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
                             if (bitmap == null && !failed) ContainedLoadingIndicator()
+                            if (videoMode) {
+                                FilledTonalButton(
+                                    enabled = bitmap != null && !busy,
+                                    onClick = { previewing = !previewing },
+                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                                    shape = RoundedCornerShape(50),
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                ) {
+                                    Text(stringResource(if (previewing) Res.string.lyrics_preview_stop else Res.string.lyrics_preview_play), maxLines = 1)
+                                }
+                            }
                         }
                     }
-                    val tabScroll = rememberScrollState()
-                    Row(
-                        Modifier.fillMaxWidth().carouselScroll(tabScroll).horizontalScroll(tabScroll),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        LyricsShareTab.entries.filter { !videoMode || it != LyricsShareTab.STYLE }.forEach { option ->
-                            LiquidGlassChip(
-                                selected = tab == option,
-                                onClick = { tab = option },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            when (option) {
-                                                LyricsShareTab.STYLE -> Res.string.lyrics_tab_style
-                                                LyricsShareTab.BACKGROUND -> Res.string.lyrics_tab_background
-                                                LyricsShareTab.TEXT -> Res.string.lyrics_tab_text
-                                                LyricsShareTab.FORMAT -> Res.string.lyrics_tab_format
-                                            },
-                                        ),
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
-                        }
-                    }
+                    val visibleTabs = LyricsShareTab.entries.filter { !videoMode || it != LyricsShareTab.STYLE }
+                    LyricsSegmented(
+                        labels =
+                            visibleTabs.map {
+                                stringResource(
+                                    when (it) {
+                                        LyricsShareTab.STYLE -> Res.string.lyrics_tab_style
+                                        LyricsShareTab.BACKGROUND -> Res.string.lyrics_tab_background
+                                        LyricsShareTab.TEXT -> Res.string.lyrics_tab_text
+                                        LyricsShareTab.FORMAT -> Res.string.lyrics_tab_format
+                                    },
+                                )
+                            },
+                        selected = visibleTabs.indexOf(tab).coerceAtLeast(0),
+                        enabled = true,
+                        onSelect = { tab = visibleTabs[it] },
+                    )
                     LaunchedEffect(videoMode) { if (videoMode && tab == LyricsShareTab.STYLE) tab = LyricsShareTab.BACKGROUND }
                     LaunchedEffect(tab) { scrollState.scrollToItem(0) }
                     Box(Modifier.weight(1f)) {
@@ -706,7 +738,7 @@ fun LyricsShareDialog(
                                     LiquidGlassDropdownMenu(expanded = fontMenu, onDismissRequest = { fontMenu = false }) {
                                         LyricsPosterFont.entries.forEach { font ->
                                             DropdownMenuItem(
-                                                text = { Text(stringResource(lyricsPosterFontLabel(font))) },
+                                                text = { Text(stringResource(lyricsPosterFontLabel(font)), fontFamily = lyricsPosterFontFamily(font)) },
                                                 onClick = {
                                                     style = style.copy(font = font)
                                                     fontMenu = false
@@ -771,59 +803,149 @@ fun LyricsShareDialog(
                         }
                         LazyListScrollbar(scrollState, Modifier.align(Alignment.CenterEnd))
                     }
+                    }
                     fun startVideo(destination: LyricsVideoDestination) {
                         val clip = clip ?: return
                         val exportVideo = onExportVideo ?: return
                         busy = true
-                                    videoChoice = false
-                                    savedNotice = false
-                                    failed = false
-                                    silentNotice = false
-                                    scope.launch {
-                                        try {
-                                            val videoWidth = if (format == LyricsPosterFormat.LANDSCAPE) 1280 else 720
-                                            // H.264 encoders want sizes that are multiples of 16.
-                                            val videoHeight = (videoWidth * (if (useStoryLayout) 16f / 9f else format.aspect) / 16f).roundToInt() * 16
-                                            val request =
-                                                LyricsVideoRequest(
-                                                    videoWidth,
-                                                    videoHeight,
-                                                    (clip.durationMs - startShiftMs).coerceIn(3_000L, 30_000L),
-                                                    24,
-                                                    (clip.startMs + startShiftMs).coerceAtLeast(0L),
-                                                ) { timeMs ->
-                                                    withContext(Dispatchers.Default) {
-                                                        renderMutex.withLock {
-                                                            renderLyricsVideoFrame(
-                                                                clip,
-                                                                (timeMs + startShiftMs).coerceAtLeast(0L),
-                                                                title,
-                                                                artist,
-                                                                artwork,
-                                                                blurredArtwork,
-                                                                palette,
-                                                                renderStyle.copy(
-                                                                    songPositionMs =
-                                                                        songDurationMs?.let { (clip.startMs + startShiftMs + timeMs).coerceAtLeast(0L) },
-                                                                    flatFrame = true,
-                                                                ),
-                                                                measurer,
-                                                                direction,
-                                                                videoWidth,
-                                                                videoHeight,
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            when (exportVideo(request, destination)) {
-                                                LyricsVideoOutcome.SHARED -> onDismiss()
-                                                LyricsVideoOutcome.SHARED_WITHOUT_AUDIO -> silentNotice = true
-                                                LyricsVideoOutcome.SAVED -> savedNotice = true
-                                                LyricsVideoOutcome.SAVED_WITHOUT_AUDIO -> {
-                                                    savedNotice = true
-                                                    silentNotice = true
+                        videoChoice = false
+                        savedNotice = false
+                        failed = false
+                        silentNotice = false
+                        exportProgress = 0f
+                        exportJob =
+                            scope.launch {
+                                try {
+                                    val videoWidth = if (format == LyricsPosterFormat.LANDSCAPE) 1280 else 720
+                                    // H.264 encoders want sizes that are multiples of 16.
+                                    val videoHeight = (videoWidth * (if (useStoryLayout) 16f / 9f else format.aspect) / 16f).roundToInt() * 16
+                                    val total = (clip.durationMs - startShiftMs).coerceIn(3_000L, 30_000L)
+                                    val request =
+                                        LyricsVideoRequest(
+                                            videoWidth,
+                                            videoHeight,
+                                            total,
+                                            24,
+                                            (clip.startMs + startShiftMs).coerceAtLeast(0L),
+                                        ) { timeMs ->
+                                            exportProgress = (timeMs.toFloat() / total).coerceIn(0f, 1f) * 0.95f
+                                            withContext(Dispatchers.Default) {
+                                                renderMutex.withLock {
+                                                    renderLyricsVideoFrame(
+                                                        clip,
+                                                        (timeMs + startShiftMs).coerceAtLeast(0L),
+                                                        title,
+                                                        artist,
+                                                        artwork,
+                                                        blurredArtwork,
+                                                        palette,
+                                                        renderStyle.copy(
+                                                            songPositionMs =
+                                                                songDurationMs?.let { (clip.startMs + startShiftMs + timeMs).coerceAtLeast(0L) },
+                                                            flatFrame = true,
+                                                        ),
+                                                        measurer,
+                                                        direction,
+                                                        videoWidth,
+                                                        videoHeight,
+                                                    )
                                                 }
                                             }
+                                        }
+                                    when (exportVideo(request, destination)) {
+                                        LyricsVideoOutcome.SHARED -> onDismiss()
+                                        LyricsVideoOutcome.SHARED_WITHOUT_AUDIO -> silentNotice = true
+                                        LyricsVideoOutcome.SAVED -> savedNotice = true
+                                        LyricsVideoOutcome.SAVED_WITHOUT_AUDIO -> {
+                                            savedNotice = true
+                                            silentNotice = true
+                                        }
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    failed = true
+                                } finally {
+                                    busy = false
+                                    exportJob = null
+                                }
+                            }
+                    }
+                    if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
+                    if (savedNotice) Text(stringResource(Res.string.lyrics_video_saved))
+                    if (silentNotice) Text(stringResource(Res.string.lyrics_video_no_audio))
+                    if (busy && videoMode) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(Res.string.lyrics_video_preparing, "${(exportProgress * 100).roundToInt()}%"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { exportJob?.cancel() }) { Text(stringResource(Res.string.lyrics_video_stop)) }
+                            }
+                            LinearProgressIndicator(
+                                progress = { exportProgress },
+                                modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
+                            )
+                        }
+                    } else if (busy) {
+                        LoadingIndicator(Modifier.size(24.dp))
+                    } else if (videoChoice && videoMode) {
+                        Text(stringResource(Res.string.lyrics_video_choose), style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(
+                                onClick = { startVideo(LyricsVideoDestination.GALLERY) },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                            ) { Text(stringResource(Res.string.lyrics_video_save_gallery), maxLines = 1) }
+                            Button(
+                                onClick = { startVideo(LyricsVideoDestination.SHARE) },
+                                modifier = Modifier.weight(1f).height(48.dp),
+                                shape = RoundedCornerShape(14.dp),
+                            ) { Text(stringResource(Res.string.lyrics_video_share), maxLines = 1) }
+                        }
+                    } else {
+                        Button(
+                            enabled = bitmap != null,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(),
+                            onClick = {
+                                if (videoMode) {
+                                    videoChoice = true
+                                } else {
+                                    busy = true
+                                    failed = false
+                                    scope.launch {
+                                        try {
+                                            val image =
+                                                withContext(Dispatchers.Default) {
+                                                    renderMutex.withLock {
+                                                        renderLyricsImage(
+                                                            text,
+                                                            title,
+                                                            artist,
+                                                            appName,
+                                                            artwork,
+                                                            blurredArtwork,
+                                                            palette,
+                                                            renderStyle,
+                                                            measurer,
+                                                            logo,
+                                                            direction,
+                                                            story = useStoryLayout,
+                                                            aspect = format.aspect,
+                                                            storyBackgroundColor = storyBackgroundColor,
+                                                            storyCardColor = storyCardColor,
+                                                            storyTextColor = storyTextColor,
+                                                            storySecondaryColor = storySecondaryColor,
+                                                            shareUrl = null,
+                                                        )
+                                                    }
+                                                }
+                                            if (onExport(image)) onDismiss()
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (_: Exception) {
@@ -832,90 +954,27 @@ fun LyricsShareDialog(
                                             busy = false
                                         }
                                     }
-                    }
-                    if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
-                    if (savedNotice) Text(stringResource(Res.string.lyrics_video_saved))
-                    if (videoChoice && !busy) {
-                        Text(stringResource(Res.string.lyrics_video_choose), style = MaterialTheme.typography.titleSmall)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LiquidGlassCompactButton(onClick = { startVideo(LyricsVideoDestination.GALLERY) }) {
-                                Text(stringResource(Res.string.lyrics_video_save_gallery))
-                            }
-                            LiquidGlassCompactButton(onClick = { startVideo(LyricsVideoDestination.SHARE) }) {
-                                Text(stringResource(Res.string.lyrics_video_share))
-                            }
-                        }
-                    }
-                    if (silentNotice) Text(stringResource(Res.string.lyrics_video_no_audio))
-                    if (busy) LoadingIndicator(Modifier.size(24.dp))
-                    FlowRow(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        LiquidGlassTextButton(
-                            enabled = !busy,
-                            onClick = onDismiss,
-                        ) { Text(stringResource(Res.string.cancel)) }
-                        if (!videoMode) {
-                            LiquidGlassCompactButton(
-                                enabled = !busy,
-                                onClick = {
-                                    onShareText(shareText)
-                                    onDismiss()
-                                },
-                            ) { Text(stringResource(Res.string.share_as_text)) }
-                        }
-                        if (videoMode) {
-                            LiquidGlassCompactButton(
-                                enabled = bitmap != null && !busy,
-                                onClick = { videoChoice = !videoChoice },
-                            ) { Text(stringResource(Res.string.lyrics_share_as_video)) }
-                        }
-                        if (!videoMode) {
-                        LiquidGlassCompactButton(
-                            enabled = bitmap != null && !busy,
-                            onClick = {
-                                busy = true
-                                failed = false
-                                scope.launch {
-                                    try {
-                                        val image =
-                                            withContext(Dispatchers.Default) {
-                                                renderMutex.withLock {
-                                                    renderLyricsImage(
-                                                        text,
-                                                        title,
-                                                        artist,
-                                                        appName,
-                                                        artwork,
-                                                        blurredArtwork,
-                                                        palette,
-                                                        renderStyle,
-                                                        measurer,
-                                                        logo,
-                                                        direction,
-                                                        story = useStoryLayout,
-                                                        aspect = format.aspect,
-                                                        storyBackgroundColor = storyBackgroundColor,
-                                                        storyCardColor = storyCardColor,
-                                                        storyTextColor = storyTextColor,
-                                                        storySecondaryColor = storySecondaryColor,
-                                                        shareUrl = null,
-                                                    )
-                                                }
-                                            }
-                                        if (onExport(image)) onDismiss()
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } catch (_: Exception) {
-                                        failed = true
-                                    } finally {
-                                        busy = false
-                                    }
                                 }
                             },
-                        ) { Text(if (storyMode && !useStoryLayout) stringResource(Res.string.share) else exportLabel) }
+                        ) {
+                            Text(
+                                when {
+                                    videoMode -> stringResource(Res.string.lyrics_share_as_video)
+                                    storyMode && !useStoryLayout -> stringResource(Res.string.share)
+                                    else -> exportLabel
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) }
+                            if (!videoMode) {
+                                TextButton(onClick = {
+                                    onShareText(shareText)
+                                    onDismiss()
+                                }) { Text(stringResource(Res.string.share_as_text)) }
+                            }
                         }
                     }
                 }
@@ -960,6 +1019,40 @@ private fun LyricsColorSwatches(
     }
 }
 
+/** A pill-shaped segmented control like the one on iOS. */
+@Composable
+private fun LyricsSegmented(
+    labels: List<String>,
+    selected: Int,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .padding(3.dp),
+    ) {
+        labels.forEachIndexed { index, label ->
+            val active = index == selected
+            val fill by animateColorAsState(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
+            val ink by animateColorAsState(if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(fill)
+                    .selectable(selected = active, enabled = enabled, role = Role.Tab, onClick = { onSelect(index) })
+                    .padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(label, color = ink, style = MaterialTheme.typography.labelLarge, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
+            }
+        }
+    }
+}
+
 private enum class LyricsShareTab { STYLE, BACKGROUND, TEXT, FORMAT }
 
 private fun lyricsPosterFontLabel(font: LyricsPosterFont): StringResource =
@@ -970,6 +1063,27 @@ private fun lyricsPosterFontLabel(font: LyricsPosterFont): StringResource =
         LyricsPosterFont.HANDWRITING -> Res.string.lyrics_poster_font_handwriting
         LyricsPosterFont.NUNITO_BOLD -> Res.string.app_font_nunito_bold
         LyricsPosterFont.NUNITO_EXTRABOLD -> Res.string.app_font_nunito_extrabold
+        LyricsPosterFont.PLUS_JAKARTA_BOLD -> Res.string.app_font_plus_jakarta_sans_bold
+        LyricsPosterFont.POPPINS_BOLD -> Res.string.lyrics_poster_font_poppins
+        LyricsPosterFont.FIRA_SANS_BOLD -> Res.string.lyrics_poster_font_fira_sans
+        LyricsPosterFont.ARCHIVO_BLACK -> Res.string.lyrics_poster_font_archivo_black
+        LyricsPosterFont.CRIMSON_BOLD -> Res.string.lyrics_poster_font_crimson_text
+        LyricsPosterFont.COMIC_RELIEF_BOLD -> Res.string.lyrics_poster_font_comic_relief
+    }
+
+/** The bundled family of a poster font, or null for the platform's own families. */
+@Composable
+private fun lyricsPosterFontFamily(font: LyricsPosterFont): FontFamily? =
+    when (font) {
+        LyricsPosterFont.NUNITO_BOLD -> FontFamily(Font(Res.font.nunito_poster_bold, weight = FontWeight.Bold))
+        LyricsPosterFont.NUNITO_EXTRABOLD -> FontFamily(Font(Res.font.nunito_poster_extrabold, weight = FontWeight.ExtraBold))
+        LyricsPosterFont.PLUS_JAKARTA_BOLD -> FontFamily(Font(Res.font.plus_jakarta_poster_bold, weight = FontWeight.Bold))
+        LyricsPosterFont.POPPINS_BOLD -> FontFamily(Font(Res.font.poppins_poster_bold, weight = FontWeight.Bold))
+        LyricsPosterFont.FIRA_SANS_BOLD -> FontFamily(Font(Res.font.fira_sans_poster_bold, weight = FontWeight.Bold))
+        LyricsPosterFont.ARCHIVO_BLACK -> FontFamily(Font(Res.font.archivo_black_poster, weight = FontWeight.Bold))
+        LyricsPosterFont.CRIMSON_BOLD -> FontFamily(Font(Res.font.crimson_text_poster_bold, weight = FontWeight.Bold))
+        LyricsPosterFont.COMIC_RELIEF_BOLD -> FontFamily(Font(Res.font.comic_relief_poster_bold, weight = FontWeight.Bold))
+        else -> null
     }
 
 private enum class LyricsShareMode { IMAGE, VIDEO }
