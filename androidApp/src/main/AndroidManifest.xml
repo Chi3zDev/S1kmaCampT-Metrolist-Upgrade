@@ -110,13 +110,6 @@
             android:supportsPictureInPicture="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:windowSoftInputMode="adjustResize">
-            <!-- Size and minimum size when launched in a freeform or floating window. -->
-            <layout
-                android:defaultWidth="420dp"
-                android:defaultHeight="760dp"
-                android:minWidth="280dp"
-                android:minHeight="360dp"
-                android:gravity="center" />
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
