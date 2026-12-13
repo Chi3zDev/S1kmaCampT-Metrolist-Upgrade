@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -125,7 +126,7 @@ internal fun VinylRecord(
             val corner = size.minDimension * 0.075f
             val plate = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(corner))) }
             drawRoundRect(
-                brush = Brush.linearGradient(listOf(Color(0xFF3A3C40), Color(0xFF1B1C1F), Color(0xFF2E3033))),
+                brush = Brush.linearGradient(listOf(Color(0xFFCDD1D3), Color(0xFF9AA1A4), Color(0xFFD6D9DA))),
                 cornerRadius = CornerRadius(corner),
             )
             clipPath(plate) {
@@ -137,14 +138,28 @@ internal fun VinylRecord(
                     drawCircle(tone.copy(alpha = 0.055f), size.minDimension * 0.0012f, Offset(x, y))
                 }
             }
+            val m = size.minDimension
+            // Silver bezel and the dark well the record sits in.
             drawCircle(
-                Brush.radialGradient(listOf(Color(0xFF0E0E10), Color(0xFF2A2C2F), Color(0xFF111113))),
-                radius = size.minDimension * 0.425f,
+                Brush.linearGradient(listOf(Color(0xFFF4F5F5), Color(0xFF7D8588), Color(0xFFE6E8E9)), Offset(0f, 0f), Offset(m, m)),
+                radius = m * 0.445f,
             )
+            drawCircle(
+                Brush.radialGradient(listOf(Color(0xFF242629), Color(0xFF5E6466), Color(0xFF2E3133))),
+                radius = m * 0.425f,
+            )
+            // Brand ring, power lever and speed slider, as on a real deck.
+            val ringCenter = Offset(m * 0.09f, m * 0.09f)
+            drawCircle(Color(0xFF6E7477), m * 0.04f, ringCenter, style = Stroke(m * 0.008f))
+            drawCircle(Color(0xFF6E7477), m * 0.014f, ringCenter + Offset(m * 0.012f, m * 0.012f))
+            drawRoundRect(Color(0xFF2B2D30), Offset(m * 0.075f, m * 0.78f), Size(m * 0.035f, m * 0.1f), CornerRadius(m * 0.0175f))
+            drawCircle(Color(0xFF4A4E51), m * 0.016f, Offset(m * 0.0925f, m * 0.735f))
+            drawRoundRect(Color(0xFF3A3D40), Offset(m * 0.885f, m * 0.76f), Size(m * 0.045f, m * 0.12f), CornerRadius(m * 0.012f))
+            drawRoundRect(Color(0xFFB9BEC0), Offset(m * 0.89f, m * 0.815f), Size(m * 0.035f, m * 0.04f), CornerRadius(m * 0.008f))
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.10f),
+                color = Color.Black.copy(alpha = 0.12f),
                 cornerRadius = CornerRadius(corner),
-                style = Stroke(size.minDimension * 0.004f),
+                style = Stroke(m * 0.004f),
             )
         }
         Box(

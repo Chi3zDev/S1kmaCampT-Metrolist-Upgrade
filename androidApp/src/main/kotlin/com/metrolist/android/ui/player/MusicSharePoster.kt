@@ -95,7 +95,7 @@ private fun drawMusicPoster(
             MusicShareSurface.FLAT -> 0xD91B1B20.toInt()
             MusicShareSurface.CLEAR -> 0x4D000000
             MusicShareSurface.BLUR -> 0x80121216.toInt()
-            MusicShareSurface.FROSTED -> 0x8C6B6B72.toInt()
+            MusicShareSurface.FROSTED -> 0x66E8E8EE
         }
     canvas.drawRoundRect(cardRect, 88f, 88f, paint)
     if (surface != MusicShareSurface.FLAT) {
