@@ -174,6 +174,7 @@ import com.metrolist.shared.generated.resources.now_playing
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_reconnecting
+import com.metrolist.shared.generated.resources.player_share_view
 import com.metrolist.shared.generated.resources.previous
 import com.metrolist.shared.generated.resources.queue
 import com.metrolist.shared.generated.resources.repeat
@@ -242,6 +243,10 @@ import com.metrolist.shared.viewmodels.PlayerViewModel
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
+import kotlin.math.abs
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -250,10 +255,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.abs
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 @Composable
 internal fun Modifier.artworkSwipe(
@@ -541,25 +542,22 @@ fun PlayerScreen(
     val toggleDisplayedLike = { if (displaysPlayingSong) viewModel.toggleLike() }
     val shareScope = rememberCoroutineScope()
     var sharingPlayerImage by remember { mutableStateOf(false) }
-    val shareDisplayedSong = {
-        if (displaysPlayingSong && !sharingPlayerImage) {
-            if (Settings.shared.playerType == PlayerType.GLASS_CARD && onSharePlayerImage != null && currentSong != null) {
-                sharingPlayerImage = true
-                val song = currentSong
-                val position = viewModel.currentPosition.value
-                shareScope.launch {
-                    try {
-                        onSharePlayerImage(song, position, duration, uiState.isPlaying)
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        onSharePlayerImageError()
-                    } finally {
-                        sharingPlayerImage = false
-                    }
+    val shareDisplayedSong = { if (displaysPlayingSong) viewModel.shareSong() }
+    val sharePlayerView = {
+        if (displaysPlayingSong && !sharingPlayerImage && onSharePlayerImage != null && currentSong != null) {
+            sharingPlayerImage = true
+            val song = currentSong
+            val position = viewModel.currentPosition.value
+            shareScope.launch {
+                try {
+                    onSharePlayerImage(song, position, duration, uiState.isPlaying)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    onSharePlayerImageError()
+                } finally {
+                    sharingPlayerImage = false
                 }
-            } else {
-                viewModel.shareSong()
             }
         }
     }
@@ -2804,7 +2802,18 @@ fun PlayerScreen(
                                 showPlayerMenu = false
                                 showSongDetails = true
                             },
-                            extraActions = landscapeMenuActions,
+                            extraActions =
+                                landscapeMenuActions +
+                                    listOfNotNull(
+                                        PlayerMenuAction(
+                                            icon = MetrolistIcons.Outlined.Share,
+                                            title = stringResource(Res.string.player_share_view),
+                                            onClick = {
+                                                showPlayerMenu = false
+                                                sharePlayerView()
+                                            },
+                                        ).takeIf { onSharePlayerImage != null && currentSong != null },
+                                    ),
                         )
                     }
 

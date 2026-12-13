@@ -210,6 +210,38 @@ private fun drawMusicPoster(
     canvas.drawRoundRect(RectF(230f, 1550f, 850f, 1566f), 8f, 8f, paint)
     paint.color = 0xFFE8E5E6.toInt()
     canvas.drawRoundRect(RectF(230f, 1550f, 230f + 620f * volume, 1566f), 8f, 8f, paint)
+
+    fun speaker(
+        cx: Float,
+        cy: Float,
+        size: Float,
+        waves: Boolean,
+    ) {
+        paint.color = 0xFFB8B5B8.toInt()
+        val body =
+            Path().apply {
+                moveTo(cx - size * 0.55f, cy - size * 0.22f)
+                lineTo(cx - size * 0.2f, cy - size * 0.22f)
+                lineTo(cx + size * 0.2f, cy - size * 0.55f)
+                lineTo(cx + size * 0.2f, cy + size * 0.55f)
+                lineTo(cx - size * 0.2f, cy + size * 0.22f)
+                lineTo(cx - size * 0.55f, cy + size * 0.22f)
+                close()
+            }
+        canvas.drawPath(body, paint)
+        if (waves) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = size * 0.12f
+            paint.strokeCap = Paint.Cap.ROUND
+            listOf(0.45f, 0.8f).forEach { reach ->
+                canvas.drawArc(RectF(cx - size * reach + size * 0.2f, cy - size * reach, cx + size * reach + size * 0.2f, cy + size * reach), -40f, 80f, false, paint)
+            }
+            paint.style = Paint.Style.FILL
+            paint.strokeCap = Paint.Cap.BUTT
+        }
+    }
+    speaker(185f, 1558f, 30f, false)
+    speaker(895f, 1558f, 38f, true)
     return output.asImageBitmap()
 }
 
