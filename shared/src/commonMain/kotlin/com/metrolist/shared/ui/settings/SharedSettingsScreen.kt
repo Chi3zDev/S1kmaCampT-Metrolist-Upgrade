@@ -372,7 +372,7 @@ private fun CompactSettingsHome(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = appPageBackground(MaterialTheme.colorScheme.surface),
+        containerColor = appPageBackground(MaterialTheme.colorScheme.settingsPageBackgroundColor()),
         topBar = {
             LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
                 LargeFlexibleTopAppBar(
@@ -417,18 +417,18 @@ private fun CompactSettingsHome(
                             containerColor =
                                 if (Settings.shared.liquidGlassTheme) {
                                     glassCardColor(
-                                        MaterialTheme.colorScheme.surface,
+                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
                                     )
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
                                 },
                             scrolledContainerColor =
                                 if (Settings.shared.liquidGlassTheme) {
                                     glassCardColor(
-                                        MaterialTheme.colorScheme.surfaceContainer,
+                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
                                     )
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
+                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
                                 },
                         ),
                     scrollBehavior = scrollBehavior,
@@ -488,7 +488,7 @@ private fun CompactSettingsDetail(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = appPageBackground(MaterialTheme.colorScheme.surface),
+        containerColor = appPageBackground(MaterialTheme.colorScheme.settingsPageBackgroundColor()),
         topBar = {
             LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
                 LargeFlexibleTopAppBar(
@@ -509,18 +509,18 @@ private fun CompactSettingsDetail(
                             containerColor =
                                 if (Settings.shared.liquidGlassTheme) {
                                     glassCardColor(
-                                        MaterialTheme.colorScheme.surface,
+                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
                                     )
                                 } else {
-                                    MaterialTheme.colorScheme.surface
+                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
                                 },
                             scrolledContainerColor =
                                 if (Settings.shared.liquidGlassTheme) {
                                     glassCardColor(
-                                        MaterialTheme.colorScheme.surfaceContainer,
+                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
                                     )
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainer
+                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
                                 },
                         ),
                     scrollBehavior = scrollBehavior,
@@ -775,10 +775,10 @@ private fun SettingsPageList(
                             Box(
                                 Modifier.padding(
                                     top =
-                                        if (group.title.isBlank()) {
-                                            0.dp
-                                        } else if (groupIndex == 0) {
+                                        if (groupIndex == 0) {
                                             8.dp
+                                        } else if (group.title.isBlank()) {
+                                            16.dp
                                         } else {
                                             24.dp
                                         },
@@ -799,11 +799,12 @@ private fun SettingsPageList(
                             enter = expandVertically() + fadeIn(),
                             exit = shrinkVertically() + fadeOut(),
                         ) {
-                            Box(
+                            Column(
                                 Modifier
                                     .padding(horizontal = 16.dp)
-                                    .padding(bottom = if (index == group.items.lastIndex) 0.dp else 4.dp),
+                                    .clip(connectedShape(index == 0, index == group.items.lastIndex, 14.dp, 0.dp)),
                             ) {
+                            Box {
                                 // Each lazy row is composed only while visible; never capture the scrolling host itself.
                                 if (Settings.shared.liquidGlassTheme && item.id != highlightedItemId &&
                                     item.control != SettingsControl.MAIN_SWITCH && item.control != SettingsControl.CUSTOM
@@ -813,7 +814,7 @@ private fun SettingsPageList(
                                         modifier =
                                             Modifier
                                                 .matchParentSize()
-                                                .clip(connectedShape(index == 0, index == group.items.lastIndex, 20.dp, 5.dp)),
+                                                .clip(connectedShape(index == 0, index == group.items.lastIndex, 14.dp, 0.dp)),
                                     )
                                 }
                                 SettingsItemRow(
@@ -861,6 +862,14 @@ private fun SettingsPageList(
                                         }
                                     },
                                 )
+                            }
+                            if (index != group.items.lastIndex) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 16.dp),
+                                    thickness = 0.5.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                )
+                            }
                             }
                         }
                     }
@@ -1206,7 +1215,7 @@ private fun SettingsItemRow(
         LiquidGlassSurface(radius = 20.dp, modifier = Modifier.fillMaxWidth()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
+                shape = connectedShape(first, last, outer = 14.dp, inner = 0.dp),
                 color = glassCardColor(MaterialTheme.colorScheme.settingsRowContainerColor()),
                 border = glassCardBorder(),
             ) {
@@ -1258,7 +1267,7 @@ private fun SettingsItemRow(
                 Modifier
                     .bringIntoViewRequester(bringIntoViewRequester)
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 52.dp)
                     .clip(shape)
                     .background(background)
                     .focusOutline(shape)
