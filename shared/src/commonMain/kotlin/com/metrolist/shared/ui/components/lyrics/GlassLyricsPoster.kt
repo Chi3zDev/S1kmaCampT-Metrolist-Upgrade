@@ -202,6 +202,7 @@ internal fun renderGlassLyricsPoster(
                         srcSize = crop.size,
                         dstSize = target,
                         filterQuality = FilterQuality.High,
+                        colorFilter = ArtworkBackdropFilter,
                     )
                 }
             }

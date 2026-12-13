@@ -105,15 +105,15 @@ internal fun renderPlayerLyricsPoster(
 
                 LyricsImageBackground.BLUR, LyricsImageBackground.GLASS -> {
                     blurredArtwork?.let {
-                        drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
-                        drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.65f else 0.55f))
+                        drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
+                        drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.36f else 0.28f))
                     }
                 }
 
                 LyricsImageBackground.GRADIENT -> {
                     val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
                     drawRect(Brush.linearGradient(colors))
-                    drawRect(Color.Black.copy(alpha = 0.55f))
+                    drawRect(Color.Black.copy(alpha = 0.3f))
                 }
             }
 

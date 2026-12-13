@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
@@ -83,10 +85,13 @@ private fun drawMusicPoster(
     canvas.drawColor(Color.rgb(35, 37, 42))
     if (artwork != null && artwork.width > 0 && artwork.height > 0) {
         val small = smoothBackdrop(artwork, BACKDROP_SIDE, 14)
+        // Follow the cover's colors: push the saturation a little past natural.
+        paint.colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.4f) })
         canvas.drawBitmap(small, null, Rect(0, 0, 1080, 1920), paint)
+        paint.colorFilter = null
         if (small !== artwork) small.recycle()
     }
-    paint.shader = LinearGradient(0f, 0f, 1080f, 1920f, 0x66000000.toInt(), 0x99121216.toInt(), Shader.TileMode.CLAMP)
+    paint.shader = LinearGradient(0f, 0f, 1080f, 1920f, 0x40000000, 0x66121216, Shader.TileMode.CLAMP)
     canvas.drawRect(0f, 0f, 1080f, 1920f, paint)
     paint.shader = null
     val cardRect = RectF(80f, 165f, 1000f, 1740f)

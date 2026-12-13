@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -78,6 +79,9 @@ internal enum class LyricsPosterFont(
     NUNITO_BOLD(FontFamily.SansSerif),
     NUNITO_EXTRABOLD(FontFamily.SansSerif),
 }
+
+/** Backdrops follow the cover's colors, so the blurred artwork is pushed a little past its natural saturation. */
+internal val ArtworkBackdropFilter: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.4f) })
 
 internal data class LyricsImageStyle(
     val background: LyricsImageBackground = LyricsImageBackground.SOLID,
@@ -307,7 +311,7 @@ internal fun renderLyricsImage(
 
                 LyricsImageBackground.BLUR, LyricsImageBackground.GLASS -> {
                     blurredArtwork?.let {
-                        drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
+                        drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
                         if (style.background == LyricsImageBackground.GLASS && style.glassEnabled) {
                             val styleTint =
                                 when (style.glassStyle) {
@@ -350,7 +354,7 @@ internal fun renderLyricsImage(
                                 style = Stroke(scale),
                             )
                         } else {
-                            drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.65f else 0.55f))
+                            drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.36f else 0.28f))
                         }
                     }
                 }
@@ -358,7 +362,7 @@ internal fun renderLyricsImage(
                 LyricsImageBackground.GRADIENT -> {
                     val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
                     drawRect(Brush.linearGradient(colors))
-                    drawRect(Color.Black.copy(alpha = 0.55f))
+                    drawRect(Color.Black.copy(alpha = 0.3f))
                 }
             }
             artwork?.let {

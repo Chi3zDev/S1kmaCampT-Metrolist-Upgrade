@@ -237,15 +237,15 @@ private fun DrawScope.drawVideoBackground(
         // The translucent card needs a backdrop, so a solid choice still shows the blurred cover when there is one.
         LyricsImageBackground.SOLID, LyricsImageBackground.BLUR, LyricsImageBackground.GLASS -> {
             blurredArtwork?.let {
-                drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
-                drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.45f else 0.32f))
+                drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
+                drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.32f else 0.2f))
             }
         }
 
         LyricsImageBackground.GRADIENT -> {
             val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
             drawRect(Brush.linearGradient(colors))
-            drawRect(Color.Black.copy(alpha = 0.5f))
+            drawRect(Color.Black.copy(alpha = 0.3f))
         }
     }
 }

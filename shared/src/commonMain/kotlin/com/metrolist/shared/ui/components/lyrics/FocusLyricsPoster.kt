@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
@@ -61,9 +62,9 @@ internal fun renderFocusLyricsPoster(
     val contentScale = style.contentScale.coerceIn(0.6f, 1.35f)
     val height = 340f * aspect
     val padding = 28f * contentScale
-    val footerSize = 40f * contentScale
-    val lyricsTop = padding + 22f * contentScale
-    val lyricsBottom = height - padding - footerSize - 14f * contentScale
+    val headerHeight = 48f * contentScale
+    val lyricsTop = padding + headerHeight + 18f * contentScale
+    val lyricsBottom = height - padding - 22f * contentScale
     val textWidth = ((340f - 2f * padding) * scale).coerceAtLeast(1f)
     val textHeight = ((lyricsBottom - lyricsTop) * scale).coerceAtLeast(1f)
     val textStyle =
@@ -97,15 +98,15 @@ internal fun renderFocusLyricsPoster(
 
                 LyricsImageBackground.BLUR, LyricsImageBackground.GLASS -> {
                     blurredArtwork?.let {
-                        drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
-                        drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.65f else 0.55f))
+                        drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
+                        drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.36f else 0.28f))
                     }
                 }
 
                 LyricsImageBackground.GRADIENT -> {
                     val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
                     drawRect(Brush.linearGradient(colors))
-                    drawRect(Color.Black.copy(alpha = 0.55f))
+                    drawRect(Color.Black.copy(alpha = 0.3f))
                 }
             }
 
@@ -131,10 +132,11 @@ internal fun renderFocusLyricsPoster(
             }
 
             val badge = 14f * contentScale
-            translate(padding * scale, padding * scale) {
+            val brandTop = height - padding - badge
+            translate(padding * scale, brandTop * scale) {
                 with(logo) { draw(Size(badge * scale, badge * scale), colorFilter = ColorFilter.tint(style.secondaryColor)) }
             }
-            label(appName, padding + badge + 6f * contentScale, padding + 1f * contentScale, 11f * contentScale, style.secondaryColor, 200f)
+            label(appName, padding + badge + 6f * contentScale, brandTop + 1f * contentScale, 11f * contentScale, style.secondaryColor, 200f)
 
             val textLeft = padding * scale
             val textTop = lyricsTop * scale + (textHeight - renderedHeight) / 2f
@@ -143,21 +145,30 @@ internal fun renderFocusLyricsPoster(
                 translate(textX, textTop) { scale(fit.drawScale, pivot = Offset.Zero) { drawText(lyricsLayout) } }
             }
 
-            val footerTop = height - padding - footerSize
-            var headerX = padding
+            // Song header at the top, like the iOS lyrics view: a translucent bar with the cover and names.
+            val barLeft = padding * scale
+            val barTop = padding * scale
+            val barWidth = (340f - 2f * padding) * scale
+            val barHeight = headerHeight * scale
+            val dark = style.textColor.luminance() < 0.5f
+            drawRoundRect(
+                if (dark) Color.White.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.14f),
+                Offset(barLeft, barTop),
+                Size(barWidth, barHeight),
+                CornerRadius(14f * scale),
+            )
+            val coverSide = headerHeight - 12f * contentScale
+            var headerX = padding + 6f * contentScale
             artwork?.let {
-                val topLeft = Offset(padding * scale, footerTop * scale)
-                val side = footerSize * scale
-                val clip =
-                    Path().apply {
-                        addRoundRect(RoundRect(topLeft.x, topLeft.y, topLeft.x + side, topLeft.y + side, CornerRadius(10 * scale)))
-                    }
+                val topLeft = Offset(headerX * scale, (padding + 6f * contentScale) * scale)
+                val side = coverSide * scale
+                val clip = Path().apply { addRoundRect(RoundRect(topLeft.x, topLeft.y, topLeft.x + side, topLeft.y + side, CornerRadius(8 * scale))) }
                 clipPath(clip) { drawCover(it, topLeft, side) }
-                headerX += footerSize + 10f * contentScale
+                headerX += coverSide + 10f * contentScale
             }
-            val headerWidth = 340f - padding - headerX
-            label(title, headerX, footerTop + 4f * contentScale, 15f * contentScale, style.textColor, headerWidth)
-            label(artist, headerX, footerTop + 23f * contentScale, 12f * contentScale, style.secondaryColor, headerWidth)
+            val headerWidth = 340f - padding - 8f * contentScale - headerX
+            label(title, headerX, padding + 7f * contentScale, 14f * contentScale, style.textColor, headerWidth)
+            label(artist, headerX, padding + 25f * contentScale, 12f * contentScale, style.secondaryColor, headerWidth)
         }
     }
     return bitmap
