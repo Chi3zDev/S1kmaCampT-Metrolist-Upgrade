@@ -288,16 +288,19 @@ private fun DrawScope.drawTransport(
         val d = if (right) 1f else -1f
         val path =
             Path().apply {
-                moveTo(cx - unit * d, centerY - unit)
-                lineTo(cx + unit * d, centerY)
-                lineTo(cx - unit * d, centerY + unit)
+                moveTo(cx - unit * 0.9f * d, centerY - unit)
+                lineTo(cx + unit * 0.9f * d, centerY)
+                lineTo(cx - unit * 0.9f * d, centerY + unit)
                 close()
             }
         drawPath(path, style.secondaryColor)
     }
-    triangle(centerX - 4.5f * unit, false)
-    triangle(centerX + 4.5f * unit, true)
-    val barWidth = unit * 0.55f
-    drawRoundRect(style.textColor, Offset(centerX - unit * 0.9f, centerY - unit * 1.1f), Size(barWidth, unit * 2.2f), CornerRadius(barWidth / 2f))
-    drawRoundRect(style.textColor, Offset(centerX + unit * 0.35f, centerY - unit * 1.1f), Size(barWidth, unit * 2.2f), CornerRadius(barWidth / 2f))
+    // Double triangles around a larger pause, matching the image card.
+    triangle(centerX - 7.2f * unit, false)
+    triangle(centerX - 5.4f * unit, false)
+    triangle(centerX + 5.4f * unit, true)
+    triangle(centerX + 7.2f * unit, true)
+    val barWidth = unit * 0.7f
+    drawRoundRect(style.textColor, Offset(centerX - unit * 1.05f, centerY - unit * 1.5f), Size(barWidth, unit * 3f), CornerRadius(barWidth / 2f))
+    drawRoundRect(style.textColor, Offset(centerX + unit * 0.35f, centerY - unit * 1.5f), Size(barWidth, unit * 3f), CornerRadius(barWidth / 2f))
 }
