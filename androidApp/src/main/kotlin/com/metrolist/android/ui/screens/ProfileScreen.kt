@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.ui.component.glassScreenViewport
@@ -56,6 +55,9 @@ import com.metrolist.shared.ui.components.glassEdgeBrush
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.IosListGroup
+import com.metrolist.shared.ui.settings.IosListRow
+import com.metrolist.shared.ui.settings.iosBadgeColor
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
@@ -97,7 +99,7 @@ fun ProfileScreen(
             surface
         }
     val border = if (glass) BorderStroke(1.dp, glassEdgeBrush(Settings.shared.glassStyle == "CLEAR")) else null
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(14.dp)
     var confirmLogout by remember { mutableStateOf(false) }
 
     LazyColumn(
@@ -113,7 +115,7 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            LiquidGlassSurface(radius = 24.dp, modifier = Modifier.fillMaxWidth()) {
+            LiquidGlassSurface(radius = 14.dp, modifier = Modifier.fillMaxWidth()) {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = color),
                     border = border,
@@ -182,11 +184,27 @@ fun ProfileScreen(
                 }
             }
         }
-        item { ProfileRow(stringResource(Res.string.menu_history), onHistory, color, border) }
-        item { ProfileRow(stringResource(Res.string.statistics), onStatistics, color, border) }
-        item { ProfileRow(stringResource(Res.string.streak_page_title), onStreak, color, border) }
-        item { ProfileRow(stringResource(Res.string.integrations), onIntegrations, color, border) }
-        item { ProfileRow(stringResource(Res.string.settings), onSettings, color, border) }
+        item {
+            val rows =
+                listOf(
+                    Triple(stringResource(Res.string.menu_history), MetrolistIcons.Filled.MusicHistory, onHistory),
+                    Triple(stringResource(Res.string.statistics), MetrolistIcons.Filled.SsidChart, onStatistics),
+                    Triple(stringResource(Res.string.streak_page_title), MetrolistIcons.Filled.Star, onStreak),
+                    Triple(stringResource(Res.string.integrations), MetrolistIcons.Outlined.Api, onIntegrations),
+                    Triple(stringResource(Res.string.settings), MetrolistIcons.Outlined.Settings, onSettings),
+                )
+            IosListGroup {
+                rows.forEachIndexed { index, (title, icon, action) ->
+                    IosListRow(
+                        title = title,
+                        icon = icon,
+                        badgeColor = iosBadgeColor(title),
+                        showDivider = index != rows.lastIndex,
+                        onClick = action,
+                    )
+                }
+            }
+        }
         item {
             Column(Modifier.fillMaxWidth().padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(Res.string.account_menu_title, BuildConfig.APP_VERSION), style = MaterialTheme.typography.labelLarge)
@@ -207,25 +225,5 @@ fun ProfileScreen(
             },
             dismissButton = { LiquidGlassTextButton(onClick = { confirmLogout = false }) { Text(stringResource(Res.string.cancel)) } },
         )
-    }
-}
-
-@Composable
-private fun ProfileRow(
-    title: String,
-    onClick: () -> Unit,
-    color: Color,
-    border: BorderStroke?,
-) {
-    LiquidGlassSurface(radius = 20.dp, modifier = Modifier.fillMaxWidth()) {
-        Card(
-            onClick = onClick,
-            colors = CardDefaults.cardColors(containerColor = color),
-            border = border,
-            shape = RoundedCornerShape(20.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(title, modifier = Modifier.padding(20.dp), style = MaterialTheme.typography.titleMedium)
-        }
     }
 }
