@@ -18,17 +18,14 @@ import com.metrolist.shared.ui.components.glassEdgeBrush
 
 internal enum class PlayerPanelStyle { NONE, SOLID, GLASS }
 
-/** Only the Glass Card player may draw a card, and only while both glass switches are on. */
+/** The Glass Card player lays its controls straight on the backdrop, so no style draws a panel. */
+@Suppress("UNUSED_PARAMETER")
 internal fun playerPanelStyle(
     playerType: PlayerType,
     glassEnabled: Boolean,
     playerEnabled: Boolean,
     lyricsVisible: Boolean,
-): PlayerPanelStyle =
-    when {
-        playerType == PlayerType.GLASS_CARD && glassEnabled && playerEnabled && !lyricsVisible -> PlayerPanelStyle.GLASS
-        else -> PlayerPanelStyle.NONE
-    }
+): PlayerPanelStyle = PlayerPanelStyle.NONE
 
 /** The player uses the selected material without introducing another backdrop blur. */
 internal fun playerGlassOpacity(

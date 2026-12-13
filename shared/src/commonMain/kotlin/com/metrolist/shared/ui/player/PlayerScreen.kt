@@ -1555,14 +1555,6 @@ fun PlayerScreen(
                                             } else {
                                                 Modifier
                                             },
-                                        ).then(
-                                            if (playerType == PlayerType.GLASS_CARD && Settings.shared.glassNavigation &&
-                                                Settings.shared.glassPlayer
-                                            ) {
-                                                Modifier.padding(horizontal = 16.dp)
-                                            } else {
-                                                Modifier
-                                            },
                                         ).padding(top = 16.dp),
                             ) {
                                 val lyricsMotion =

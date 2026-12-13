@@ -1,6 +1,5 @@
 package com.metrolist.shared.ui.player
 
-import com.metrolist.shared.settings.PlayerType
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -35,25 +34,6 @@ class PlayerArtworkTransitionSettingTest {
         assertFalse(playerDecorativeMotionAllowed(visible = false, lightMode = false, deviceAllowed = true))
         assertFalse(playerDecorativeMotionAllowed(visible = true, lightMode = true, deviceAllowed = true))
         assertFalse(playerDecorativeMotionAllowed(visible = true, lightMode = false, deviceAllowed = false))
-    }
-
-    @Test
-    fun onlyGlassCardWithBothSwitchesOnDrawsPanel() {
-        for (type in PlayerType.entries) {
-            for (master in listOf(false, true)) {
-                for (player in listOf(false, true)) {
-                    for (lyrics in listOf(false, true)) {
-                        val expected =
-                            if (type == PlayerType.GLASS_CARD && master && player && !lyrics) {
-                                PlayerPanelStyle.GLASS
-                            } else {
-                                PlayerPanelStyle.NONE
-                            }
-                        assertEquals(expected, playerPanelStyle(type, master, player, lyrics))
-                    }
-                }
-            }
-        }
     }
 
     @Test
