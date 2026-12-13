@@ -497,12 +497,20 @@ fun LyricsShareDialog(
                         }
                     }
                     // The preview stays in view while the options below scroll.
-                    Box(Modifier.fillMaxWidth().weight(1.1f), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1.1f)
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Box(
                             Modifier
                                 .fillMaxHeight()
                                 .aspectRatio(1f / format.aspect)
-                                .clip(RoundedCornerShape(12.dp)),
+                                .clip(RoundedCornerShape(18.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
                             (previewFrame ?: bitmap)?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }

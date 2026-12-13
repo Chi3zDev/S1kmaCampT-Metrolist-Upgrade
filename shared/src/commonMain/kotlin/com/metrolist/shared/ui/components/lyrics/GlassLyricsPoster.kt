@@ -168,7 +168,7 @@ internal fun renderGlassLyricsPoster(
                         style.weight?.fontWeight
                             ?: if (style.font == LyricsPosterFont.NUNITO_EXTRABOLD) FontWeight.ExtraBold else FontWeight.Bold,
                     fontSize = fontSize.sp,
-                    lineHeight = (fontSize * 1.15f).sp,
+                    lineHeight = (fontSize * 1.24f).sp,
                     textAlign = style.alignment,
                 ),
             constraints = textConstraints,
@@ -177,7 +177,7 @@ internal fun renderGlassLyricsPoster(
             density = density,
             layoutDirection = layoutDirection,
         )
-    val fit = fitLyricsImageText(maxTextHeight, style.textScale, maxFontSize = 32f) { measureText(it).size.height.toFloat() }
+    val fit = fitLyricsImageText(maxTextHeight, style.textScale, maxFontSize = 40f) { measureText(it).size.height.toFloat() }
     val measured = measureText(fit.fontSize)
     val renderedHeight = measured.size.height * fit.drawScale
     val footerHeight = 82f * scale

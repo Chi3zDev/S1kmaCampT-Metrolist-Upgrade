@@ -79,7 +79,7 @@ internal fun renderLyricsVideoFrame(
     val firstFade = if (active == 0) eased else 1f
 
     val inner = 16f
-    val cardWidth = if (landscape) DESIGN_WIDTH * 0.94f else DESIGN_WIDTH * 0.88f
+    val cardWidth = if (landscape) DESIGN_WIDTH * 0.94f else DESIGN_WIDTH * 0.9f
     val cardLeft = (DESIGN_WIDTH - cardWidth) / 2f
     val titleBlock = 34f
     val progressBlock = 22f
@@ -109,7 +109,13 @@ internal fun renderLyricsVideoFrame(
     }
     val slot = windowHeight / 3f
     val textScale = style.textScale.coerceIn(0.7f, 1.4f)
-    val lyricSize = (minOf(slot * 0.4f, 21f) * textScale).coerceAtLeast(9f)
+    // A wrapped line must still fit its slot, otherwise neighbouring lines overlap; wide canvases show one line per slot.
+    val maxLyricLines = if (landscape) 1 else 2
+    val lyricSize =
+        minOf(
+            minOf(slot * (if (landscape) 0.6f else 0.4f), 21f) * textScale,
+            slot * 0.92f / (maxLyricLines * 1.18f),
+        ).coerceAtLeast(5f)
     val fontFamily = style.fontFamilyOverride ?: style.font.family
     val weight = style.weight?.fontWeight ?: FontWeight.Bold
     val dimmed = style.textColor.copy(alpha = 0.4f)
@@ -137,7 +143,7 @@ internal fun renderLyricsVideoFrame(
                     RoundRect(cardLeft * scale, cardTop * scale, (cardLeft + cardWidth) * scale, (cardTop + cardHeight) * scale, CornerRadius(26f * scale)),
                 )
             }
-        drawPath(card, if (light) Color.Black.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.14f))
+        drawPath(card, if (light) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.34f))
         drawPath(card, style.textColor.copy(alpha = 0.18f), style = Stroke(scale))
 
         fun label(
@@ -193,7 +199,7 @@ internal fun renderLyricsVideoFrame(
                                 fontFamily = fontFamily,
                                 textAlign = TextAlign.Start,
                             ),
-                        maxLines = 2,
+                        maxLines = maxLyricLines,
                         overflow = TextOverflow.Ellipsis,
                         constraints = Constraints(minWidth = 0, maxWidth = (columnWidth * scale / factor).toInt().coerceAtLeast(1)),
                         density = density,
@@ -228,12 +234,11 @@ private fun DrawScope.drawVideoBackground(
 ) {
     drawRect(style.backgroundColor)
     when (style.background) {
-        LyricsImageBackground.SOLID -> Unit
-
-        LyricsImageBackground.BLUR, LyricsImageBackground.GLASS -> {
+        // The translucent card needs a backdrop, so a solid choice still shows the blurred cover when there is one.
+        LyricsImageBackground.SOLID, LyricsImageBackground.BLUR, LyricsImageBackground.GLASS -> {
             blurredArtwork?.let {
                 drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High)
-                drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.55f else 0.5f))
+                drawRect(Color.Black.copy(alpha = if (style.background == LyricsImageBackground.GLASS) 0.45f else 0.32f))
             }
         }
 
