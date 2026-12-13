@@ -220,7 +220,7 @@ internal fun renderGlassLyricsPoster(
             }
         }
         if (style.background != LyricsImageBackground.SOLID) {
-            drawRect(Color.Black.copy(alpha = 0.30f))
+            drawRect(Color.Black.copy(alpha = 0.14f))
         }
         val cardPath =
             Path().apply {

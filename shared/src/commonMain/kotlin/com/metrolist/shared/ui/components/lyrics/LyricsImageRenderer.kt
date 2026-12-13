@@ -203,6 +203,22 @@ internal fun renderLyricsImage(
             aspect,
         )
     }
+    if (style.posterStyle == LyricsPosterStyle.CLASSIC && !story) {
+        return renderClassicCardLyricsPoster(
+            lyrics,
+            title,
+            artist,
+            appName,
+            artwork,
+            blurredArtwork,
+            palette,
+            style,
+            textMeasurer,
+            layoutDirection,
+            sizePx,
+            aspect,
+        )
+    }
     if (style.posterStyle == LyricsPosterStyle.FOCUS) {
         return renderFocusLyricsPoster(
             lyrics,
