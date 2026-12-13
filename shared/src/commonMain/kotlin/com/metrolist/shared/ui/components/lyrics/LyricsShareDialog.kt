@@ -96,6 +96,8 @@ import com.metrolist.shared.generated.resources.lyrics_poster_weight_bold
 import com.metrolist.shared.generated.resources.lyrics_poster_weight_extrabold
 import com.metrolist.shared.generated.resources.lyrics_poster_weight_medium
 import com.metrolist.shared.generated.resources.lyrics_poster_weight_normal
+import com.metrolist.shared.generated.resources.lyrics_preview_play
+import com.metrolist.shared.generated.resources.lyrics_preview_stop
 import com.metrolist.shared.generated.resources.lyrics_share_artwork_failed
 import com.metrolist.shared.generated.resources.lyrics_share_as_video
 import com.metrolist.shared.generated.resources.lyrics_share_auto_fit
@@ -146,6 +148,7 @@ import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.utils.ShareUrls
 import kotlin.math.roundToInt
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -171,6 +174,7 @@ fun LyricsShareDialog(
     songDurationMs: Long? = null,
     clip: LyricsShareClip? = null,
     onExportVideo: (suspend (LyricsVideoRequest, LyricsVideoDestination) -> LyricsVideoOutcome)? = null,
+    previewAudio: LyricsPreviewAudio? = null,
     onExport: suspend (ImageBitmap) -> Boolean,
     onShareText: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -405,6 +409,48 @@ fun LyricsShareDialog(
             }
         }
     }
+    var previewing by remember { mutableStateOf(false) }
+    var previewFrame by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(videoMode) { if (!videoMode) previewing = false }
+    LaunchedEffect(previewing) {
+        val clip = clip
+        if (!previewing || clip == null) return@LaunchedEffect
+        val total = (clip.durationMs - startShiftMs).coerceIn(3_000L, 30_000L)
+        val width = 540
+        val height = (width * format.aspect).roundToInt()
+        try {
+            val audible = previewAudio?.start((clip.startMs + startShiftMs).coerceAtLeast(0L)) ?: false
+            silentNotice = previewAudio == null || !audible
+            val mark = TimeSource.Monotonic.markNow()
+            while (true) {
+                val elapsed = mark.elapsedNow().inWholeMilliseconds
+                if (elapsed >= total) break
+                previewFrame =
+                    withContext(Dispatchers.Default) {
+                        renderMutex.withLock {
+                            renderLyricsVideoFrame(
+                                clip,
+                                (elapsed + startShiftMs).coerceAtLeast(0L),
+                                title,
+                                artist,
+                                artwork,
+                                blurredArtwork,
+                                palette,
+                                renderStyle.copy(songPositionMs = songDurationMs?.let { (clip.startMs + startShiftMs + elapsed).coerceAtLeast(0L) }),
+                                measurer,
+                                direction,
+                                width,
+                                height,
+                            )
+                        }
+                    }
+            }
+        } finally {
+            previewAudio?.stop()
+            previewing = false
+            previewFrame = null
+        }
+    }
     val scrollState = rememberLazyListState()
     Dialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -443,6 +489,11 @@ fun LyricsShareDialog(
                                     },
                                 )
                             }
+                            if (videoMode) {
+                                LiquidGlassCompactButton(enabled = bitmap != null && !busy, onClick = { previewing = !previewing }) {
+                                    Text(stringResource(if (previewing) Res.string.lyrics_preview_stop else Res.string.lyrics_preview_play))
+                                }
+                            }
                         }
                     }
                     // The preview stays in view while the options below scroll.
@@ -454,7 +505,7 @@ fun LyricsShareDialog(
                                 .clip(RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center,
                         ) {
-                            bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
+                            (previewFrame ?: bitmap)?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
                             if (bitmap == null && !failed) ContainedLoadingIndicator()
                         }
                     }

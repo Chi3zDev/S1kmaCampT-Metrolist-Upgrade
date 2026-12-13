@@ -51,6 +51,7 @@ import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.glass.rememberQweGlassAvailable
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
+import com.metrolist.android.utils.LyricsPreviewPlayer
 import com.metrolist.android.utils.exportLyricsVideo
 import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.api.artwork.CanvasContentSource
@@ -374,6 +375,19 @@ class AndroidPlayerPlatform(
         var selection by remember(song.id) { mutableStateOf<LyricsShareSelection?>(null) }
         val shareTitle = stringResource(Res.string.share_lyrics)
         val storyTitle = stringResource(Res.string.share_song_to_story)
+        val previewPlayer =
+            remember(song.id) {
+                LyricsPreviewPlayer(
+                    context,
+                    { audioCacheManager.cachedAudioUri(song.id) },
+                    {
+                        val playing = playerConnection.isPlaying.value
+                        if (playing) playerConnection.togglePlayPause()
+                        playing
+                    },
+                    { if (!playerConnection.isPlaying.value) playerConnection.togglePlayPause() },
+                )
+            }
         PopupContent(selection) { shared ->
             LyricsShareDialog(
                 text = shared.text,
@@ -387,6 +401,7 @@ class AndroidPlayerPlatform(
                 isLocal = song.isLocal,
                 songDurationMs = song.duration?.takeIf { it > 0L },
                 onExport = { shareImage(context, it, storyTitle) },
+                previewAudio = previewPlayer,
                 onExportVideo = { request, destination ->
                     exportLyricsVideo(context, request, destination, storyTitle, audioCacheManager.cachedAudioUri(song.id))
                 },
