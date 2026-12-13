@@ -1,19 +1,25 @@
 package com.metrolist.shared.ui.player
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateOffsetAsState
 import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -30,6 +36,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -44,7 +51,10 @@ import com.metrolist.shared.ui.components.LocalVisualWorkActive
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.time.TimeSource
 
 /** Normalized arm contact point moves from the outer grooves toward the label. */
@@ -56,6 +66,19 @@ internal fun vinylArmContact(progress: Float): Offset {
 internal const val VINYL_PLAYING_DEGREES_PER_SECOND = 65f
 internal const val VINYL_DISC_SIZE_FRACTION = 0.78f
 internal const val VINYL_LABEL_SIZE_FRACTION = 0.58f
+
+/** Largest sideways shift of the record, as a fraction of the deck width. */
+internal const val VINYL_MAX_SHIFT_FRACTION = 0.2f
+
+/** Drag resistance: follows the finger at first and stiffens toward [maxShift]. */
+internal fun vinylShift(
+    rawDrag: Float,
+    maxShift: Float,
+): Float {
+    if (maxShift <= 0f || !rawDrag.isFinite()) return 0f
+    val resisted = maxShift * (1f - exp(-abs(rawDrag) / maxShift))
+    return if (rawDrag < 0f) -resisted else resisted
+}
 
 internal fun vinylArmTarget(
     progress: Float,
@@ -74,9 +97,14 @@ internal fun VinylRecord(
     val angle = remember { mutableFloatStateOf(0f) }
     val velocity = remember { mutableFloatStateOf(0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val scope = rememberCoroutineScope()
+    val shift = remember { Animatable(0f) }
+    var rawDrag by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val spinning = isPlaying && !dragging
     val visibility = LocalVisualWorkActive.current
     val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    LaunchedEffect(isPlaying, visible, motionScale, lifecycle, visibility) {
+    LaunchedEffect(spinning, visible, motionScale, lifecycle, visibility) {
         if (!visible || motionScale <= 0f) {
             velocity.floatValue = 0f
             return@LaunchedEffect
@@ -89,13 +117,13 @@ internal fun VinylRecord(
                 }
                 val clock = TimeSource.Monotonic.markNow()
                 var previous = clock.elapsedNow().inWholeMilliseconds
-                while (isPlaying || velocity.floatValue > 0.5f) {
+                while (spinning || velocity.floatValue > 0.5f) {
                     delay(33)
                     val now = clock.elapsedNow().inWholeMilliseconds
                     val seconds = ((now - previous).coerceIn(0, 100) / 1000f)
                     previous = now
-                    val target = if (isPlaying) VINYL_PLAYING_DEGREES_PER_SECOND else 0f
-                    val amount = (seconds / if (isPlaying) 0.5f else 1.0f).coerceIn(0f, 1f)
+                    val target = if (spinning) VINYL_PLAYING_DEGREES_PER_SECOND else 0f
+                    val amount = (seconds / if (spinning) 0.5f else 1.0f).coerceIn(0f, 1f)
                     velocity.floatValue += (target - velocity.floatValue) * amount
                     angle.floatValue = (angle.floatValue + velocity.floatValue * seconds) % 360f
                 }
@@ -105,7 +133,7 @@ internal fun VinylRecord(
     }
 
     val armEnd by animateOffsetAsState(
-        targetValue = vinylArmTarget(progress, isPlaying),
+        targetValue = vinylArmTarget(progress, spinning),
         animationSpec = if (visible && motionScale > 0f) tween(600) else snap(),
         label = "vinylTonearm",
     )
@@ -115,7 +143,7 @@ internal fun VinylRecord(
             val corner = size.minDimension * 0.075f
             val plate = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(corner))) }
             drawRoundRect(
-                brush = Brush.linearGradient(listOf(Color(0xFFBFC5C7), Color(0xFF858D90), Color(0xFFCED2D3))),
+                brush = Brush.linearGradient(listOf(Color(0xFF3A3C40), Color(0xFF1B1C1F), Color(0xFF2E3033))),
                 cornerRadius = CornerRadius(corner),
             )
             clipPath(plate) {
@@ -128,14 +156,48 @@ internal fun VinylRecord(
                 }
             }
             drawCircle(
-                Brush.radialGradient(listOf(Color(0xFF242629), Color(0xFF777E80), Color(0xFF323638))),
+                Brush.radialGradient(listOf(Color(0xFF0E0E10), Color(0xFF2A2C2F), Color(0xFF111113))),
                 radius = size.minDimension * 0.425f,
+            )
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.10f),
+                cornerRadius = CornerRadius(corner),
+                style = Stroke(size.minDimension * 0.004f),
             )
         }
         Box(
-            Modifier.fillMaxSize(VINYL_DISC_SIZE_FRACTION).graphicsLayer {
-                rotationZ = angle.floatValue
-            },
+            Modifier
+                .fillMaxSize(VINYL_DISC_SIZE_FRACTION)
+                .pointerInput(Unit) {
+                    val maxShift = size.width * VINYL_MAX_SHIFT_FRACTION / VINYL_DISC_SIZE_FRACTION
+                    detectHorizontalDragGestures(
+                        onDragStart = {
+                            dragging = true
+                            rawDrag = 0f
+                        },
+                        onDragEnd = {
+                            dragging = false
+                            scope.launch {
+                                shift.animateTo(
+                                    0f,
+                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                                )
+                            }
+                        },
+                        onDragCancel = {
+                            dragging = false
+                            scope.launch { shift.animateTo(0f, spring(stiffness = Spring.StiffnessMedium)) }
+                        },
+                    ) { change, delta ->
+                        change.consume()
+                        rawDrag += delta
+                        scope.launch { shift.snapTo(vinylShift(rawDrag, maxShift)) }
+                    }
+                }.graphicsLayer {
+                    translationX = shift.value
+                    // The record rolls slightly with the shift, so it reads as sliding on the deck.
+                    rotationZ = angle.floatValue + shift.value / size.width * 40f
+                },
             contentAlignment = Alignment.Center,
         ) {
             Canvas(Modifier.fillMaxSize()) {
@@ -179,7 +241,7 @@ internal fun VinylRecord(
             Canvas(Modifier.fillMaxSize(VINYL_LABEL_SIZE_FRACTION)) {
                 val r = size.minDimension / 2f
                 drawCircle(Color.Black.copy(alpha = 0.35f), r * 0.98f, style = Stroke(r * 0.035f))
-                drawCircle(Color.White.copy(alpha = 0.35f), r * 0.91f, style = Stroke(r * 0.012f))
+                drawCircle(Color(0xFFE2C275).copy(alpha = 0.75f), r * 0.91f, style = Stroke(r * 0.02f))
             }
             Canvas(Modifier.size(9.dp)) {
                 drawCircle(Color(0xFF222226))
