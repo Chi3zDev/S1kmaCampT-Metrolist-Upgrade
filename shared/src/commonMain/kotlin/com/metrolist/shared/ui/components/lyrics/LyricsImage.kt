@@ -64,7 +64,7 @@ internal fun lyricsPosterScaleOffset(
     }
 }
 
-internal const val LYRICS_SHARE_LINE_LIMIT = 6
+internal const val LYRICS_SHARE_LINE_LIMIT = 8
 
 internal fun toggleLyricsShareLine(
     selected: Set<Int>,

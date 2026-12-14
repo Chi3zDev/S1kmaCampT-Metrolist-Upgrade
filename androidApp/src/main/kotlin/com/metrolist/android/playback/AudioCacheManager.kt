@@ -342,6 +342,21 @@ class AudioCacheManager(
                 directory.listFiles()?.forEach { it.delete() }
                 val partial = File(directory, "${target.name}.part")
 
+                // A download stored as pieces of other files is joined into one file first.
+                val legacy = database.dao().cachedAudio(songId)?.let { LegacyAudioFile.fromPath(context, it.filePath) }
+                if (legacy != null) {
+                    try {
+                        LegacyAudioFile.read(legacy).copyTo(partial)
+                        if (partial.length() >= MIN_AUDIO_BYTES && partial.renameTo(target)) return@withLock target.toUri().toString()
+                    } catch (e: CancellationException) {
+                        partial.delete()
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).w(e, "lyrics audio copy failed songId=%s", songId)
+                    }
+                    partial.delete()
+                }
+
                 suspend fun save(source: PlaybackResource?): Boolean {
                     if (source == null || (!source.isSabr && !source.isDirectFile)) return false
                     return try {

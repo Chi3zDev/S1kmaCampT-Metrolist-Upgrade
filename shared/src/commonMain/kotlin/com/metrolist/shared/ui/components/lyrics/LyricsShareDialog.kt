@@ -35,6 +35,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
@@ -43,6 +44,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -76,6 +78,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import coil3.SingletonImageLoader
@@ -96,6 +99,10 @@ import com.metrolist.shared.generated.resources.customize_colors
 import com.metrolist.shared.generated.resources.fira_sans_poster_bold
 import com.metrolist.shared.generated.resources.gradient
 import com.metrolist.shared.generated.resources.logo
+import com.metrolist.shared.generated.resources.lyrics_lines_all
+import com.metrolist.shared.generated.resources.lyrics_lines_pick_all
+import com.metrolist.shared.generated.resources.lyrics_lines_pick_single
+import com.metrolist.shared.generated.resources.lyrics_lines_single
 import com.metrolist.shared.generated.resources.lyrics_mode_image
 import com.metrolist.shared.generated.resources.lyrics_mode_video
 import com.metrolist.shared.generated.resources.lyrics_poster_classic
@@ -224,6 +231,19 @@ fun LyricsShareDialog(
     val scope = rememberCoroutineScope()
     val shareUrl = ShareUrls.song(songId).takeUnless { isLocal }
     val shareText = stringResource(Res.string.lyrics_share_text, text, title, artist, shareUrl.orEmpty())
+    // Which of the selected lines go on the image: all of them (any can be hidden) or just one.
+    val textLines = remember(text) { text.lines().filter { it.isNotBlank() } }
+    var singleLine by remember(text) { mutableStateOf(false) }
+    var singleIndex by remember(text) { mutableStateOf(0) }
+    var hiddenLines by remember(text) { mutableStateOf(emptySet<Int>()) }
+    val shownText =
+        remember(text, textLines, singleLine, singleIndex, hiddenLines) {
+            when {
+                textLines.size <= 1 -> text
+                singleLine -> textLines[singleIndex.coerceIn(0, textLines.lastIndex)]
+                else -> textLines.filterIndexed { index, _ -> index !in hiddenLines }.ifEmpty { textLines }.joinToString("\n")
+            }
+        }
     var style by remember {
         mutableStateOf(
             decodeLyricsImageStyle(
@@ -260,7 +280,8 @@ fun LyricsShareDialog(
     val renderPosterStyle = if (videoMode) LyricsPosterStyle.PLAYER else style.posterStyle
     val artworkBlurRadius =
         if (renderPosterStyle == LyricsPosterStyle.GLASS_CARD || renderPosterStyle == LyricsPosterStyle.PLAYER) {
-            12
+            // Glass blurs the cover hard; the blur choice keeps it recognisable.
+            if (style.background == LyricsImageBackground.BLUR) 4 else 12
         } else if (glassEnabled && style.background == LyricsImageBackground.GLASS) {
             (
                 glassStrength / 100f *
@@ -315,8 +336,6 @@ fun LyricsShareDialog(
             style.background == LyricsImageBackground.GLASS
         ) {
             LyricsImageBackground.SOLID
-        } else if (videoMode && style.background == LyricsImageBackground.SOLID && artwork != null) {
-            LyricsImageBackground.BLUR
         } else {
             style.background
         }
@@ -351,7 +370,7 @@ fun LyricsShareDialog(
     // Invalidate immediately when any render input changes. Export is disabled until the
     // corresponding preview is ready, so it cannot silently use a newer style than shown.
     var bitmap by remember(
-        text,
+        shownText,
         title,
         artist,
         appName,
@@ -370,7 +389,7 @@ fun LyricsShareDialog(
         startShiftMs,
     ) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(
-        text,
+        shownText,
         title,
         artist,
         appName,
@@ -400,13 +419,13 @@ fun LyricsShareDialog(
                                 // A still from the video, just after the first line has settled.
                                 return@withLock renderLyricsVideoFrame(
                                     clip,
-                                    (startShiftMs + 700L).coerceAtLeast(0L),
+                                    (startShiftMs + 900L).coerceAtLeast(0L),
                                     title,
                                     artist,
                                     artwork,
                                     blurredArtwork,
                                     palette,
-                                    renderStyle.copy(songPositionMs = songDurationMs?.let { (clip.startMs + startShiftMs + 700L).coerceAtLeast(0L) }),
+                                    renderStyle.copy(songPositionMs = songDurationMs?.let { (clip.startMs + startShiftMs + 900L).coerceAtLeast(0L) }),
                                     measurer,
                                     direction,
                                     540,
@@ -414,7 +433,7 @@ fun LyricsShareDialog(
                                 )
                             }
                             renderLyricsImage(
-                                text,
+                                shownText,
                                 title,
                                 artist,
                                 appName,
@@ -608,6 +627,56 @@ fun LyricsShareDialog(
                             modifier = Modifier.fillMaxSize().padding(end = 16.dp),
                         ) {
                             if (artworkFailed) item { Text(stringResource(Res.string.lyrics_share_artwork_failed)) }
+                            if (tab == LyricsShareTab.TEXT && !videoMode && textLines.size > 1) item {
+                                LyricsSegmented(
+                                    labels = listOf(stringResource(Res.string.lyrics_lines_all), stringResource(Res.string.lyrics_lines_single)),
+                                    selected = if (singleLine) 1 else 0,
+                                    enabled = !busy,
+                                    onSelect = { singleLine = it == 1 },
+                                )
+                                Text(
+                                    stringResource(if (singleLine) Res.string.lyrics_lines_pick_single else Res.string.lyrics_lines_pick_all),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                                textLines.forEachIndexed { index, line ->
+                                    val checked = if (singleLine) index == singleIndex else index !in hiddenLines
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .selectable(
+                                                    selected = checked,
+                                                    enabled = !busy,
+                                                    role = if (singleLine) Role.RadioButton else Role.Checkbox,
+                                                    onClick = {
+                                                        if (singleLine) {
+                                                            singleIndex = index
+                                                        } else if (index in hiddenLines) {
+                                                            hiddenLines = hiddenLines - index
+                                                        } else if (hiddenLines.size < textLines.size - 1) {
+                                                            hiddenLines = hiddenLines + index
+                                                        }
+                                                    },
+                                                ),
+                                    ) {
+                                        if (singleLine) {
+                                            RadioButton(selected = checked, onClick = null, enabled = !busy)
+                                        } else {
+                                            Checkbox(checked = checked, onCheckedChange = null, enabled = !busy)
+                                        }
+                                        Text(
+                                            line,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
                             if (tab == LyricsShareTab.TEXT) item {
                                 Text(stringResource(Res.string.lyrics_share_text_size, (style.textScale * 100).roundToInt()))
                                 val textScaleState = rememberSliderState(value = style.textScale, trackRange = 0.5f..2f)
@@ -947,7 +1016,7 @@ fun LyricsShareDialog(
                                                 withContext(Dispatchers.Default) {
                                                     renderMutex.withLock {
                                                         renderLyricsImage(
-                                                            text,
+                                                            shownText,
                                                             title,
                                                             artist,
                                                             appName,
@@ -1044,7 +1113,7 @@ private fun LyricsColorSwatches(
 
 /** A pill-shaped segmented control like the one on iOS. */
 @Composable
-private fun LyricsSegmented(
+internal fun LyricsSegmented(
     labels: List<String>,
     selected: Int,
     enabled: Boolean,

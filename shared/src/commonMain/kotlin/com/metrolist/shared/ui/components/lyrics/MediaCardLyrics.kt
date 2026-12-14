@@ -42,8 +42,7 @@ import kotlin.math.sin
 
 /**
  * The "now playing" media card shared by the Player poster and the lyrics video: a frosted card with the cover, the
- * song, the lyrics, a progress bar, transport controls, a volume row and an output pill, with three action icons beside
- * it. Everything is laid out in design pixels where the canvas is 340 wide.
+ * song, the lyrics, a progress bar, transport controls, a volume row and an output pill. Everything is laid out in design pixels where the canvas is 340 wide.
  */
 internal class MediaCardLyricsFit(
     val fontSize: Float,
@@ -74,10 +73,6 @@ internal class MediaCardLayout(
     val controlsSpread: Float,
     val volumeCenterY: Float,
     val pill: Rect?,
-    val sideCenterX: Float,
-    val sideFirstY: Float,
-    val sideStep: Float,
-    val sideSize: Float,
     /** Where the lighter top part of the card ends. */
     val glassSplit: Float,
 )
@@ -153,10 +148,10 @@ private fun tallLayout(
             return MediaCardLayout(
                 wide = false,
                 card = Rect(left, top, left + cardWidth, top + cardHeight),
-                radius = 15f * u,
+                radius = 8f * u,
                 unit = u,
                 cover = cover,
-                coverRadius = 4f * u,
+                coverRadius = 3.2f * u,
                 textLeft = left + pad,
                 textWidth = cardWidth - 2f * pad,
                 titleTop = titleTop,
@@ -174,10 +169,6 @@ private fun tallLayout(
                 controlsSpread = 20f * u,
                 volumeCenterY = volumeY,
                 pill = pill,
-                sideCenterX = left + cardWidth + 7.2f * u,
-                sideFirstY = top + cardHeight * 0.336f,
-                sideStep = cardHeight * 0.092f,
-                sideSize = 5.6f * u,
                 glassSplit = glassSplit,
             )
         }
@@ -194,8 +185,8 @@ private fun wideLayout(
     lyricsFit: (Float, Float, Float) -> MediaCardLyricsFit,
 ): MediaCardLayout {
     val cardHeight = canvasHeight * 0.82f * cs.coerceAtMost(1.05f)
-    val cardWidth = canvasWidth * 0.86f
-    val left = canvasWidth * 0.035f
+    val cardWidth = canvasWidth * 0.9f
+    val left = (canvasWidth - cardWidth) / 2f
     val top = (canvasHeight - cardHeight) / 2f
     val pad = 0.07f * cardHeight
     val u = cardHeight / 69f
@@ -210,10 +201,10 @@ private fun wideLayout(
     return MediaCardLayout(
         wide = true,
         card = Rect(left, top, left + cardWidth, top + cardHeight),
-        radius = 0.17f * cardHeight,
+        radius = 0.09f * cardHeight,
         unit = u,
         cover = cover,
-        coverRadius = 0.05f * cardHeight,
+        coverRadius = 0.04f * cardHeight,
         textLeft = columnLeft,
         textWidth = columnWidth,
         titleTop = top + 0.05f * cardHeight,
@@ -236,15 +227,14 @@ private fun wideLayout(
             } else {
                 null
             },
-        sideCenterX = left + cardWidth + canvasWidth * 0.05f,
-        sideFirstY = top + cardHeight * 0.336f,
-        sideStep = cardHeight * 0.092f,
-        sideSize = 5.2f * u,
         glassSplit = top + cardHeight * 0.5f,
     )
 }
 
-/** The backdrop of the card: the blurred cover pushed a little darker towards the corners, or a gradient or plain colour. */
+/**
+ * The backdrop of the card, one look for each background choice: glass is the cover blurred hard and pushed darker towards
+ * the corners, blur keeps the cover recognisable and bright, solid is one flat colour and gradient blends the cover's colours.
+ */
 internal fun DrawScope.drawMediaCardBackdrop(
     style: LyricsImageStyle,
     blurredArtwork: ImageBitmap?,
@@ -267,15 +257,42 @@ internal fun DrawScope.drawMediaCardBackdrop(
             drawRect(Brush.linearGradient(colors))
         }
     }
-    if (style.background != LyricsImageBackground.SOLID) {
-        // Darker corners keep the card the brightest thing on the canvas.
-        drawRect(
-            Brush.radialGradient(
-                listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
-                center = Offset(size.width / 2f, size.height / 2f),
-                radius = max(size.width, size.height) * 0.78f,
-            ),
-        )
+    when (style.background) {
+        LyricsImageBackground.GLASS -> {
+            // Darker corners keep the card the brightest thing on the canvas, and a soft sheen lies across the top.
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    radius = max(size.width, size.height) * 0.78f,
+                ),
+            )
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.Transparent), endY = size.height * 0.4f))
+        }
+
+        LyricsImageBackground.BLUR -> {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f)),
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    radius = max(size.width, size.height) * 0.9f,
+                ),
+            )
+        }
+
+        LyricsImageBackground.GRADIENT -> {
+            drawRect(
+                Brush.radialGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                    center = Offset(size.width / 2f, size.height / 2f),
+                    radius = max(size.width, size.height) * 0.85f,
+                ),
+            )
+        }
+
+        LyricsImageBackground.SOLID -> {
+            Unit
+        }
     }
 }
 
@@ -384,13 +401,6 @@ internal fun DrawScope.drawMediaCard(
     drawVolumeRow(layout, scale, ink)
 
     layout.pill?.let { drawMediaPill(it, scale, style, textMeasurer, density, layoutDirection) }
-
-    // Action icons beside the card: favourite, the song, and where it plays.
-    val cx = layout.sideCenterX * scale
-    val size = layout.sideSize * scale
-    drawHeart(Offset(cx, layout.sideFirstY * scale), size, ink.copy(alpha = ink.alpha * 0.5f))
-    drawNote(Offset(cx, (layout.sideFirstY + layout.sideStep) * scale), size * 1.05f, ink)
-    drawBroadcast(Offset(cx, (layout.sideFirstY + 2f * layout.sideStep) * scale), size * 1.05f, ink.copy(alpha = ink.alpha * 0.5f))
 }
 
 private fun DrawScope.drawEqualizer(
@@ -496,66 +506,6 @@ private fun DrawScope.drawSpeaker(
             val r = size * factor
             drawArc(color, -48f, 96f, false, Offset(origin.x + size * 1.9f - r * 0.55f, origin.y - r), Size(r * 1.1f, r * 2f), style = stroke)
         }
-    }
-}
-
-private fun DrawScope.drawHeart(
-    center: Offset,
-    size: Float,
-    color: Color,
-) {
-    val s = size * 0.6f
-    val path =
-        Path().apply {
-            moveTo(center.x, center.y + 0.62f * s)
-            cubicTo(center.x - 1.25f * s, center.y - 0.15f * s, center.x - 0.62f * s, center.y - 1.0f * s, center.x, center.y - 0.38f * s)
-            cubicTo(center.x + 0.62f * s, center.y - 1.0f * s, center.x + 1.25f * s, center.y - 0.15f * s, center.x, center.y + 0.62f * s)
-            close()
-        }
-    drawPath(path, color)
-}
-
-private fun DrawScope.drawNote(
-    center: Offset,
-    size: Float,
-    color: Color,
-) {
-    val left = center.x - size / 2f
-    val top = center.y - size / 2f
-    fun x(v: Float) = left + v * size
-
-    fun y(v: Float) = top + v * size
-    val headWidth = 0.38f * size
-    val headHeight = 0.28f * size
-    drawOval(color, Offset(x(0.04f), y(0.74f)), Size(headWidth, headHeight))
-    drawOval(color, Offset(x(0.6f), y(0.62f)), Size(headWidth, headHeight))
-    val stem = 0.085f * size
-    drawRect(color, Offset(x(0.04f) + headWidth - stem, y(0.18f)), Size(stem, y(0.88f) - y(0.18f)))
-    drawRect(color, Offset(x(0.6f) + headWidth - stem, y(0.06f)), Size(stem, y(0.76f) - y(0.06f)))
-    val beam =
-        Path().apply {
-            moveTo(x(0.04f) + headWidth - stem, y(0.18f))
-            lineTo(x(0.6f) + headWidth, y(0.04f))
-            lineTo(x(0.6f) + headWidth, y(0.24f))
-            lineTo(x(0.04f) + headWidth - stem, y(0.38f))
-            close()
-        }
-    drawPath(beam, color)
-}
-
-private fun DrawScope.drawBroadcast(
-    center: Offset,
-    size: Float,
-    color: Color,
-) {
-    val stroke = Stroke(size * 0.1f, cap = StrokeCap.Round)
-    val dot = Offset(center.x, center.y - size * 0.1f)
-    drawCircle(color, size * 0.1f, dot)
-    drawLine(color, Offset(dot.x, dot.y + size * 0.12f), Offset(dot.x, center.y + size * 0.5f), strokeWidth = size * 0.1f, cap = StrokeCap.Round)
-    listOf(0.3f, 0.52f).forEach { factor ->
-        val r = size * factor
-        drawArc(color, -50f, 100f, false, Offset(dot.x - r, dot.y - r), Size(r * 2f, r * 2f), style = stroke)
-        drawArc(color, 130f, 100f, false, Offset(dot.x - r, dot.y - r), Size(r * 2f, r * 2f), style = stroke)
     }
 }
 
