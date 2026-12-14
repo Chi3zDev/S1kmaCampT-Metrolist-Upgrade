@@ -7,6 +7,8 @@
 
 package com.metrolist.shared.ui.components.lyrics
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -30,24 +33,20 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.TextButton
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import kotlinx.coroutines.Job
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -61,8 +60,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -81,11 +84,16 @@ import coil3.request.ImageRequest
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_font_nunito_bold
 import com.metrolist.shared.generated.resources.app_font_nunito_extrabold
+import com.metrolist.shared.generated.resources.app_font_plus_jakarta_sans_bold
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.archivo_black_poster
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.blurred_artwork
 import com.metrolist.shared.generated.resources.cancel
+import com.metrolist.shared.generated.resources.comic_relief_poster_bold
+import com.metrolist.shared.generated.resources.crimson_text_poster_bold
 import com.metrolist.shared.generated.resources.customize_colors
+import com.metrolist.shared.generated.resources.fira_sans_poster_bold
 import com.metrolist.shared.generated.resources.gradient
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.lyrics_mode_image
@@ -93,8 +101,13 @@ import com.metrolist.shared.generated.resources.lyrics_mode_video
 import com.metrolist.shared.generated.resources.lyrics_poster_classic
 import com.metrolist.shared.generated.resources.lyrics_poster_focus
 import com.metrolist.shared.generated.resources.lyrics_poster_font
+import com.metrolist.shared.generated.resources.lyrics_poster_font_archivo_black
+import com.metrolist.shared.generated.resources.lyrics_poster_font_comic_relief
+import com.metrolist.shared.generated.resources.lyrics_poster_font_crimson_text
+import com.metrolist.shared.generated.resources.lyrics_poster_font_fira_sans
 import com.metrolist.shared.generated.resources.lyrics_poster_font_handwriting
 import com.metrolist.shared.generated.resources.lyrics_poster_font_mono
+import com.metrolist.shared.generated.resources.lyrics_poster_font_poppins
 import com.metrolist.shared.generated.resources.lyrics_poster_font_sans
 import com.metrolist.shared.generated.resources.lyrics_poster_font_serif
 import com.metrolist.shared.generated.resources.lyrics_poster_format
@@ -127,9 +140,8 @@ import com.metrolist.shared.generated.resources.lyrics_tab_format
 import com.metrolist.shared.generated.resources.lyrics_tab_style
 import com.metrolist.shared.generated.resources.lyrics_tab_text
 import com.metrolist.shared.generated.resources.lyrics_video_choose
-import com.metrolist.shared.generated.resources.lyrics_video_stop
-import com.metrolist.shared.generated.resources.lyrics_video_preparing
 import com.metrolist.shared.generated.resources.lyrics_video_no_audio
+import com.metrolist.shared.generated.resources.lyrics_video_preparing
 import com.metrolist.shared.generated.resources.lyrics_video_save_gallery
 import com.metrolist.shared.generated.resources.lyrics_video_saved
 import com.metrolist.shared.generated.resources.lyrics_video_share
@@ -137,16 +149,7 @@ import com.metrolist.shared.generated.resources.lyrics_video_start
 import com.metrolist.shared.generated.resources.lyrics_video_start_earlier
 import com.metrolist.shared.generated.resources.lyrics_video_start_later
 import com.metrolist.shared.generated.resources.lyrics_video_start_value
-import com.metrolist.shared.generated.resources.app_font_plus_jakarta_sans_bold
-import com.metrolist.shared.generated.resources.archivo_black_poster
-import com.metrolist.shared.generated.resources.comic_relief_poster_bold
-import com.metrolist.shared.generated.resources.crimson_text_poster_bold
-import com.metrolist.shared.generated.resources.fira_sans_poster_bold
-import com.metrolist.shared.generated.resources.lyrics_poster_font_archivo_black
-import com.metrolist.shared.generated.resources.lyrics_poster_font_comic_relief
-import com.metrolist.shared.generated.resources.lyrics_poster_font_crimson_text
-import com.metrolist.shared.generated.resources.lyrics_poster_font_fira_sans
-import com.metrolist.shared.generated.resources.lyrics_poster_font_poppins
+import com.metrolist.shared.generated.resources.lyrics_video_stop
 import com.metrolist.shared.generated.resources.nunito_poster_bold
 import com.metrolist.shared.generated.resources.nunito_poster_extrabold
 import com.metrolist.shared.generated.resources.player_background_style
@@ -176,6 +179,7 @@ import kotlin.math.roundToInt
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -538,14 +542,33 @@ fun LyricsShareDialog(
                             (previewFrame ?: bitmap)?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
                             if (bitmap == null && !failed) ContainedLoadingIndicator()
                             if (videoMode) {
-                                FilledTonalButton(
+                                val glyphColor = MaterialTheme.colorScheme.onPrimary
+                                val description = stringResource(if (previewing) Res.string.lyrics_preview_stop else Res.string.lyrics_preview_play)
+                                // A small round button in the corner so the preview card stays fully visible.
+                                FilledIconButton(
                                     enabled = bitmap != null && !busy,
                                     onClick = { previewing = !previewing },
-                                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
-                                    shape = RoundedCornerShape(50),
-                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    modifier =
+                                        Modifier
+                                            .align(Alignment.BottomEnd)
+                                            .padding(10.dp)
+                                            .size(40.dp)
+                                            .semantics { contentDescription = description },
                                 ) {
-                                    Text(stringResource(if (previewing) Res.string.lyrics_preview_stop else Res.string.lyrics_preview_play), maxLines = 1)
+                                    Canvas(Modifier.size(16.dp)) {
+                                        if (previewing) {
+                                            drawRoundRect(glyphColor, cornerRadius = CornerRadius(2.dp.toPx()))
+                                        } else {
+                                            val triangle =
+                                                Path().apply {
+                                                    moveTo(size.width * 0.12f, 0f)
+                                                    lineTo(size.width, size.height / 2f)
+                                                    lineTo(size.width * 0.12f, size.height)
+                                                    close()
+                                                }
+                                            drawPath(triangle, glyphColor)
+                                        }
+                                    }
                                 }
                             }
                         }

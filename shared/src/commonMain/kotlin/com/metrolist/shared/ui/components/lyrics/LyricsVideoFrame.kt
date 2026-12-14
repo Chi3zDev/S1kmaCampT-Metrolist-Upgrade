@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -30,6 +31,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 
 private const val LINE_TRANSITION_MS = 520f
+private const val MIN_LINE_FONT_FACTOR = 0.55f
 
 /**
  * One frame of the lyrics video, [elapsedMs] after the clip starts: the media card with the cover, the song, the line
@@ -59,14 +61,13 @@ internal fun renderLyricsVideoFrame(
     val active = lines.indexOfLast { position >= it.startMs }.coerceAtLeast(0)
     val sinceStart = (position - lines[active].startMs).coerceAtLeast(0L)
     val progress = (sinceStart / LINE_TRANSITION_MS).coerceIn(0f, 1f)
-    val eased = 1f - (1f - progress) * (1f - progress) * (1f - progress)
 
     val textScale = style.textScale.coerceIn(0.7f, 1.4f)
     val layout =
         mediaCardLayout(340f, height, artwork != null, style.deviceLabel != null, style.contentScale) { _, maxHeight, natural ->
             // The lyric window holds two lines so a long line can wrap without moving the controls.
-            val font = minOf(natural * textScale, maxHeight / 2.5f)
-            MediaCardLyricsFit(font, font * 1.25f * 2f)
+            val font = minOf(natural * textScale, maxHeight / 2.6f)
+            MediaCardLyricsFit(font, font * 1.25f * 2f + font * 0.3f)
         }
     val window = layout.lyrics
     val slot = window.height / 2f
@@ -119,37 +120,52 @@ internal fun renderLyricsVideoFrame(
                 glowing: Boolean,
             ) {
                 if (alpha <= 0.01f) return
-                val layoutResult =
-                    textMeasurer.measure(
-                        lineText(index),
-                        style =
-                            TextStyle(
-                                fontSize = layout.lyricFont.sp,
-                                lineHeight = (layout.lyricFont * 1.25f).sp,
-                                fontWeight = weight,
-                                fontFamily = fontFamily,
-                                textAlign = TextAlign.Start,
-                                shadow =
-                                    if (glowing && style.glow > 0f) {
-                                        Shadow(style.textColor.copy(alpha = 0.75f * style.glow), Offset.Zero, 12f * scale)
-                                    } else {
-                                        null
-                                    },
-                            ),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        constraints = Constraints(minWidth = 0, maxWidth = (window.width * scale / factor).toInt().coerceAtLeast(1)),
-                        density = density,
-                        layoutDirection = layoutDirection,
-                    )
+                val maxWidth = (window.width * scale / factor).toInt().coerceAtLeast(1)
+                val maxHeightPx = window.height * scale / factor
+                // A long line is shrunk until it fits the window, so it never runs into the lines around it.
+                var fontFactor = 1f
+                var layoutResult: TextLayoutResult
+                while (true) {
+                    val fontSize = layout.lyricFont * fontFactor
+                    layoutResult =
+                        textMeasurer.measure(
+                            lineText(index),
+                            style =
+                                TextStyle(
+                                    fontSize = fontSize.sp,
+                                    lineHeight = (fontSize * 1.25f).sp,
+                                    fontWeight = weight,
+                                    fontFamily = fontFamily,
+                                    textAlign = TextAlign.Start,
+                                    shadow =
+                                        if (glowing && style.glow > 0f) {
+                                            Shadow(style.textColor.copy(alpha = 0.75f * style.glow), Offset.Zero, 12f * scale)
+                                        } else {
+                                            null
+                                        },
+                                ),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            constraints = Constraints(minWidth = 0, maxWidth = maxWidth),
+                            density = density,
+                            layoutDirection = layoutDirection,
+                        )
+                    val fits = !layoutResult.didOverflowHeight && layoutResult.size.height <= maxHeightPx
+                    if (fits || fontFactor <= MIN_LINE_FONT_FACTOR) break
+                    fontFactor -= 0.06f
+                }
                 val left = window.left * scale
                 val top = (window.top + shiftY) * scale
                 scale(factor, pivot = Offset(left, top)) {
                     drawText(layoutResult, topLeft = Offset(left, top), alpha = alpha.coerceIn(0f, 1f))
                 }
             }
-            if (active > 0 && progress < 1f) drawLine(active - 1, 1f - eased, -slot * 0.5f * eased, 1f - 0.04f * eased, false)
-            drawLine(active, eased, slot * 0.5f * (1f - eased), 0.94f + 0.06f * eased, true)
+            // The old line is gone before the new one is visible, so two long lines never overlap.
+            val leaving = (1f - progress / 0.4f).coerceIn(0f, 1f)
+            val entering = ((progress - 0.3f) / 0.7f).coerceIn(0f, 1f)
+            val enteringEased = 1f - (1f - entering) * (1f - entering) * (1f - entering)
+            if (active > 0 && leaving > 0f) drawLine(active - 1, leaving, -slot * 0.25f * (1f - leaving), 1f, false)
+            drawLine(active, enteringEased, slot * 0.25f * (1f - enteringEased), 1f, true)
         }
     }
     return bitmap

@@ -107,19 +107,19 @@ private fun tallLayout(
     cs: Float,
     lyricsFit: (Float, Float, Float) -> MediaCardLyricsFit,
 ): MediaCardLayout {
-    val available = canvasHeight * 0.94f
+    // The whole card is scaled as one piece, so the cover keeps its size relative to the text on every ratio and only the
+    // card gets smaller on squarer canvases.
+    val available = canvasHeight * 0.87f
     var fraction = (0.7f * cs).coerceAtMost(0.78f)
     while (true) {
         val cardWidth = canvasWidth * fraction
         val u = cardWidth / 100f
         val pad = 7.4f * u
         val fixed = (68.5f + (if (hasCover) 5.2f else 0f) + (if (hasPill) 14.9f else 0f)) * u
-        val minCover = if (hasCover) 40f * u else 0f
-        val maxLyrics = (available - fixed - minCover).coerceAtLeast(7f * u * 1.25f)
-        val fit = lyricsFit(cardWidth - 2f * pad, maxLyrics, 5.6f * u)
-        val fullCover = 85.2f * u
-        val coverSide = if (hasCover) (available - fixed - fit.height).coerceIn(minCover, fullCover) else 0f
-        if (!hasCover || coverSide >= 0.55f * cardWidth || fraction <= 0.5f) {
+        val coverSide = if (hasCover) 85.2f * u else 0f
+        val maxLyrics = (available - fixed - coverSide).coerceAtLeast(0f)
+        val fit = lyricsFit(cardWidth - 2f * pad, maxLyrics.coerceAtLeast(7f * u * 1.25f), 5.6f * u)
+        if (maxLyrics >= 15f * u || fraction <= 0.3f) {
             val cardHeight = fixed + coverSide + fit.height
             val left = (canvasWidth - cardWidth) / 2f
             val top = (canvasHeight - cardHeight) / 2f
@@ -181,7 +181,7 @@ private fun tallLayout(
                 glassSplit = glassSplit,
             )
         }
-        fraction -= 0.03f
+        fraction -= 0.01f
     }
 }
 
@@ -194,8 +194,8 @@ private fun wideLayout(
     lyricsFit: (Float, Float, Float) -> MediaCardLyricsFit,
 ): MediaCardLayout {
     val cardHeight = canvasHeight * 0.82f * cs.coerceAtMost(1.05f)
-    val cardWidth = canvasWidth * 0.88f
-    val left = canvasWidth * 0.04f
+    val cardWidth = canvasWidth * 0.86f
+    val left = canvasWidth * 0.035f
     val top = (canvasHeight - cardHeight) / 2f
     val pad = 0.07f * cardHeight
     val u = cardHeight / 69f
@@ -204,9 +204,9 @@ private fun wideLayout(
     val columnLeft = if (cover != null) cover.right + 0.1f * cardHeight else left + pad
     val columnRight = left + cardWidth - pad
     val columnWidth = columnRight - columnLeft
-    val fit = lyricsFit(columnWidth, 0.16f * cardHeight, 0.052f * cardHeight)
+    val fit = lyricsFit(columnWidth, 0.17f * cardHeight, 0.052f * cardHeight)
     val lyricsTop = top + 0.19f * cardHeight
-    val trackTop = top + 0.375f * cardHeight
+    val trackTop = top + 0.385f * cardHeight
     return MediaCardLayout(
         wide = true,
         card = Rect(left, top, left + cardWidth, top + cardHeight),
@@ -227,16 +227,16 @@ private fun wideLayout(
         timesTop = trackTop + 0.058f * cardHeight,
         timeFont = 0.044f * cardHeight,
         controlsCenterX = columnLeft + columnWidth / 2f,
-        controlsCenterY = top + 0.58f * cardHeight,
+        controlsCenterY = top + 0.56f * cardHeight,
         controlsSpread = min(20f * u, columnWidth * 0.3f),
-        volumeCenterY = top + 0.755f * cardHeight,
+        volumeCenterY = top + 0.70f * cardHeight,
         pill =
             if (hasPill) {
-                Rect(columnLeft + columnWidth / 2f - 14.5f * u, top + 0.835f * cardHeight, columnLeft + columnWidth / 2f + 14.5f * u, top + 0.835f * cardHeight + 9.9f * u)
+                Rect(columnLeft + columnWidth / 2f - 14.5f * u, top + 0.79f * cardHeight, columnLeft + columnWidth / 2f + 14.5f * u, top + 0.79f * cardHeight + 9.9f * u)
             } else {
                 null
             },
-        sideCenterX = left + cardWidth + canvasWidth * 0.045f,
+        sideCenterX = left + cardWidth + canvasWidth * 0.05f,
         sideFirstY = top + cardHeight * 0.336f,
         sideStep = cardHeight * 0.092f,
         sideSize = 5.2f * u,
