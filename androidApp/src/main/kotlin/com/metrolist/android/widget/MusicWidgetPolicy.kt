@@ -14,7 +14,6 @@ internal enum class MusicWidgetLayout(
 ) {
     CONTROLS(showsProgress = false),
     COMPACT(showsProgress = true),
-    WIDE(showsProgress = false),
     SQUARE(showsProgress = true),
     PLAYER(showsProgress = true),
 }
@@ -37,15 +36,13 @@ internal fun musicWidgetSizePolicy(
         when {
             width < 154 -> MusicWidgetLayout.CONTROLS
             height >= playerHeight && width >= 250 -> MusicWidgetLayout.PLAYER
-            height < tallHeight && (width < 190 || height < metadataRowHeight) -> MusicWidgetLayout.CONTROLS
-            height < tallHeight && width < 290 -> MusicWidgetLayout.COMPACT
-            height < tallHeight -> MusicWidgetLayout.WIDE
+            height < tallHeight && (width < 250 || height < metadataRowHeight) -> MusicWidgetLayout.CONTROLS
+            height < tallHeight -> MusicWidgetLayout.COMPACT
             else -> MusicWidgetLayout.SQUARE
         }
     val artworkWidth =
         when (layout) {
             MusicWidgetLayout.COMPACT -> 250f + 22f * (scale - 1f)
-            MusicWidgetLayout.WIDE -> 270f + 28f * (scale - 1f)
             MusicWidgetLayout.SQUARE -> 100f
             else -> 0f
         }

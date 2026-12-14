@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -32,6 +33,7 @@ import coil3.toBitmap
 import com.metrolist.android.R
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.ui.theme.extractThemeColor
+import com.metrolist.shared.discord.DiscordDefaults
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,13 +53,15 @@ class MetrolistWidgetManager(
     private val updateMutex = Mutex()
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
-    private var cachedCookie12Art: Bitmap? = null
-    private var cachedCookie9Art: Bitmap? = null
-    private var cachedPillArt: Bitmap? = null
+    private var cachedRoundedArt: Bitmap? = null
+    private var cachedDiscArt: Bitmap? = null
+    private var cachedCardArt: Bitmap? = null
+    private var cachedAvatarArt: Bitmap? = null
     private var cachedWideCardArt: Bitmap? = null
     private var cachedArtworkSeed: Color? = null
-    private val cookie12DefaultIcon by lazy { getCookieBitmap(appIconBitmap()) }
-    private val cookie9DefaultIcon by lazy { getCookie9Bitmap(appIconBitmap()) }
+    private val roundedDefaultIcon by lazy { getRoundedCornerBitmap(appIconBitmap()) }
+    private val avatarDefaultIcon by lazy { getCircleArtworkBitmap(appIconBitmap()) }
+    private var transportBucket = -1L
 
     private val progressDemand = MutableStateFlow(false)
     internal val hasProgressWidgets = progressDemand.asStateFlow()
@@ -67,6 +71,9 @@ class MetrolistWidgetManager(
 
     @Volatile
     private var lastControls = WidgetControls()
+
+    @Volatile
+    private var lastSongId: String? = null
 
     @Volatile
     private var lastWidgetState =
@@ -84,7 +91,10 @@ class MetrolistWidgetManager(
         val manager = AppWidgetManager.getInstance(context)
         val music = manager.getAppWidgetIds(ComponentName(context, MusicWidgetReceiver::class.java))
         val playlists = manager.getAppWidgetIds(ComponentName(context, PlaylistWidgetReceiver::class.java))
-        progressDemand.value = music.any { id ->
+        val transport =
+            manager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java)).isNotEmpty() ||
+                manager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java)).isNotEmpty()
+        progressDemand.value = transport || music.any { id ->
             val options = manager.getAppWidgetOptions(id)
             widgetSizes(options).any { (width, height) ->
                 musicWidgetSizePolicy(width, height, context.resources.configuration.fontScale).layout.showsProgress
@@ -118,6 +128,16 @@ class MetrolistWidgetManager(
                 progressBuckets[id] = bucket
             }
         }
+        if (bucket != transportBucket) {
+            val expressive = manager.getAppWidgetIds(ComponentName(context, ExpressiveWidgetReceiver::class.java))
+            val turntable = manager.getAppWidgetIds(ComponentName(context, TurntableWidgetReceiver::class.java))
+            if (expressive.isNotEmpty() || turntable.isNotEmpty()) {
+                transportBucket = bucket
+                val state = lastWidgetState
+                val albumArt = getCachedAlbumArt(state.artworkUri)
+                renderTransportWidgets(manager, expressive, turntable, albumArt, resolveSchemesForArtwork(albumArt), state, lastControls)
+            }
+        }
         playlistWidgetManager.updateProgress(duration, position)
         refreshProgressDemand()
     }
@@ -137,6 +157,7 @@ class MetrolistWidgetManager(
         publishedPlayback = null
         lastWidgetState = WidgetState(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition)
         lastControls = controls
+        lastSongId = songId
         renderPlaybackWidgets()
         try {
             playlistWidgetManager.updateWidgets(title, artist, artworkUri, isPlaying, isLiked, duration, currentPosition, controls)
@@ -188,38 +209,16 @@ class MetrolistWidgetManager(
                     }
                 }
 
-                if (expressiveWidgetIds.isNotEmpty()) {
-                    val pillArt = getCachedPillArtwork(albumArt)
-                    expressiveWidgetIds.forEach { widgetId ->
-                        safeUpdateAppWidget(
-                            appWidgetManager,
-                            widgetId,
-                            createExpressiveRemoteViewsForSize(
-                                appWidgetManager.getAppWidgetOptions(widgetId),
-                                pillArt,
-                                controls,
-                                schemes,
-                            ),
-                        )
-                    }
-                }
-
-                if (turntableWidgetIds.isNotEmpty()) {
-                    val cookieArt = getCachedCookie12Art(albumArt)
-                    turntableWidgetIds.forEach { widgetId ->
-                        safeUpdateAppWidget(
-                            appWidgetManager,
-                            widgetId,
-                            createTurntableRemoteViewsForSize(
-                                appWidgetManager.getAppWidgetOptions(widgetId),
-                                cookieArt,
-                                controls,
-                                isLiked,
-                                schemes,
-                            ),
-                        )
-                    }
-                }
+                transportBucket = currentPosition.coerceAtLeast(0L) / 1000L
+                renderTransportWidgets(
+                    appWidgetManager,
+                    expressiveWidgetIds,
+                    turntableWidgetIds,
+                    albumArt,
+                    schemes,
+                    lastWidgetState,
+                    controls,
+                )
             }
         }
 
@@ -253,23 +252,17 @@ class MetrolistWidgetManager(
         updateMutex.withLock {
             if (appWidgetIds.isEmpty() || MusicService.isRunning) return@withLock
             withContext(Dispatchers.IO) {
-                val appWidgetManager = AppWidgetManager.getInstance(context)
                 val state = idleWidgetState()
                 val albumArt = getCachedAlbumArt(state.artworkUri)
-                val schemes = resolveSchemesForArtwork(albumArt)
-                val pillArt = getCachedPillArtwork(albumArt)
-                appWidgetIds.forEach { widgetId ->
-                    safeUpdateAppWidget(
-                        appWidgetManager,
-                        widgetId,
-                        createExpressiveRemoteViewsForSize(
-                            appWidgetManager.getAppWidgetOptions(widgetId),
-                            pillArt,
-                            WidgetControls(),
-                            schemes,
-                        ),
-                    )
-                }
+                renderTransportWidgets(
+                    AppWidgetManager.getInstance(context),
+                    appWidgetIds,
+                    IntArray(0),
+                    albumArt,
+                    resolveSchemesForArtwork(albumArt),
+                    state,
+                    WidgetControls(),
+                )
             }
         }
 
@@ -311,23 +304,16 @@ class MetrolistWidgetManager(
         appWidgetIds: IntArray,
         state: WidgetState,
     ) {
-        val appWidgetManager = AppWidgetManager.getInstance(context)
         val albumArt = getCachedAlbumArt(state.artworkUri)
-        val schemes = resolveSchemesForArtwork(albumArt)
-        val artwork = getCachedCookie12Art(albumArt)
-        appWidgetIds.forEach { widgetId ->
-            safeUpdateAppWidget(
-                appWidgetManager,
-                widgetId,
-                createTurntableRemoteViewsForSize(
-                    appWidgetManager.getAppWidgetOptions(widgetId),
-                    artwork,
-                    WidgetControls(),
-                    state.isLiked,
-                    schemes,
-                ),
-            )
-        }
+        renderTransportWidgets(
+            AppWidgetManager.getInstance(context),
+            IntArray(0),
+            appWidgetIds,
+            albumArt,
+            resolveSchemesForArtwork(albumArt),
+            state,
+            WidgetControls(),
+        )
     }
 
     private fun safeUpdateAppWidget(
@@ -378,7 +364,7 @@ class MetrolistWidgetManager(
     ): MusicWidgetRemoteViews {
         val fraction = progressFraction(duration, currentPosition)
         var sliderLayers: WidgetProgressLayers? = null
-        var linearLayers: WidgetProgressLayers? = null
+        var glassLayers: WidgetProgressLayers? = null
 
         fun create(
             width: Int,
@@ -391,18 +377,14 @@ class MetrolistWidgetManager(
                         RemoteViews(context.packageName, R.layout.widget_compact_controls)
                     }
 
-                    MusicWidgetLayout.COMPACT -> {
+                    MusicWidgetLayout.COMPACT, MusicWidgetLayout.PLAYER -> {
                         val layers =
                             if (duration > 0) {
-                                linearLayers ?: renderLinearProgressLayers(fraction).also { linearLayers = it }
+                                glassLayers ?: renderGlassProgressLayers(fraction).also { glassLayers = it }
                             } else {
                                 null
                             }
-                        createCompactRemoteViews(title, artist, albumArt, duration, layers, policy.showArtwork)
-                    }
-
-                    MusicWidgetLayout.WIDE -> {
-                        createCompactWideRemoteViews(title, artist, albumArt, policy.showArtwork)
+                        createPlayerRemoteViews(title, artist, albumArt, duration, layers)
                     }
 
                     MusicWidgetLayout.SQUARE -> {
@@ -423,16 +405,6 @@ class MetrolistWidgetManager(
                             schemes,
                         )
                     }
-
-                    MusicWidgetLayout.PLAYER -> {
-                        val layers =
-                            if (duration > 0) {
-                                sliderLayers ?: renderLinearSliderLayers(fraction).also { sliderLayers = it }
-                            } else {
-                                null
-                            }
-                        createPlayerRemoteViews(title, artist, albumArt, duration, currentPosition, layers)
-                    }
                 }
             bindMusicControls(views, policy.layout, controls, isLiked)
             bindMusicColors(views, policy.layout, controls.playbackRequested, isLiked, schemes)
@@ -451,12 +423,9 @@ class MetrolistWidgetManager(
         val density = context.resources.displayMetrics.density
         when (layout) {
             MusicWidgetLayout.CONTROLS,
-            MusicWidgetLayout.COMPACT,
-            MusicWidgetLayout.WIDE,
             -> {
                 // Keep 1-row pill widgets a sleek capsule vertically centered inside tall launcher rows.
-                val targetPillHeight =
-                    maxOf(if (layout == MusicWidgetLayout.WIDE) 74f else 68f, 20f + 34f * context.resources.configuration.fontScale)
+                val targetPillHeight = maxOf(68f, 20f + 34f * context.resources.configuration.fontScale)
                 val verticalDp = ((height - targetPillHeight) / 2f).coerceAtLeast(0f)
                 val verticalPx = (verticalDp * density).roundToInt()
                 views.setViewPadding(android.R.id.background, 0, verticalPx, 0, verticalPx)
@@ -470,10 +439,12 @@ class MetrolistWidgetManager(
                 views.setViewPadding(android.R.id.background, 0, verticalPx, 0, verticalPx)
             }
 
-            MusicWidgetLayout.PLAYER -> {
-                // Prevent extra-tall 2-row cells from creating empty space above the player content.
-                val maxPlayerHeight = maxOf(204f, 110f + 45f * context.resources.configuration.fontScale)
-                val verticalDp = ((height - maxPlayerHeight) / 2f).coerceAtLeast(0f)
+            MusicWidgetLayout.COMPACT,
+            MusicWidgetLayout.PLAYER,
+            -> {
+                // The glass card keeps a fixed height inside tall launcher rows instead of stretching.
+                val cardHeight = maxOf(112f, 70f + 40f * context.resources.configuration.fontScale)
+                val verticalDp = ((height - cardHeight) / 2f).coerceAtLeast(0f)
                 val verticalPx = (verticalDp * density).roundToInt()
                 views.setViewPadding(android.R.id.background, 0, verticalPx, 0, verticalPx)
             }
@@ -532,7 +503,8 @@ class MetrolistWidgetManager(
             if (playbackRequested) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
 
-        if (layout == MusicWidgetLayout.PLAYER) {
+        val glass = layout == MusicWidgetLayout.COMPACT || layout == MusicWidgetLayout.PLAYER
+        if (glass) {
             bind(
                 R.id.widget_like_container,
                 if (isLiked) R.string.unlike else R.string.action_like,
@@ -540,29 +512,17 @@ class MetrolistWidgetManager(
                 MusicWidgetReceiver.ACTION_LIKE,
                 4,
             )
-            views.setTextViewText(R.id.widget_play_pause_label, context.getString(label))
-            views.setImageViewResource(
-                R.id.widget_play_background,
-                if (playbackRequested) R.drawable.widget_play_pill_selected_bg else R.drawable.widget_play_pill_bg,
-            )
-            if (isLiked) {
-                views.setImageViewBitmap(R.id.widget_like_background, cookie9MaskBitmap())
-            } else {
-                views.setImageViewResource(R.id.widget_like_background, R.drawable.widget_circle_bg)
-            }
             views.setImageViewResource(
                 R.id.widget_like_button,
                 if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
             )
+            views.setInt(R.id.widget_like_button, "setImageAlpha", if (controls.canLike) 255 else 97)
         } else {
             views.setImageViewBitmap(R.id.widget_play_background, cookie12MaskBitmap())
         }
         views.setInt(R.id.widget_prev, "setImageAlpha", if (controls.canPrevious) 255 else 97)
         views.setInt(R.id.widget_next, "setImageAlpha", if (controls.canNext) 255 else 97)
         views.setInt(R.id.widget_play_pause, "setImageAlpha", if (controls.canPlayPause) 255 else 97)
-        if (layout == MusicWidgetLayout.PLAYER) {
-            views.setInt(R.id.widget_like_button, "setImageAlpha", if (controls.canLike) 255 else 97)
-        }
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
     }
 
@@ -587,27 +547,21 @@ class MetrolistWidgetManager(
                 }
             }
 
-            MusicWidgetLayout.COMPACT -> {
-                views.setWidgetTextColor(context, R.id.widget_wide_song_title, schemes) { it.onSurface }
-                views.setWidgetTextColor(context, R.id.widget_wide_artist_name, schemes) { it.onSurfaceVariant }
-                views.setWidgetTint(context, R.id.widget_prev_background, schemes) { it.secondaryContainer }
-                views.setWidgetTint(context, R.id.widget_next_background, schemes) { it.secondaryContainer }
-                views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSecondaryContainer }
-                views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSecondaryContainer }
-                views.setWidgetTint(context, R.id.widget_play_background, schemes) { it.primary }
-                views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
-                views.setWidgetTint(context, R.id.widget_progress_track, schemes) { it.secondaryContainer }
-                views.setWidgetTint(context, R.id.widget_progress_fill, schemes) { it.primary }
-            }
-
-            MusicWidgetLayout.WIDE -> {
-                views.setWidgetTextColor(context, R.id.widget_wide_song_title, schemes) { it.onSurface }
-                views.setWidgetTextColor(context, R.id.widget_wide_artist_name, schemes) { it.onSurfaceVariant }
-                views.setWidgetTint(context, R.id.widget_controls_pill_bg, schemes) { it.tertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onTertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_next, schemes) { it.onTertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_play_background, schemes) { it.primary }
-                views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
+            MusicWidgetLayout.COMPACT, MusicWidgetLayout.PLAYER -> {
+                views.setInt(R.id.widget_surface_background, "setImageAlpha", GLASS_SURFACE_ALPHA)
+                views.setWidgetTextColor(context, R.id.widget_song_title, schemes) { it.onSurface }
+                views.setWidgetTextColor(context, R.id.widget_artist_name, schemes) { it.onSurfaceVariant }
+                views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSurface }
+                views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSurface }
+                views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onSurface }
+                views.setWidgetTint(context, R.id.widget_like_background, schemes) {
+                    if (isLiked) it.tertiary else it.secondaryContainer
+                }
+                views.setWidgetTint(context, R.id.widget_like_button, schemes) {
+                    if (isLiked) it.onTertiary else it.onSecondaryContainer
+                }
+                views.setWidgetTint(context, R.id.widget_progress_track, schemes) { it.onSurface }
+                views.setWidgetTint(context, R.id.widget_progress_fill, schemes) { it.onSurface }
             }
 
             MusicWidgetLayout.SQUARE -> {
@@ -627,28 +581,6 @@ class MetrolistWidgetManager(
                 views.setWidgetTextColor(context, R.id.widget_square_song_title, schemes) { it.onSurface }
                 views.setWidgetTextColor(context, R.id.widget_square_artist_name, schemes) { it.onSurfaceVariant }
             }
-
-            MusicWidgetLayout.PLAYER -> {
-                views.setWidgetTextColor(context, R.id.widget_song_title, schemes) { it.onSurface }
-                views.setWidgetTextColor(context, R.id.widget_artist_name, schemes) { it.onSurfaceVariant }
-                views.setWidgetTint(context, R.id.widget_prev_background, schemes) { it.tertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_next_background, schemes) { it.tertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onTertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_next, schemes) { it.onTertiaryContainer }
-                views.setWidgetTint(context, R.id.widget_play_background, schemes) { it.primary }
-                views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
-                views.setWidgetTextColor(context, R.id.widget_play_pause_label, schemes) { it.onPrimary }
-                views.setWidgetTint(context, R.id.widget_like_background, schemes) {
-                    if (isLiked) it.tertiary else it.secondaryContainer
-                }
-                views.setWidgetTint(context, R.id.widget_like_button, schemes) {
-                    if (isLiked) it.onTertiary else it.onSecondaryContainer
-                }
-                views.setWidgetTint(context, R.id.widget_progress_track, schemes) { it.secondaryContainer }
-                views.setWidgetTint(context, R.id.widget_progress_fill, schemes) { it.primary }
-                views.setWidgetTextColor(context, R.id.widget_time_current, schemes) { it.onSurfaceVariant }
-                views.setWidgetTextColor(context, R.id.widget_time_duration, schemes) { it.onSurfaceVariant }
-            }
         }
     }
 
@@ -657,22 +589,20 @@ class MetrolistWidgetManager(
         artist: String,
         albumArt: Bitmap?,
         duration: Long,
-        currentPosition: Long,
         progressLayers: WidgetProgressLayers?,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_music_player)
         views.setTextViewText(R.id.widget_song_title, title)
         views.setTextViewText(R.id.widget_artist_name, artist)
-        views.setImageViewBitmap(R.id.widget_album_art, getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon)
+        views.setImageViewBitmap(R.id.widget_album_art, getCachedRoundedArt(albumArt) ?: roundedDefaultIcon)
         if (duration > 0 && progressLayers != null) {
             views.setViewVisibility(R.id.widget_progress_container, View.VISIBLE)
             views.setImageViewBitmap(R.id.widget_progress_track, progressLayers.track)
             views.setImageViewBitmap(R.id.widget_progress_fill, progressLayers.active)
-            views.setTextViewText(R.id.widget_time_current, formatWidgetDuration(context, currentPosition))
-            views.setTextViewText(R.id.widget_time_duration, formatWidgetDuration(context, duration))
         } else {
-            views.setViewVisibility(R.id.widget_progress_container, View.GONE)
+            views.setViewVisibility(R.id.widget_progress_container, View.INVISIBLE)
         }
+        views.setContentDescription(R.id.widget_album_art, context.getString(R.string.widget_track_description, title, artist))
         views.setOnClickPendingIntent(R.id.widget_album_art, getOpenAppIntent())
         return views
     }
@@ -713,53 +643,54 @@ class MetrolistWidgetManager(
         return views
     }
 
-    private fun createCompactRemoteViews(
-        title: String,
-        artist: String,
+    private fun renderTransportWidgets(
+        appWidgetManager: AppWidgetManager,
+        expressiveWidgetIds: IntArray,
+        turntableWidgetIds: IntArray,
         albumArt: Bitmap?,
-        duration: Long,
-        progressLayers: WidgetProgressLayers?,
-        showArtwork: Boolean,
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact)
-        views.setViewVisibility(R.id.widget_wide_artwork, if (showArtwork) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.widget_wide_song_title, title)
-        views.setTextViewText(R.id.widget_wide_artist_name, artist)
-        views.setImageViewBitmap(R.id.widget_wide_album_art, getCachedCookie12Art(albumArt) ?: cookie12DefaultIcon)
-        if (duration > 0 && progressLayers != null) {
-            views.setViewVisibility(R.id.widget_progress_container, View.VISIBLE)
-            views.setImageViewBitmap(R.id.widget_progress_track, progressLayers.track)
-            views.setImageViewBitmap(R.id.widget_progress_fill, progressLayers.active)
-        } else {
-            views.setViewVisibility(R.id.widget_progress_container, View.GONE)
+        schemes: WidgetColorSchemes,
+        state: WidgetState,
+        controls: WidgetControls,
+    ) {
+        if (expressiveWidgetIds.isNotEmpty()) {
+            val discArt = getCachedDiscArt(albumArt) ?: createDiscPlaceholder(schemes)
+            expressiveWidgetIds.forEach { widgetId ->
+                safeUpdateAppWidget(
+                    appWidgetManager,
+                    widgetId,
+                    createExpressiveRemoteViewsForSize(appWidgetManager.getAppWidgetOptions(widgetId), discArt, controls, schemes, state),
+                )
+            }
         }
-        views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())
-        return views
-    }
-
-    private fun createCompactWideRemoteViews(
-        title: String,
-        artist: String,
-        albumArt: Bitmap?,
-        showArtwork: Boolean,
-    ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_compact_wide)
-        views.setViewVisibility(R.id.widget_wide_artwork, if (showArtwork) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.widget_wide_song_title, title)
-        views.setTextViewText(R.id.widget_wide_artist_name, artist)
-        views.setImageViewBitmap(R.id.widget_wide_album_art, getCachedCookie9Art(albumArt) ?: cookie9DefaultIcon)
-        views.setOnClickPendingIntent(R.id.widget_wide_album_art, getOpenAppIntent())
-        return views
+        if (turntableWidgetIds.isNotEmpty()) {
+            val cardArt = getCachedCardArt(albumArt) ?: createCardPlaceholder(schemes)
+            val avatar = getCachedAvatarArt(albumArt) ?: avatarDefaultIcon
+            turntableWidgetIds.forEach { widgetId ->
+                safeUpdateAppWidget(
+                    appWidgetManager,
+                    widgetId,
+                    createTurntableRemoteViewsForSize(
+                        appWidgetManager.getAppWidgetOptions(widgetId),
+                        cardArt,
+                        avatar,
+                        controls,
+                        schemes,
+                        state,
+                    ),
+                )
+            }
+        }
     }
 
     private fun createExpressiveRemoteViewsForSize(
         options: Bundle,
-        pillArt: Bitmap?,
+        discArt: Bitmap,
         controls: WidgetControls,
         schemes: WidgetColorSchemes,
+        state: WidgetState,
     ): RemoteViews =
         remoteViewsForSizes(options) { width, height ->
-            createExpressiveRemoteViews(pillArt, controls, schemes).apply {
+            createExpressiveRemoteViews(discArt, controls, schemes, state).apply {
                 val (horizontal, vertical) = turntableWidgetPadding(width, height)
                 val density = context.resources.displayMetrics.density
                 val horizontalPx = (horizontal * density).roundToInt()
@@ -769,34 +700,45 @@ class MetrolistWidgetManager(
         }.create()
 
     private fun createExpressiveRemoteViews(
-        pillArt: Bitmap?,
+        discArt: Bitmap,
         controls: WidgetControls,
         schemes: WidgetColorSchemes,
+        state: WidgetState,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_expressive)
         val playbackRequested = controls.playbackRequested
         val label = if (playbackRequested) R.string.pause else R.string.play
 
+        views.setImageViewBitmap(R.id.widget_expressive_artwork, discArt)
+        views.setTextViewText(R.id.widget_expressive_title, state.title)
+        views.setTextViewText(R.id.widget_expressive_artist, state.artist)
         views.setImageViewResource(
             R.id.widget_play_pause,
             if (playbackRequested) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
         )
-        if (pillArt == null) {
-            views.setImageViewBitmap(R.id.widget_expressive_artwork, pillMaskBitmap())
-            views.setWidgetTint(context, R.id.widget_expressive_artwork, schemes) { it.primaryContainer }
-            views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimaryContainer }
+        if (state.duration > 0) {
+            val layers = renderGlassProgressLayers(progressFraction(state.duration, state.currentPosition))
+            views.setViewVisibility(R.id.widget_progress_container, View.VISIBLE)
+            views.setImageViewBitmap(R.id.widget_progress_track, layers.track)
+            views.setImageViewBitmap(R.id.widget_progress_fill, layers.active)
+            views.setTextViewText(R.id.widget_expressive_time, formatWidgetTimePair(context, state.currentPosition, state.duration))
         } else {
-            views.setImageViewBitmap(R.id.widget_expressive_artwork, pillArt)
-            views.setWidgetTint(context, R.id.widget_expressive_artwork, schemes) { Color.Transparent }
-            views.setInt(R.id.widget_play_pause, "setColorFilter", AndroidColor.WHITE)
+            views.setViewVisibility(R.id.widget_progress_container, View.INVISIBLE)
         }
-        views.setImageViewBitmap(R.id.widget_prev_background, cookie12MaskBitmap())
-        views.setImageViewBitmap(R.id.widget_next_background, cookie12MaskBitmap())
 
-        views.setWidgetTint(context, R.id.widget_prev_background, schemes) { it.tertiaryContainer }
-        views.setWidgetTint(context, R.id.widget_next_background, schemes) { it.tertiaryContainer }
-        views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onTertiaryContainer }
-        views.setWidgetTint(context, R.id.widget_next, schemes) { it.onTertiaryContainer }
+        views.setWidgetTint(context, R.id.widget_surface_background, schemes, ::widgetSurfaceRole)
+        views.setWidgetTextColor(context, R.id.widget_expressive_title, schemes) { it.onSurface }
+        views.setWidgetTextColor(context, R.id.widget_expressive_artist, schemes) { it.onSurfaceVariant }
+        views.setWidgetTextColor(context, R.id.widget_expressive_time, schemes) { it.onSurfaceVariant }
+        views.setWidgetTint(context, R.id.widget_expressive_equalizer, schemes) { it.onSurfaceVariant }
+        views.setWidgetTint(context, R.id.widget_progress_track, schemes) { it.onSurface }
+        views.setWidgetTint(context, R.id.widget_progress_fill, schemes) { it.onSurface }
+        views.setWidgetTint(context, R.id.widget_expressive_play_background, schemes) { it.primary }
+        views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
+        views.setWidgetTint(context, R.id.widget_prev_background, schemes) { it.secondaryContainer }
+        views.setWidgetTint(context, R.id.widget_next_background, schemes) { it.secondaryContainer }
+        views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSecondaryContainer }
+        views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSecondaryContainer }
 
         views.setContentDescription(R.id.widget_play_pause_container, context.getString(label))
         views.setBoolean(R.id.widget_play_pause_container, "setEnabled", controls.canPlayPause)
@@ -825,14 +767,14 @@ class MetrolistWidgetManager(
 
     private fun createTurntableRemoteViewsForSize(
         options: Bundle,
-        cookieAlbumArt: Bitmap?,
+        cardArt: Bitmap,
+        avatar: Bitmap,
         controls: WidgetControls,
-        isLiked: Boolean,
         schemes: WidgetColorSchemes,
-    ): RemoteViews {
-        val artwork = cookieAlbumArt ?: cookie12DefaultIcon
-        return remoteViewsForSizes(options) { width, height ->
-            createTurntableRemoteViews(artwork, controls, isLiked, schemes).apply {
+        state: WidgetState,
+    ): RemoteViews =
+        remoteViewsForSizes(options) { width, height ->
+            createTurntableRemoteViews(cardArt, avatar, controls, schemes, state).apply {
                 val (horizontal, vertical) = turntableWidgetPadding(width, height)
                 val density = context.resources.displayMetrics.density
                 val horizontalPx = (horizontal * density).roundToInt()
@@ -840,22 +782,20 @@ class MetrolistWidgetManager(
                 setViewPadding(android.R.id.background, horizontalPx, verticalPx, horizontalPx, verticalPx)
             }
         }.create()
-    }
 
     private fun createTurntableRemoteViews(
-        cookieAlbumArt: Bitmap?,
+        cardArt: Bitmap,
+        avatar: Bitmap,
         controls: WidgetControls,
-        isLiked: Boolean,
         schemes: WidgetColorSchemes,
+        state: WidgetState,
     ): RemoteViews {
+        val isLiked = state.isLiked
         val views = RemoteViews(context.packageName, R.layout.widget_turntable)
-        views.setImageViewBitmap(R.id.widget_turntable_album_art, cookieAlbumArt ?: cookie12DefaultIcon)
-        views.setImageViewBitmap(R.id.widget_turntable_play_bg, cookie12MaskBitmap())
-        if (isLiked) {
-            views.setImageViewBitmap(R.id.widget_turntable_like_bg, cookie9MaskBitmap())
-        } else {
-            views.setImageViewResource(R.id.widget_turntable_like_bg, R.drawable.widget_circle_bg)
-        }
+        views.setImageViewBitmap(R.id.widget_turntable_album_art, cardArt)
+        views.setImageViewBitmap(R.id.widget_turntable_avatar, avatar)
+        views.setTextViewText(R.id.widget_turntable_title, state.title)
+        views.setTextViewText(R.id.widget_turntable_artist, state.artist)
         views.setImageViewResource(
             R.id.widget_turntable_play_pause,
             if (controls.playbackRequested) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
@@ -864,17 +804,20 @@ class MetrolistWidgetManager(
             R.id.widget_turntable_like_icon,
             if (isLiked) R.drawable.ic_widget_heart_nav else R.drawable.ic_widget_heart_outline_nav,
         )
-
-        views.setWidgetTint(context, R.id.widget_turntable_transport_bg, schemes) { it.secondaryContainer }
-        views.setWidgetTint(context, R.id.widget_turntable_prev_icon, schemes) { it.onSecondaryContainer }
-        views.setWidgetTint(context, R.id.widget_turntable_next_icon, schemes) { it.onSecondaryContainer }
-        views.setWidgetTint(context, R.id.widget_turntable_play_bg, schemes) { it.primary }
-        views.setWidgetTint(context, R.id.widget_turntable_play_pause, schemes) { it.onPrimary }
-        views.setWidgetTint(context, R.id.widget_turntable_like_bg, schemes) {
-            if (isLiked) it.tertiary else it.tertiaryContainer
-        }
-        views.setWidgetTint(context, R.id.widget_turntable_like_icon, schemes) {
-            if (isLiked) it.onTertiary else it.onTertiaryContainer
+        if (state.duration > 0) {
+            val layers = renderGlassProgressLayers(progressFraction(state.duration, state.currentPosition))
+            views.setViewVisibility(R.id.widget_turntable_progress_container, View.VISIBLE)
+            views.setImageViewBitmap(R.id.widget_turntable_progress_track, layers.track)
+            views.setImageViewBitmap(R.id.widget_turntable_progress_fill, layers.active)
+            views.setInt(R.id.widget_turntable_progress_track, "setColorFilter", AndroidColor.WHITE)
+            views.setInt(R.id.widget_turntable_progress_fill, "setColorFilter", AndroidColor.WHITE)
+            views.setTextViewText(R.id.widget_turntable_time_current, formatWidgetDuration(context, state.currentPosition))
+            views.setTextViewText(
+                R.id.widget_turntable_time_remaining,
+                context.getString(R.string.widget_time_remaining, formatWidgetDuration(context, state.duration - state.currentPosition)),
+            )
+        } else {
+            views.setViewVisibility(R.id.widget_turntable_progress_container, View.INVISIBLE)
         }
 
         views.setContentDescription(
@@ -910,7 +853,24 @@ class MetrolistWidgetManager(
             R.id.widget_turntable_like_button,
             getMusicWidgetIntent(MusicWidgetReceiver.ACTION_LIKE, 9),
         )
+        views.setOnClickPendingIntent(R.id.widget_turntable_share_button, getShareIntent(state))
         return views
+    }
+
+    private fun getShareIntent(state: WidgetState): PendingIntent {
+        val songId = lastSongId?.takeIf { YOUTUBE_ID.matches(it) }
+        val text = listOfNotNull("${state.title} - ${state.artist}", songId?.let { DiscordDefaults.YOUTUBE_WATCH_URL + it }).joinToString("\n")
+        val send =
+            Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, text)
+            }
+        return PendingIntent.getActivity(
+            context,
+            30,
+            Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
     private suspend fun getCachedAlbumArt(artworkUri: String?): Bitmap? {
@@ -918,22 +878,39 @@ class MetrolistWidgetManager(
         val albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
         cachedArtworkUri = artworkUri
         cachedAlbumArt = albumArt
-        cachedCookie12Art = null
-        cachedCookie9Art = null
-        cachedPillArt = null
+        cachedRoundedArt = null
+        cachedDiscArt = null
+        cachedCardArt = null
+        cachedAvatarArt = null
         cachedWideCardArt = null
         cachedArtworkSeed = null
         return albumArt
     }
 
-    private fun getCachedCookie12Art(albumArt: Bitmap?): Bitmap? =
-        cachedCookie12Art ?: albumArt?.let(::getCookieBitmap)?.also { cachedCookie12Art = it }
+    private fun getCachedRoundedArt(albumArt: Bitmap?): Bitmap? =
+        cachedRoundedArt ?: albumArt?.let(::getRoundedCornerBitmap)?.also { cachedRoundedArt = it }
 
-    private fun getCachedCookie9Art(albumArt: Bitmap?): Bitmap? =
-        cachedCookie9Art ?: albumArt?.let(::getCookie9Bitmap)?.also { cachedCookie9Art = it }
+    private fun getCachedDiscArt(albumArt: Bitmap?): Bitmap? =
+        cachedDiscArt ?: albumArt?.let(::getDiscArtworkBitmap)?.also { cachedDiscArt = it }
 
-    private fun getCachedPillArtwork(albumArt: Bitmap?): Bitmap? =
-        cachedPillArt ?: albumArt?.let { getPillArtworkBitmap(it, addPlayScrim = true) }?.also { cachedPillArt = it }
+    private fun getCachedCardArt(albumArt: Bitmap?): Bitmap? =
+        cachedCardArt ?: albumArt?.let(::getCardArtworkBitmap)?.also { cachedCardArt = it }
+
+    private fun getCachedAvatarArt(albumArt: Bitmap?): Bitmap? =
+        cachedAvatarArt ?: albumArt?.let(::getCircleArtworkBitmap)?.also { cachedAvatarArt = it }
+
+    private fun createDiscPlaceholder(schemes: WidgetColorSchemes): Bitmap = getDiscArtworkBitmap(createSquarePlaceholder(schemes))
+
+    private fun createCardPlaceholder(schemes: WidgetColorSchemes): Bitmap = getCardArtworkBitmap(createSquarePlaceholder(schemes))
+
+    private fun createSquarePlaceholder(schemes: WidgetColorSchemes): Bitmap =
+        createThemedPlaceholderBitmap(
+            width = 360,
+            height = 360,
+            cornerRadius = 0f,
+            backgroundColor = schemes.current(context).primaryContainer.toArgb(),
+            iconColor = schemes.current(context).onPrimaryContainer.toArgb(),
+        )
 
     private fun getCachedWideCardArtwork(albumArt: Bitmap?): Bitmap? =
         cachedWideCardArt ?: albumArt?.let(::getWideCardArtworkBitmap)?.also { cachedWideCardArt = it }
@@ -1006,3 +983,6 @@ class MetrolistWidgetManager(
         requestCode: Int,
     ): PendingIntent = widgetActionPendingIntent(context, action, requestCode)
 }
+
+private const val GLASS_SURFACE_ALPHA = 224
+private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")

@@ -12,9 +12,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -58,6 +61,13 @@ private const val SLIDER_BAR_HEIGHT = 28
 private const val SLIDER_CONTAINER_HEIGHT_DP = 18f
 private const val LINEAR_BAR_WIDTH = 160
 private const val LINEAR_BAR_HEIGHT = 10
+private const val DISC_ARTWORK_WIDTH = 360
+private const val DISC_ARTWORK_HEIGHT = 230
+private const val CARD_ARTWORK_SIZE = 360
+private const val CARD_ARTWORK_CORNER_FRACTION = 0.2f
+private const val AVATAR_ARTWORK_SIZE = 96
+private const val GLASS_BAR_WIDTH = 480
+private const val GLASS_BAR_HEIGHT = 16
 
 private val cookie12Mask: Bitmap by lazy { createMaterialShapeMask(cookie12Polygon()) }
 private val cookie9Mask: Bitmap by lazy { createMaterialShapeMask(cookie9Polygon()) }
@@ -146,6 +156,137 @@ internal fun getWideCardArtworkBitmap(bitmap: Bitmap): Bitmap {
         }
     canvas.drawRoundRect(rect, radius, radius, paint)
     return output
+}
+
+/**
+ * A record-like disc whose upper part is cut off by the top edge, with fine grooves and a spindle
+ * hole punched through to the card behind it.
+ */
+internal fun getDiscArtworkBitmap(bitmap: Bitmap): Bitmap {
+    val output = createBitmap(DISC_ARTWORK_WIDTH, DISC_ARTWORK_HEIGHT)
+    val canvas = Canvas(output)
+    val radius = DISC_ARTWORK_WIDTH * 0.42f
+    val cx = DISC_ARTWORK_WIDTH / 2f
+    val cy = DISC_ARTWORK_HEIGHT - radius - 2f
+    val diameter = (radius * 2f).toInt()
+    val art =
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = widgetArtworkShader(bitmap, diameter, diameter)
+        }
+    canvas.save()
+    canvas.translate(cx - radius, cy - radius)
+    canvas.drawCircle(radius, radius, radius, art)
+    canvas.restore()
+    val groove =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.4f
+        }
+    var ring = 0.30f
+    var index = 0
+    while (ring < 0.97f) {
+        groove.color = if (index % 2 == 0) Color.argb(46, 0, 0, 0) else Color.argb(30, 255, 255, 255)
+        canvas.drawCircle(cx, cy, radius * ring, groove)
+        ring += 0.045f
+        index++
+    }
+    groove.color = Color.argb(90, 0, 0, 0)
+    groove.strokeWidth = 3f
+    canvas.drawCircle(cx, cy, radius - 1.5f, groove)
+    val hole =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        }
+    canvas.drawCircle(cx, cy, radius * 0.07f, hole)
+    return output
+}
+
+/** Square artwork that fills a rounded card, darkened at the top and bottom for the controls over it. */
+internal fun getCardArtworkBitmap(bitmap: Bitmap): Bitmap {
+    val size = CARD_ARTWORK_SIZE
+    val output = createBitmap(size, size)
+    val canvas = Canvas(output)
+    val rect = RectF(0f, 0f, size.toFloat(), size.toFloat())
+    val radius = size * CARD_ARTWORK_CORNER_FRACTION
+    val clip = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+    canvas.clipPath(clip)
+    canvas.drawRect(
+        rect,
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = widgetArtworkShader(bitmap, size, size) },
+    )
+    canvas.drawRect(
+        0f,
+        0f,
+        size.toFloat(),
+        size * 0.42f,
+        Paint().apply {
+            shader = LinearGradient(0f, 0f, 0f, size * 0.42f, Color.argb(120, 0, 0, 0), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+        },
+    )
+    canvas.drawRect(
+        0f,
+        size * 0.5f,
+        size.toFloat(),
+        size.toFloat(),
+        Paint().apply {
+            shader = LinearGradient(0f, size * 0.5f, 0f, size.toFloat(), Color.TRANSPARENT, Color.argb(190, 0, 0, 0), Shader.TileMode.CLAMP)
+        },
+    )
+    return output
+}
+
+internal fun getCircleArtworkBitmap(bitmap: Bitmap): Bitmap {
+    val size = AVATAR_ARTWORK_SIZE
+    val output = createBitmap(size, size)
+    val paint =
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+            shader = widgetArtworkShader(bitmap, size, size)
+        }
+    Canvas(output).drawCircle(size / 2f, size / 2f, size / 2f, paint)
+    return output
+}
+
+/**
+ * A thick rounded progress bar as two white alpha masks: the played part, and a track that fades out
+ * towards its end. RemoteViews tint both, so they follow the widget colors.
+ */
+internal fun renderGlassProgressLayers(progressFraction: Float): WidgetProgressLayers {
+    val width = GLASS_BAR_WIDTH.toFloat()
+    val height = GLASS_BAR_HEIGHT.toFloat()
+    val radius = height / 2f
+    val fraction = progressFraction.coerceIn(0f, 1f)
+    val bar = RectF(0f, 0f, width, height)
+
+    val trackBitmap = createBitmap(GLASS_BAR_WIDTH, GLASS_BAR_HEIGHT)
+    Canvas(trackBitmap).drawRoundRect(
+        bar,
+        radius,
+        radius,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader =
+                LinearGradient(
+                    0f,
+                    0f,
+                    width,
+                    0f,
+                    intArrayOf(Color.argb(96, 255, 255, 255), Color.argb(96, 255, 255, 255), Color.argb(0, 255, 255, 255)),
+                    floatArrayOf(0f, 0.65f, 1f),
+                    Shader.TileMode.CLAMP,
+                )
+        },
+    )
+
+    val activeBitmap = createBitmap(GLASS_BAR_WIDTH, GLASS_BAR_HEIGHT)
+    if (fraction > 0f) {
+        val end = max(height, fraction * width)
+        Canvas(activeBitmap).drawRoundRect(
+            RectF(0f, 0f, end, height),
+            radius,
+            radius,
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE },
+        )
+    }
+    return WidgetProgressLayers(track = trackBitmap, active = activeBitmap)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
