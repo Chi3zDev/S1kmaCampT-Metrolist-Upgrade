@@ -23,6 +23,7 @@ import coil3.decode.BlackholeDecoder
 import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
@@ -40,7 +41,9 @@ import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.audioCacheBudget
+import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.toCachedFormatEntity
 import com.metrolist.shared.youtube.playback.withCachedFormat
@@ -319,17 +322,18 @@ class AudioCacheManager(
     private val lyricsAudioLock = Mutex()
 
     /**
-     * Audio the lyrics video can carry: the cached or downloaded copy of [songId] when there is one, otherwise a short-lived
-     * download of [resource] into the app cache, so a song that was only streamed still gets its sound.
+     * Audio the lyrics video can carry. The song does not have to be downloaded: this uses the cached or downloaded copy
+     * when there is one, otherwise it saves the stream that is playing, and when that fails (an expired link, a dropped
+     * connection) it resolves a fresh stream for [songId] and tries again. The copy lives in the app cache, not the library.
      */
     suspend fun lyricsAudioUri(
         songId: String,
         resource: PlaybackResource?,
+        sourceSong: SongItem? = null,
     ): String? {
         cachedAudioUri(songId)?.let { return it }
-        val source = resource ?: return null
-        if (source.url.startsWith("content:")) return source.url
-        if (!source.isSabr && !source.isDirectFile) return null
+        val playing = resource?.takeIf { it.videoId == songId || it.musicVideoId == songId }
+        if (playing != null && playing.url.startsWith("content:")) return playing.url
         return withContext(Dispatchers.IO) {
             lyricsAudioLock.withLock {
                 val directory = File(context.cacheDir, "lyrics-audio").apply { mkdirs() }
@@ -337,21 +341,41 @@ class AudioCacheManager(
                 if (target.length() >= MIN_AUDIO_BYTES) return@withLock target.toUri().toString()
                 directory.listFiles()?.forEach { it.delete() }
                 val partial = File(directory, "${target.name}.part")
-                try {
-                    if (source.isSabr) {
-                        downloadSabrAudio(source, partial, maxBytes = LYRICS_AUDIO_MAX_BYTES)
-                    } else {
-                        downloadSingleStream(source, partial, null, { _, _ -> }, LYRICS_AUDIO_MAX_BYTES)
+
+                suspend fun save(source: PlaybackResource?): Boolean {
+                    if (source == null || (!source.isSabr && !source.isDirectFile)) return false
+                    return try {
+                        if (source.isSabr) {
+                            downloadSabrAudio(source, partial, maxBytes = LYRICS_AUDIO_MAX_BYTES)
+                        } else {
+                            downloadSingleStream(source, partial, null, { _, _ -> }, LYRICS_AUDIO_MAX_BYTES)
+                        }
+                        (partial.length() >= MIN_AUDIO_BYTES && partial.renameTo(target)).also { if (!it) partial.delete() }
+                    } catch (e: CancellationException) {
+                        partial.delete()
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).w(e, "lyrics audio download failed songId=%s", songId)
+                        partial.delete()
+                        false
                     }
-                    if (partial.length() >= MIN_AUDIO_BYTES && partial.renameTo(target)) target.toUri().toString() else null
-                } catch (e: CancellationException) {
-                    partial.delete()
-                    throw e
-                } catch (e: Exception) {
-                    Timber.tag(TAG).w(e, "lyrics audio download failed songId=%s", songId)
-                    partial.delete()
-                    null
                 }
+
+                suspend fun resolved(refresh: Boolean): PlaybackResource? {
+                    val resolver = GlobalYouTubeRepository.streamResolver ?: return null
+                    return try {
+                        val hints = (sourceSong?.toContentHints() ?: ContentHints()).forAudioDownload(preferSabr = refresh)
+                        resolver.resolveRemote(songId, hints, playbackAudioQuality(), sourceSong = sourceSong, refresh = refresh)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Timber.tag(TAG).w(e, "lyrics audio resolve failed songId=%s refresh=%s", songId, refresh)
+                        null
+                    }
+                }
+
+                val saved = save(playing) || save(resolved(refresh = false)) || save(resolved(refresh = true))
+                if (saved) target.toUri().toString() else null
             }
         }
     }
