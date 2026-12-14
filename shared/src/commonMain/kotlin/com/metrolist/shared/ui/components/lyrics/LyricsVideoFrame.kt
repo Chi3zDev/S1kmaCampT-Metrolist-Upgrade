@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 
-private const val LINE_TRANSITION_MS = 520f
+private const val LINE_TRANSITION_MS = 800f
 private const val MIN_LINE_FONT_FACTOR = 0.55f
 
 /**
@@ -160,13 +160,19 @@ internal fun renderLyricsVideoFrame(
                     drawText(layoutResult, topLeft = Offset(left, top), alpha = alpha.coerceIn(0f, 1f))
                 }
             }
-            // The old line is gone before the new one is visible, so two long lines never overlap.
-            val leaving = (1f - progress / 0.4f).coerceIn(0f, 1f)
-            val entering = ((progress - 0.3f) / 0.7f).coerceIn(0f, 1f)
-            val enteringEased = 1f - (1f - entering) * (1f - entering) * (1f - entering)
-            if (active > 0 && leaving > 0f) drawLine(active - 1, leaving, -slot * 0.25f * (1f - leaving), 1f, false)
-            drawLine(active, enteringEased, slot * 0.25f * (1f - enteringEased), 1f, true)
+            // The old line fades and drifts up while the new one fades in and settles from below; the two overlap only
+            // while both are faint, so long lines never read as one block.
+            val leaving = 1f - smoothStep(progress / 0.45f)
+            val entering = smoothStep((progress - 0.3f) / 0.7f)
+            if (active > 0 && leaving > 0f) drawLine(active - 1, leaving, -slot * 0.3f * (1f - leaving), 1f, false)
+            drawLine(active, entering, slot * 0.3f * (1f - entering), 1f, true)
         }
     }
     return bitmap
+}
+
+/** Eases 0..1 in and out so fades start and end gently. */
+private fun smoothStep(value: Float): Float {
+    val t = value.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
 }

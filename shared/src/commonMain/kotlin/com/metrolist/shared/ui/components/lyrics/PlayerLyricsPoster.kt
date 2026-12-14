@@ -71,6 +71,7 @@ internal fun renderPlayerLyricsPoster(
     var fitted = LyricsTextFit(1f, 1f)
     val layout =
         mediaCardLayout(340f, height, artwork != null, style.deviceLabel != null, style.contentScale) { width, maxHeight, natural ->
+            if (lyrics.isBlank()) return@mediaCardLayout MediaCardLyricsFit(1f, 0f)
             val widthPx = (width * scale).toInt().coerceAtLeast(1)
             val fit = fitLyricsImageText(maxHeight * scale, style.textScale, maxFontSize = natural) { measureLyrics(it, widthPx).size.height.toFloat() }
             fitted = fit
@@ -99,9 +100,11 @@ internal fun renderPlayerLyricsPoster(
                 remainingLabel = duration?.let { "-" + clockLabel(it - position) },
                 equalizerPhase = null,
             )
-            val box = layout.lyrics
-            clipRect(box.left * scale, box.top * scale, box.right * scale, box.bottom * scale) {
-                translate(box.left * scale, box.top * scale) { scale(fitted.drawScale, pivot = Offset.Zero) { drawText(lyricsLayout) } }
+            if (lyrics.isNotBlank()) {
+                val box = layout.lyrics
+                clipRect(box.left * scale, box.top * scale, box.right * scale, box.bottom * scale) {
+                    translate(box.left * scale, box.top * scale) { scale(fitted.drawScale, pivot = Offset.Zero) { drawText(lyricsLayout) } }
+                }
             }
         }
     }

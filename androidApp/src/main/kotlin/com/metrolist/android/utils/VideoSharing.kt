@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.AudioFormat
 import android.media.Image
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
@@ -24,6 +25,7 @@ import androidx.media3.inspector.MediaExtractorCompat
 import com.metrolist.shared.ui.components.lyrics.LyricsVideoDestination
 import com.metrolist.shared.ui.components.lyrics.LyricsVideoOutcome
 import com.metrolist.shared.ui.components.lyrics.LyricsVideoRequest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -130,7 +132,8 @@ private suspend fun encodeVideo(
     var muxerStarted = false
     var trackIndex = -1
     var audioTrackIndex = -1
-    val audio = openAudio(context, audioUri)
+    val prepared = prepareAudio(context, audioUri, request.audioStartMs, request.durationMs)
+    val audio = prepared?.source
     val info = MediaCodec.BufferInfo()
 
     fun drain(untilEnd: Boolean) {
@@ -197,11 +200,12 @@ private suspend fun encodeVideo(
         drain(true)
         val withAudio = audio != null && audioTrackIndex >= 0
         if (audio != null && withAudio) {
-            writeAudio(audio.extractor, muxer, audioTrackIndex, request.audioStartMs, request.durationMs)
+            writeAudio(audio.extractor, muxer, audioTrackIndex, prepared?.startMs ?: request.audioStartMs, request.durationMs)
         }
         return withAudio
     } finally {
         audio?.extractor?.release()
+        prepared?.temporary?.delete()
         runCatching { codec.stop() }
         codec.release()
         if (muxerStarted) runCatching { muxer.stop() }
@@ -214,12 +218,56 @@ private class AudioSource(
     val format: MediaFormat,
 )
 
-/** The first audio track of [uri], when an MP4 can carry it; null leaves the video silent. */
-private fun openAudio(
+/** [source] ready to be muxed, read from [startMs]; [temporary] is the AAC copy made for it, if any. */
+private class PreparedAudio(
+    val source: AudioSource,
+    val startMs: Long,
+    val temporary: File?,
+)
+
+/**
+ * The audio of [uri] as something an MP4 can carry. AAC goes in as it is; anything else (the Opus of a WebM, Vorbis, MP3)
+ * is first re-encoded to AAC for the part the video needs, so the sound does not depend on how the song was stored.
+ * Null leaves the video silent.
+ */
+private suspend fun prepareAudio(
     context: Context,
     uri: String?,
-): AudioSource? {
+    startMs: Long,
+    durationMs: Long,
+): PreparedAudio? {
     if (uri == null) return null
+    openAudio(context, uri)?.let { source ->
+        if (source.format.getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC) return PreparedAudio(source, startMs, null)
+        source.extractor.release()
+    }
+    val temporary = File.createTempFile("lyrics_audio_", ".m4a", File(context.cacheDir, "images").apply { mkdirs() })
+    val converted =
+        try {
+            transcodeToAac(context, uri, startMs, durationMs, temporary)
+        } catch (e: CancellationException) {
+            temporary.delete()
+            throw e
+        } catch (_: Exception) {
+            false
+        }
+    if (!converted) {
+        temporary.delete()
+        return null
+    }
+    val source = openAudio(context, temporary.toUri().toString())
+    if (source == null) {
+        temporary.delete()
+        return null
+    }
+    return PreparedAudio(source, 0L, temporary)
+}
+
+/** The first audio track of [uri], whatever its codec; null when there is none or it cannot be opened. */
+private fun openAudio(
+    context: Context,
+    uri: String,
+): AudioSource? {
     val extractor = MediaExtractorCompat(DefaultExtractorsFactory(), DefaultDataSource.Factory(context))
     return try {
         extractor.setDataSource(uri.toUri(), 0L)
@@ -228,10 +276,7 @@ private fun openAudio(
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
             }
         val format = track?.let(extractor::getTrackFormat)
-        val mime = format?.getString(MediaFormat.KEY_MIME)
-        // MP4 muxing of Opus needs Android 10.
-        val supported = mime == MediaFormat.MIMETYPE_AUDIO_AAC || (mime == MediaFormat.MIMETYPE_AUDIO_OPUS && Build.VERSION.SDK_INT >= 29)
-        if (track == null || format == null || !supported) {
+        if (track == null || format == null) {
             extractor.release()
             null
         } else {
@@ -242,6 +287,186 @@ private fun openAudio(
         extractor.release()
         null
     }
+}
+
+/** Decodes [durationMs] of the audio at [uri] from [startMs] and writes it to [output] as AAC in an MP4. */
+private suspend fun transcodeToAac(
+    context: Context,
+    uri: String,
+    startMs: Long,
+    durationMs: Long,
+    output: File,
+): Boolean {
+    val source = openAudio(context, uri) ?: return false
+    val extractor = source.extractor
+    val mime = source.format.getString(MediaFormat.KEY_MIME) ?: run {
+        extractor.release()
+        return false
+    }
+    val startUs = startMs * 1000L
+    val endUs = startUs + durationMs * 1000L
+    val decoder = MediaCodec.createDecoderByType(mime)
+    var encoder: MediaCodec? = null
+    var muxer: MediaMuxer? = null
+    var muxerStarted = false
+    var wroteSamples = false
+    try {
+        extractor.seekTo(startUs, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
+        decoder.configure(source.format, null, null, 0)
+        decoder.start()
+        val decoderInfo = MediaCodec.BufferInfo()
+        val encoderInfo = MediaCodec.BufferInfo()
+        var sampleRate = 0
+        var channels = 0
+        var writtenFrames = 0L
+        var extractorDone = false
+        var decoderDone = false
+        var encoderDone = false
+        val deadline = System.nanoTime() + 120_000_000_000L
+
+        fun drainEncoder(wait: Boolean) {
+            val codec = encoder ?: return
+            while (true) {
+                val index = codec.dequeueOutputBuffer(encoderInfo, if (wait) TIMEOUT_US else 0L)
+                when {
+                    index == MediaCodec.INFO_TRY_AGAIN_LATER -> {
+                        return
+                    }
+
+                    index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        val target = MediaMuxer(output.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+                        muxer = target
+                        target.addTrack(codec.outputFormat)
+                        target.start()
+                        muxerStarted = true
+                    }
+
+                    index >= 0 -> {
+                        val buffer = codec.getOutputBuffer(index)
+                        if (buffer != null && encoderInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0 && encoderInfo.size > 0 && muxerStarted) {
+                            buffer.position(encoderInfo.offset)
+                            buffer.limit(encoderInfo.offset + encoderInfo.size)
+                            muxer?.writeSampleData(0, buffer, encoderInfo)
+                            wroteSamples = true
+                        }
+                        codec.releaseOutputBuffer(index, false)
+                        if (encoderInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
+                            encoderDone = true
+                            return
+                        }
+                    }
+                }
+            }
+        }
+
+        fun startEncoder() {
+            val outFormat = decoder.outputFormat
+            sampleRate = outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            channels = outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            // Only 16-bit PCM is handled; anything else cannot be fed to the encoder as it is.
+            if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING) && outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING) != AudioFormat.ENCODING_PCM_16BIT) {
+                error("Unsupported PCM encoding")
+            }
+            check(channels in 1..2) { "Unsupported channel count" }
+            val aac =
+                MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, channels).apply {
+                    setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                    setInteger(MediaFormat.KEY_BIT_RATE, 128_000)
+                }
+            val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+            codec.configure(aac, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            codec.start()
+            encoder = codec
+        }
+
+        fun feedEncoder(
+            pcm: ByteBuffer,
+            endOfStream: Boolean,
+        ) {
+            val codec = encoder ?: return
+            val frameBytes = channels * 2
+            while (pcm.hasRemaining() || endOfStream) {
+                currentTimeCheck(deadline)
+                val index = codec.dequeueInputBuffer(TIMEOUT_US)
+                if (index < 0) {
+                    drainEncoder(false)
+                    continue
+                }
+                val input = checkNotNull(codec.getInputBuffer(index))
+                input.clear()
+                val bytes = minOf(pcm.remaining(), input.capacity() / frameBytes * frameBytes)
+                val slice = pcm.duplicate().apply { limit(position() + bytes) }
+                input.put(slice)
+                pcm.position(pcm.position() + bytes)
+                val ptsUs = writtenFrames * 1_000_000L / sampleRate
+                writtenFrames += bytes / frameBytes
+                val last = endOfStream && !pcm.hasRemaining()
+                codec.queueInputBuffer(index, 0, bytes, ptsUs, if (last) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                drainEncoder(false)
+                if (last) return
+            }
+        }
+
+        while (!encoderDone) {
+            currentCoroutineContext().ensureActive()
+            currentTimeCheck(deadline)
+            if (!extractorDone) {
+                val index = decoder.dequeueInputBuffer(TIMEOUT_US)
+                if (index >= 0) {
+                    val input = checkNotNull(decoder.getInputBuffer(index))
+                    val time = extractor.sampleTime
+                    val size = if (time < 0L || time >= endUs) -1 else extractor.readSampleData(input, 0)
+                    if (size < 0) {
+                        decoder.queueInputBuffer(index, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        extractorDone = true
+                    } else {
+                        decoder.queueInputBuffer(index, 0, size, time, 0)
+                        extractor.advance()
+                    }
+                }
+            }
+            if (!decoderDone) {
+                val index = decoder.dequeueOutputBuffer(decoderInfo, TIMEOUT_US)
+                if (index >= 0) {
+                    if (encoder == null) startEncoder()
+                    val buffer = decoder.getOutputBuffer(index)
+                    val endOfStream = decoderInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
+                    // Packets decoded from the sync point before the start are dropped, so the audio begins where the clip does.
+                    val wanted = decoderInfo.size > 0 && decoderInfo.presentationTimeUs >= startUs - 1_000L
+                    if (buffer != null && wanted) {
+                        buffer.position(decoderInfo.offset)
+                        buffer.limit(decoderInfo.offset + decoderInfo.size)
+                        feedEncoder(buffer, false)
+                    }
+                    decoder.releaseOutputBuffer(index, false)
+                    if (endOfStream) {
+                        decoderDone = true
+                        if (encoder == null) return false
+                        feedEncoder(ByteBuffer.allocate(0), true)
+                    }
+                } else if (index == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED && encoder == null) {
+                    startEncoder()
+                }
+            } else {
+                drainEncoder(true)
+            }
+        }
+        return wroteSamples
+    } finally {
+        extractor.release()
+        runCatching { decoder.stop() }
+        decoder.release()
+        encoder?.let {
+            runCatching { it.stop() }
+            it.release()
+        }
+        if (muxerStarted) runCatching { muxer?.stop() }
+        muxer?.release()
+    }
+}
+
+private fun currentTimeCheck(deadline: Long) {
+    check(System.nanoTime() < deadline) { "Audio conversion took too long" }
 }
 
 private suspend fun writeAudio(
