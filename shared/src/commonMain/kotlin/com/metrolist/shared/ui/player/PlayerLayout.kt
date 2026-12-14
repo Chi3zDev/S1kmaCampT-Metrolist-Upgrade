@@ -70,6 +70,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
@@ -427,6 +428,8 @@ internal fun TabletPlayerContent(
                                     )
                                 }
                             } else if (currentSong?.displayThumbnail != null || showVideoSurface || playerType == PlayerType.VINYL) {
+                                val modernArtworkFilled = remember { mutableStateOf(false) }
+                                val modernArtworkTap = { modernArtworkFilled.value = !modernArtworkFilled.value }
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier =
@@ -440,7 +443,7 @@ internal fun TabletPlayerContent(
                                             ).artworkSeekGestures(
                                                 seekEnabled = !isListenTogetherGuest,
                                                 stepMs = artworkSeekStepMs,
-                                                onTap = null,
+                                                onTap = modernArtworkTap.takeIf { playerType == PlayerType.MODERN },
                                                 tapLabel = null,
                                                 progressive = Settings.shared.seekExtraSeconds,
                                                 onSeek = onArtworkSeek,
@@ -468,6 +471,30 @@ internal fun TabletPlayerContent(
                                             visible = true,
                                             modifier = Modifier.requiredSize(artworkSize),
                                         )
+                                    } else if (playerType == PlayerType.MODERN) {
+                                        ModernArtwork(
+                                            filled = modernArtworkFilled.value,
+                                            isPlaying = isPlaying,
+                                            contentColor = textBackgroundColor,
+                                            modifier = Modifier.requiredSize(artworkSize),
+                                        ) {
+                                            CrossfadeArtwork(
+                                                animate = LocalPlayerBackgroundAnimating.current && Settings.shared.playerArtworkTransitions,
+                                                currentUrl = requireNotNull(currentSong?.displayThumbnail),
+                                                nextUrl = crossfadeNextArtworkUrl,
+                                                progress = artworkCrossfadeProgress,
+                                                contentDescription = stringResource(Res.string.album_art),
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop,
+                                            )
+                                        }
+                                        if (modernArtworkFilled.value) {
+                                            artworkOverlay(
+                                                Modifier
+                                                    .requiredSize(artworkSize * MODERN_PANEL_ASPECT, artworkSize)
+                                                    .clip(ModernPanelShape),
+                                            )
+                                        }
                                     } else {
                                         CrossfadeArtwork(
                                             animate = LocalPlayerBackgroundAnimating.current && Settings.shared.playerArtworkTransitions,
@@ -1312,6 +1339,8 @@ internal fun LandscapePlayerContent(
                                     isBuffering = castState.isBuffering,
                                 )
                             } else if (showVideoSurface || currentSong?.displayThumbnail != null || playerType == PlayerType.VINYL) {
+                                val modernArtworkFilled = remember { mutableStateOf(false) }
+                                val modernArtworkTap = { modernArtworkFilled.value = !modernArtworkFilled.value }
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier =
@@ -1342,7 +1371,7 @@ internal fun LandscapePlayerContent(
                                                 ).artworkSeekGestures(
                                                     seekEnabled = !isListenTogetherGuest,
                                                     stepMs = artworkSeekStepMs,
-                                                    onTap = null,
+                                                    onTap = modernArtworkTap.takeIf { playerType == PlayerType.MODERN },
                                                     tapLabel = null,
                                                     progressive = Settings.shared.seekExtraSeconds,
                                                     onSeek = onArtworkSeek,
@@ -1371,6 +1400,30 @@ internal fun LandscapePlayerContent(
                                             visible = !uiState.isLyricsVisible,
                                             modifier = Modifier.requiredSize(artworkSize),
                                         )
+                                    } else if (playerType == PlayerType.MODERN && !usesFullscreenThumbnail && !usesCanvasThumbnail) {
+                                        ModernArtwork(
+                                            filled = modernArtworkFilled.value,
+                                            isPlaying = isPlaying,
+                                            contentColor = textBackgroundColor,
+                                            modifier = Modifier.requiredSize(artworkSize),
+                                        ) {
+                                            CrossfadeArtwork(
+                                                animate = LocalPlayerBackgroundAnimating.current && Settings.shared.playerArtworkTransitions,
+                                                currentUrl = requireNotNull(currentSong?.displayThumbnail),
+                                                nextUrl = crossfadeNextArtworkUrl,
+                                                progress = artworkCrossfadeProgress,
+                                                contentDescription = stringResource(Res.string.album_art),
+                                                modifier = Modifier.fillMaxSize(),
+                                                contentScale = ContentScale.Crop,
+                                            )
+                                        }
+                                        if (modernArtworkFilled.value) {
+                                            artworkOverlay(
+                                                Modifier
+                                                    .requiredSize(artworkSize * MODERN_PANEL_ASPECT, artworkSize)
+                                                    .clip(ModernPanelShape),
+                                            )
+                                        }
                                     } else if (!usesFullscreenThumbnail && !usesCanvasThumbnail) {
                                         CrossfadeArtwork(
                                             animate = LocalPlayerBackgroundAnimating.current && Settings.shared.playerArtworkTransitions,

@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 
 private const val LINE_TRANSITION_MS = 800f
 private const val MIN_LINE_FONT_FACTOR = 0.55f
+private const val LINE_LEAVE_SHARE = 0.4f
 
 /**
  * One frame of the lyrics video, [elapsedMs] after the clip starts: the media card with the cover, the song, the line
@@ -160,12 +161,13 @@ internal fun renderLyricsVideoFrame(
                     drawText(layoutResult, topLeft = Offset(left, top), alpha = alpha.coerceIn(0f, 1f))
                 }
             }
-            // The old line fades and drifts up while the new one fades in and settles from below; the two overlap only
-            // while both are faint, so long lines never read as one block.
-            val leaving = 1f - smoothStep(progress / 0.45f)
-            val entering = smoothStep((progress - 0.3f) / 0.7f)
+            // One after the other: the old line fades and drifts up completely before the new one fades in from below,
+            // so two lines are never visible at once, however long they are.
+            val leaving = 1f - smoothStep(progress / LINE_LEAVE_SHARE)
+            // The first line has no line to wait for.
+            val entering = if (active == 0) smoothStep(progress / (1f - LINE_LEAVE_SHARE)) else smoothStep((progress - LINE_LEAVE_SHARE) / (1f - LINE_LEAVE_SHARE))
             if (active > 0 && leaving > 0f) drawLine(active - 1, leaving, -slot * 0.3f * (1f - leaving), 1f, false)
-            drawLine(active, entering, slot * 0.3f * (1f - entering), 1f, true)
+            if (entering > 0f) drawLine(active, entering, slot * 0.3f * (1f - entering), 1f, true)
         }
     }
     return bitmap

@@ -3141,6 +3141,7 @@
     <string name="widget_duration_minutes">%1$s:%2$s</string>
     <!-- Translators: Elapsed time and total duration in a home-screen widget. Both arguments are formatted times. -->
     <string name="widget_time_pair">%1$s / %2$s</string>
+    <string name="widget_time_remaining">-%1$s</string>
     <!-- Translators: Song title and artist announced for widget artwork. -->
     <string name="widget_track_description">%1$s, %2$s</string>
     <!-- Translators: Accessibility label for a playlist widget's play button. -->

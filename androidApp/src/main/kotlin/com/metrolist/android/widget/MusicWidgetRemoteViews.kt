@@ -29,16 +29,14 @@ internal class MusicWidgetRemoteViews(
                 null
             }
         val sliderLayers =
-            if (fraction != null &&
-                layouts.any { it.layoutId == R.layout.widget_music_player || it.layoutId == R.layout.widget_compact_square }
-            ) {
+            if (fraction != null && layouts.any { it.layoutId == R.layout.widget_compact_square }) {
                 renderLinearSliderLayers(fraction)
             } else {
                 null
             }
-        val linearLayers =
-            if (fraction != null && layouts.any { it.layoutId == R.layout.widget_compact }) {
-                renderLinearProgressLayers(fraction)
+        val glassLayers =
+            if (fraction != null && layouts.any { it.layoutId == R.layout.widget_music_player }) {
+                renderGlassProgressLayers(fraction)
             } else {
                 null
             }
@@ -48,12 +46,10 @@ internal class MusicWidgetRemoteViews(
                     if (duration != null && currentPosition != null && duration > 0) {
                         when (layoutId) {
                             R.layout.widget_music_player -> {
-                                sliderLayers?.let { layers ->
+                                glassLayers?.let { layers ->
                                     setImageViewBitmap(R.id.widget_progress_track, layers.track)
                                     setImageViewBitmap(R.id.widget_progress_fill, layers.active)
                                 }
-                                setTextViewText(R.id.widget_time_current, formatWidgetDuration(context, currentPosition))
-                                setTextViewText(R.id.widget_time_duration, formatWidgetDuration(context, duration))
                             }
 
                             R.layout.widget_compact_square -> {
@@ -62,13 +58,6 @@ internal class MusicWidgetRemoteViews(
                                     setImageViewBitmap(R.id.widget_progress_fill, layers.active)
                                 }
                                 setTextViewText(R.id.widget_square_time, formatWidgetTimePair(context, currentPosition, duration))
-                            }
-
-                            R.layout.widget_compact -> {
-                                linearLayers?.let { layers ->
-                                    setImageViewBitmap(R.id.widget_progress_track, layers.track)
-                                    setImageViewBitmap(R.id.widget_progress_fill, layers.active)
-                                }
                             }
                         }
                     }
