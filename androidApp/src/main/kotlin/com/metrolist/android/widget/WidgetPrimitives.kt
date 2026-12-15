@@ -16,8 +16,6 @@ import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -62,7 +60,7 @@ private const val SLIDER_CONTAINER_HEIGHT_DP = 18f
 private const val LINEAR_BAR_WIDTH = 160
 private const val LINEAR_BAR_HEIGHT = 10
 private const val DISC_ARTWORK_WIDTH = 360
-private const val DISC_ARTWORK_HEIGHT = 230
+private const val DISC_ARTWORK_HEIGHT = 190
 private const val CARD_ARTWORK_SIZE = 360
 private const val CARD_ARTWORK_CORNER_FRACTION = 0.2f
 private const val AVATAR_ARTWORK_SIZE = 96
@@ -159,16 +157,25 @@ internal fun getWideCardArtworkBitmap(bitmap: Bitmap): Bitmap {
 }
 
 /**
- * A record-like disc whose upper part is cut off by the top edge, with fine grooves and a spindle
- * hole punched through to the card behind it.
+ * A disc as wide as the card whose upper part is cut off by the top edge, with a soft shadow below
+ * it and a pale hub ring around the spindle.
  */
 internal fun getDiscArtworkBitmap(bitmap: Bitmap): Bitmap {
     val output = createBitmap(DISC_ARTWORK_WIDTH, DISC_ARTWORK_HEIGHT)
     val canvas = Canvas(output)
-    val radius = DISC_ARTWORK_WIDTH * 0.42f
+    val radius = DISC_ARTWORK_WIDTH * 0.49f
     val cx = DISC_ARTWORK_WIDTH / 2f
-    val cy = DISC_ARTWORK_HEIGHT - radius - 2f
+    val cy = -radius * 0.05f
     val diameter = (radius * 2f).toInt()
+    canvas.drawCircle(
+        cx,
+        cy,
+        radius,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            setShadowLayer(DISC_ARTWORK_WIDTH * 0.045f, 0f, DISC_ARTWORK_WIDTH * 0.02f, Color.argb(90, 0, 0, 0))
+        },
+    )
     val art =
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             shader = widgetArtworkShader(bitmap, diameter, diameter)
@@ -177,27 +184,22 @@ internal fun getDiscArtworkBitmap(bitmap: Bitmap): Bitmap {
     canvas.translate(cx - radius, cy - radius)
     canvas.drawCircle(radius, radius, radius, art)
     canvas.restore()
-    val groove =
+    val hub =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 1.4f
+            color = Color.argb(235, 214, 214, 218)
         }
-    var ring = 0.30f
-    var index = 0
-    while (ring < 0.97f) {
-        groove.color = if (index % 2 == 0) Color.argb(46, 0, 0, 0) else Color.argb(30, 255, 255, 255)
-        canvas.drawCircle(cx, cy, radius * ring, groove)
-        ring += 0.045f
-        index++
-    }
-    groove.color = Color.argb(90, 0, 0, 0)
-    groove.strokeWidth = 3f
-    canvas.drawCircle(cx, cy, radius - 1.5f, groove)
-    val hole =
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        }
-    canvas.drawCircle(cx, cy, radius * 0.07f, hole)
+    canvas.drawCircle(cx, cy, radius * 0.29f, hub)
+    hub.style = Paint.Style.STROKE
+    hub.strokeWidth = radius * 0.025f
+    hub.color = Color.argb(200, 255, 255, 255)
+    canvas.drawCircle(cx, cy, radius * 0.29f, hub)
+    hub.style = Paint.Style.FILL
+    hub.color = Color.argb(255, 238, 238, 241)
+    canvas.drawCircle(cx, cy, radius * 0.2f, hub)
+    hub.style = Paint.Style.STROKE
+    hub.strokeWidth = radius * 0.012f
+    hub.color = Color.argb(70, 0, 0, 0)
+    canvas.drawCircle(cx, cy, radius * 0.2f, hub)
     return output
 }
 

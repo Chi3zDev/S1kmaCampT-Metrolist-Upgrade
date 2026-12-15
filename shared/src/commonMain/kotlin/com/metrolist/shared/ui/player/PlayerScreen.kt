@@ -696,6 +696,7 @@ fun PlayerScreen(
 
     val playerType = Settings.shared.playerType
     val usesCompactStyleArtwork = playerType == PlayerType.VINYL
+    var modernArtworkFilled by remember { mutableStateOf(false) }
     val usesFullscreenThumbnail = usesFullscreenPlayerThumbnail(playerThumbnailStyle, playerType)
     val prefersTallCover = usesFullscreenThumbnail && !isLandscape
     val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
@@ -1952,6 +1953,8 @@ fun PlayerScreen(
                                                                 onTap =
                                                                     if (isCanvasBackdropVisible && allowArtworkExpansion) {
                                                                         { canvasMinimalUi = !canvasMinimalUi }
+                                                                    } else if (playerType == PlayerType.MODERN && !usesFullscreenThumbnail) {
+                                                                        { modernArtworkFilled = !modernArtworkFilled }
                                                                     } else {
                                                                         null
                                                                     },
@@ -1998,6 +2001,37 @@ fun PlayerScreen(
                                                             visible = !queueCoversPlayer,
                                                             modifier = Modifier.fillMaxWidth(),
                                                         )
+                                                    } else if (
+                                                        playerType == PlayerType.MODERN &&
+                                                        !usesFullscreenThumbnail &&
+                                                        !usesCanvasThumbnail &&
+                                                        !artworkBesideTitle &&
+                                                        currentSong?.displayThumbnail != null &&
+                                                        !(
+                                                            isVideoModeActive &&
+                                                                videoPlaybackResource?.hasVideo == true &&
+                                                                bottomSheetState.isCollapsed
+                                                        )
+                                                    ) {
+                                                        ModernArtwork(
+                                                            filled = modernArtworkFilled,
+                                                            isPlaying = isPlaying,
+                                                            contentColor = textBackgroundColor,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                            overlay = { artworkOverlay(Modifier.fillMaxSize()) },
+                                                        ) {
+                                                            CrossfadeArtwork(
+                                                                animate =
+                                                                    LocalPlayerBackgroundAnimating.current &&
+                                                                        Settings.shared.playerArtworkTransitions,
+                                                                currentUrl = currentSong.displayThumbnail,
+                                                                nextUrl = crossfadeNextArtworkUrl,
+                                                                progress = artworkCrossfadeProgress,
+                                                                contentDescription = stringResource(Res.string.album_art),
+                                                                modifier = Modifier.fillMaxSize(),
+                                                                contentScale = ContentScale.Crop,
+                                                            )
+                                                        }
                                                     } else if (
                                                         !usesFullscreenThumbnail &&
                                                         !usesCanvasThumbnail &&

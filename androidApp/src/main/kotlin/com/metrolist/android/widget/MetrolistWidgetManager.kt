@@ -15,8 +15,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
@@ -708,44 +713,48 @@ class MetrolistWidgetManager(
         val views = RemoteViews(context.packageName, R.layout.widget_expressive)
         val playbackRequested = controls.playbackRequested
         val label = if (playbackRequested) R.string.pause else R.string.play
+        val scheme = schemes.current(context)
 
         views.setImageViewBitmap(R.id.widget_expressive_artwork, discArt)
         views.setTextViewText(R.id.widget_expressive_title, state.title)
         views.setTextViewText(R.id.widget_expressive_artist, state.artist)
         views.setImageViewResource(
             R.id.widget_play_pause,
-            if (playbackRequested) R.drawable.ic_widget_pause else R.drawable.ic_widget_play,
+            if (playbackRequested) R.drawable.ic_widget_equalizer else R.drawable.ic_widget_play,
         )
         if (state.duration > 0) {
             val layers = renderGlassProgressLayers(progressFraction(state.duration, state.currentPosition))
             views.setViewVisibility(R.id.widget_progress_container, View.VISIBLE)
             views.setImageViewBitmap(R.id.widget_progress_track, layers.track)
             views.setImageViewBitmap(R.id.widget_progress_fill, layers.active)
-            views.setTextViewText(R.id.widget_expressive_time, formatWidgetTimePair(context, state.currentPosition, state.duration))
+            val position = formatWidgetDuration(context, state.currentPosition)
+            val total = formatWidgetDuration(context, state.duration)
+            val time = SpannableStringBuilder(position)
+            time.setSpan(StyleSpan(Typeface.BOLD), 0, time.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            time.setSpan(ForegroundColorSpan(scheme.onSurface.toArgb()), 0, time.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            time.append(" / $total")
+            views.setTextViewText(R.id.widget_expressive_time, time)
         } else {
             views.setViewVisibility(R.id.widget_progress_container, View.INVISIBLE)
+            views.setTextViewText(R.id.widget_expressive_time, "")
         }
 
         views.setWidgetTint(context, R.id.widget_surface_background, schemes, ::widgetSurfaceRole)
         views.setWidgetTextColor(context, R.id.widget_expressive_title, schemes) { it.onSurface }
         views.setWidgetTextColor(context, R.id.widget_expressive_artist, schemes) { it.onSurfaceVariant }
         views.setWidgetTextColor(context, R.id.widget_expressive_time, schemes) { it.onSurfaceVariant }
-        views.setWidgetTint(context, R.id.widget_expressive_equalizer, schemes) { it.onSurfaceVariant }
         views.setWidgetTint(context, R.id.widget_progress_track, schemes) { it.onSurface }
         views.setWidgetTint(context, R.id.widget_progress_fill, schemes) { it.onSurface }
-        views.setWidgetTint(context, R.id.widget_expressive_play_background, schemes) { it.primary }
-        views.setWidgetTint(context, R.id.widget_play_pause, schemes) { it.onPrimary }
-        views.setWidgetTint(context, R.id.widget_prev_background, schemes) { it.secondaryContainer }
-        views.setWidgetTint(context, R.id.widget_next_background, schemes) { it.secondaryContainer }
-        views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSecondaryContainer }
-        views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSecondaryContainer }
+        views.setWidgetTint(context, R.id.widget_play_pause, schemes) { if (playbackRequested) it.onSurfaceVariant else it.onSurface }
+        views.setWidgetTint(context, R.id.widget_prev, schemes) { it.onSurfaceVariant }
+        views.setWidgetTint(context, R.id.widget_next, schemes) { it.onSurfaceVariant }
 
+        val playPauseIntent = getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 20)
         views.setContentDescription(R.id.widget_play_pause_container, context.getString(label))
         views.setBoolean(R.id.widget_play_pause_container, "setEnabled", controls.canPlayPause)
-        views.setOnClickPendingIntent(
-            R.id.widget_play_pause_container,
-            getMusicWidgetIntent(MusicWidgetReceiver.ACTION_PLAY_PAUSE, 20),
-        )
+        views.setOnClickPendingIntent(R.id.widget_play_pause_container, playPauseIntent)
+        views.setBoolean(R.id.widget_expressive_artwork, "setEnabled", controls.canPlayPause)
+        views.setOnClickPendingIntent(R.id.widget_expressive_artwork, playPauseIntent)
         views.setContentDescription(R.id.widget_prev_container, context.getString(R.string.previous))
         views.setBoolean(R.id.widget_prev_container, "setEnabled", controls.canPrevious)
         views.setOnClickPendingIntent(
@@ -760,7 +769,6 @@ class MetrolistWidgetManager(
         )
         views.setInt(R.id.widget_prev, "setImageAlpha", if (controls.canPrevious) 255 else 97)
         views.setInt(R.id.widget_next, "setImageAlpha", if (controls.canNext) 255 else 97)
-        views.setInt(R.id.widget_play_pause, "setImageAlpha", if (controls.canPlayPause) 255 else 97)
         views.setOnClickPendingIntent(android.R.id.background, getOpenAppIntent())
         return views
     }
@@ -984,5 +992,5 @@ class MetrolistWidgetManager(
     ): PendingIntent = widgetActionPendingIntent(context, action, requestCode)
 }
 
-private const val GLASS_SURFACE_ALPHA = 224
+private const val GLASS_SURFACE_ALPHA = 170
 private val YOUTUBE_ID = Regex("[A-Za-z0-9_-]{11}")
