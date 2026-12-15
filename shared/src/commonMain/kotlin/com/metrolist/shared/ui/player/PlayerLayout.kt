@@ -477,6 +477,7 @@ internal fun TabletPlayerContent(
                                             isPlaying = isPlaying,
                                             contentColor = textBackgroundColor,
                                             modifier = Modifier.requiredSize(artworkSize),
+                                            overlay = { artworkOverlay(Modifier.fillMaxSize()) },
                                         ) {
                                             CrossfadeArtwork(
                                                 animate = LocalPlayerBackgroundAnimating.current && Settings.shared.playerArtworkTransitions,
@@ -486,13 +487,6 @@ internal fun TabletPlayerContent(
                                                 contentDescription = stringResource(Res.string.album_art),
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Crop,
-                                            )
-                                        }
-                                        if (modernArtworkFilled.value) {
-                                            artworkOverlay(
-                                                Modifier
-                                                    .requiredSize(artworkSize * MODERN_PANEL_ASPECT, artworkSize)
-                                                    .clip(ModernPanelShape),
                                             )
                                         }
                                     } else {
@@ -1406,6 +1400,7 @@ internal fun LandscapePlayerContent(
                                             isPlaying = isPlaying,
                                             contentColor = textBackgroundColor,
                                             modifier = Modifier.requiredSize(artworkSize),
+                                            overlay = { artworkOverlay(Modifier.fillMaxSize()) },
                                         ) {
                                             CrossfadeArtwork(
                                                 animate = LocalPlayerBackgroundAnimating.current && Settings.shared.playerArtworkTransitions,
@@ -1415,13 +1410,6 @@ internal fun LandscapePlayerContent(
                                                 contentDescription = stringResource(Res.string.album_art),
                                                 modifier = Modifier.fillMaxSize(),
                                                 contentScale = ContentScale.Crop,
-                                            )
-                                        }
-                                        if (modernArtworkFilled.value) {
-                                            artworkOverlay(
-                                                Modifier
-                                                    .requiredSize(artworkSize * MODERN_PANEL_ASPECT, artworkSize)
-                                                    .clip(ModernPanelShape),
                                             )
                                         }
                                     } else if (!usesFullscreenThumbnail && !usesCanvasThumbnail) {

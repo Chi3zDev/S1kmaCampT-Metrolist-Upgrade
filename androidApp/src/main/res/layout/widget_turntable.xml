@@ -22,9 +22,9 @@
     <!-- Top row: now playing pill, share and like -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="34dp"
+        android:layout_height="22dp"
         android:layout_gravity="top"
-        android:layout_margin="8dp"
+        android:layout_margin="7dp"
         android:gravity="center_vertical"
         android:layoutDirection="ltr"
         android:orientation="horizontal">
@@ -47,13 +47,13 @@
                 android:gravity="center_vertical"
                 android:importantForAccessibility="noHideDescendants"
                 android:orientation="horizontal"
-                android:paddingStart="3dp"
-                android:paddingEnd="8dp">
+                android:paddingStart="2dp"
+                android:paddingEnd="6dp">
 
                 <ImageView
                     android:id="@+id/widget_turntable_avatar"
-                    android:layout_width="28dp"
-                    android:layout_height="28dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:importantForAccessibility="no"
                     android:scaleType="fitCenter"
                     android:src="@drawable/widget_circle_bg" />
@@ -61,7 +61,7 @@
                 <LinearLayout
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:layout_weight="1"
                     android:orientation="vertical">
 
@@ -74,7 +74,7 @@
                         android:maxLines="1"
                         android:text="@string/not_playing"
                         android:textColor="#FFFFFFFF"
-                        android:textSize="11sp"
+                        android:textSize="9sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -86,16 +86,16 @@
                         android:maxLines="1"
                         android:text="@string/tap_to_play"
                         android:textColor="#B3FFFFFF"
-                        android:textSize="9sp" />
+                        android:textSize="7sp" />
                 </LinearLayout>
             </LinearLayout>
         </FrameLayout>
 
         <FrameLayout
             android:id="@+id/widget_turntable_share_button"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
             android:clickable="true"
             android:contentDescription="@string/share"
             android:focusable="true">
@@ -109,8 +109,8 @@
 
             <ImageView
                 android:id="@+id/widget_turntable_share_icon"
-                android:layout_width="16dp"
-                android:layout_height="16dp"
+                android:layout_width="11dp"
+                android:layout_height="11dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_widget_share"
@@ -119,9 +119,9 @@
 
         <FrameLayout
             android:id="@+id/widget_turntable_like_button"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="4dp"
             android:clickable="true"
             android:contentDescription="@string/action_like"
             android:focusable="true">
@@ -136,8 +136,8 @@
 
             <ImageView
                 android:id="@+id/widget_turntable_like_icon"
-                android:layout_width="17dp"
-                android:layout_height="17dp"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_widget_heart_outline_nav"
@@ -150,9 +150,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:layout_marginStart="10dp"
-        android:layout_marginEnd="10dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginStart="9dp"
+        android:layout_marginEnd="9dp"
+        android:layout_marginBottom="7dp"
         android:orientation="vertical">
 
         <LinearLayout
@@ -176,7 +176,7 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#CCFFFFFF"
-                    android:textSize="9sp" />
+                    android:textSize="8sp" />
 
                 <TextView
                     android:id="@+id/widget_turntable_time_remaining"
@@ -185,13 +185,13 @@
                     android:includeFontPadding="false"
                     android:maxLines="1"
                     android:textColor="#CCFFFFFF"
-                    android:textSize="9sp" />
+                    android:textSize="8sp" />
             </LinearLayout>
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_marginTop="3dp">
+                android:layout_height="3dp"
+                android:layout_marginTop="2dp">
 
                 <ImageView
                     android:id="@+id/widget_turntable_progress_track"
@@ -214,15 +214,15 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="5dp"
             android:gravity="center"
             android:layoutDirection="ltr"
             android:orientation="horizontal">
 
             <FrameLayout
                 android:id="@+id/widget_turntable_prev_button"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:clickable="true"
                 android:contentDescription="@string/previous"
                 android:focusable="true">
@@ -236,8 +236,8 @@
 
                 <ImageView
                     android:id="@+id/widget_turntable_prev_icon"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_widget_skip_previous"
@@ -246,10 +246,10 @@
 
             <FrameLayout
                 android:id="@+id/widget_turntable_play_container"
-                android:layout_width="40dp"
-                android:layout_height="34dp"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="12dp"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:layout_marginStart="9dp"
+                android:layout_marginEnd="9dp"
                 android:clickable="true"
                 android:contentDescription="@string/play_pause"
                 android:focusable="true">
@@ -258,13 +258,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:importantForAccessibility="no"
-                    android:scaleType="fitXY"
-                    android:src="@drawable/widget_scrim_pill" />
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/widget_scrim_circle" />
 
                 <ImageView
                     android:id="@+id/widget_turntable_play_pause"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_widget_play"
@@ -273,8 +273,8 @@
 
             <FrameLayout
                 android:id="@+id/widget_turntable_next_button"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="26dp"
+                android:layout_height="26dp"
                 android:clickable="true"
                 android:contentDescription="@string/next"
                 android:focusable="true">
@@ -288,8 +288,8 @@
 
                 <ImageView
                     android:id="@+id/widget_turntable_next_icon"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:layout_gravity="center"
                     android:importantForAccessibility="no"
                     android:src="@drawable/ic_widget_skip_next"
