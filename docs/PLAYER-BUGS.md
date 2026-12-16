@@ -4,7 +4,7 @@ Basis audit: `feature/polish` pada `8e8a2f7e`, tanpa perubahan kode pada tahap a
 
 ## Matriks pemeriksaan
 
-Dimensi: kaca ON/OFF; `MODERN`, `VINTAGE`, `CLASSIC`, `GLASS_CARD`, `VINYL` (kode memiliki lima tipe, termasuk Modern); thumbnail `COMPACT`, `FULLSCREEN`, `CANVAS`; tombol persegi panjang ON/OFF; tema terang/gelap; layar kecil/besar; font normal/besar. Total 480 kombinasi bila tiap dimensi biner dihitung; sebagian pilihan mungkin tidak berlaku pada gaya tertentu dan harus dicatat sebagai N/A dengan alasannya, bukan dianggap lulus. Tambahkan lirik terbuka/tertutup, pemuatan sampul, orientasi dan mode ringan sebagai pemeriksaan tambahan.
+Dimensi: kaca ON/OFF; `MODERN`, `VINTAGE`, `CLASSIC`, `GLASS_CARD`, `VINYL`, `CAROUSEL` (kode memiliki enam tipe, termasuk Modern; `CAROUSEL` hanya di Android); thumbnail `COMPACT`, `FULLSCREEN`, `CANVAS`; tombol persegi panjang ON/OFF; tema terang/gelap; layar kecil/besar; font normal/besar. Total 480 kombinasi bila tiap dimensi biner dihitung; sebagian pilihan mungkin tidak berlaku pada gaya tertentu dan harus dicatat sebagai N/A dengan alasannya, bukan dianggap lulus. Tambahkan lirik terbuka/tertutup, pemuatan sampul, orientasi dan mode ringan sebagai pemeriksaan tambahan.
 
 | Tipe | Compact | Fullscreen | Canvas |
 |---|---|---|---|

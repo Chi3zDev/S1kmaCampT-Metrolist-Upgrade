@@ -166,6 +166,7 @@ enum class PlayerType {
     CLASSIC,
     VINYL,
     GLASS_CARD,
+    CAROUSEL,
 }
 
 enum class MiniPlayerType {

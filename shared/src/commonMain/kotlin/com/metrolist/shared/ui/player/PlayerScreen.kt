@@ -148,6 +148,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -211,7 +212,6 @@ import com.metrolist.shared.ui.components.LiquidBackground
 import com.metrolist.shared.ui.components.LoadingScreen
 import com.metrolist.shared.ui.components.LocalPlayerArtworkPrefetchUrls
 import com.metrolist.shared.ui.components.PlayerMenuAction
-import com.metrolist.shared.ui.components.PlayerPrimaryControls
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SleepTimerDialog
 import com.metrolist.shared.ui.components.VintageAudioVideoModeSwitcher
@@ -697,6 +697,11 @@ fun PlayerScreen(
     val playerType = Settings.shared.playerType
     val usesCompactStyleArtwork = playerType == PlayerType.VINYL
     var modernArtworkFilled by remember { mutableStateOf(false) }
+    // These players drop the filled button containers for plain icons and text.
+    val usesMinimalChrome =
+        playerType == PlayerType.MODERN || playerType == PlayerType.VINYL || playerType == PlayerType.CAROUSEL
+    val usesCenteredTitle =
+        (playerType == PlayerType.MODERN || playerType == PlayerType.CAROUSEL) && !uiState.isLyricsVisible
     val usesFullscreenThumbnail = usesFullscreenPlayerThumbnail(playerThumbnailStyle, playerType)
     val prefersTallCover = usesFullscreenThumbnail && !isLandscape
     val playbackNetwork by PlaybackNetworkStateStore.state.collectAsState()
@@ -1638,7 +1643,26 @@ fun PlayerScreen(
                                                         )
                                                     }
 
-                                                    if (showVideoButton && playerType != PlayerType.CLASSIC) {
+                                                    if (showVideoButton && usesMinimalChrome) {
+                                                        MinimalAudioVideoSwitcher(
+                                                            songDescription = songText,
+                                                            videoDescription = videoText,
+                                                            isVideoActive = isVideoActive,
+                                                            isResolving = isVideoResolving,
+                                                            contentColor = textBackgroundColor,
+                                                            onSongClick = {
+                                                                hapticManager.perform(HapticEvent.PRESS)
+                                                                playerConnection?.setVideoMode(false)
+                                                            },
+                                                            onVideoClick = {
+                                                                hapticManager.perform(HapticEvent.PRESS)
+                                                                playerConnection?.setVideoMode(true)
+                                                            },
+                                                            modifier = Modifier.playerControlBlend(CircleShape),
+                                                        )
+                                                    }
+
+                                                    if (showVideoButton && playerType != PlayerType.CLASSIC && !usesMinimalChrome) {
                                                         ButtonGroup(
                                                             overflowIndicator = { menuState ->
                                                                 ButtonGroupDefaults.OverflowIndicator(menuState)
@@ -1813,7 +1837,11 @@ fun PlayerScreen(
                                                     }
 
                                                     if (!showVideoButton &&
-                                                        (playerType == PlayerType.CLASSIC || playerType == PlayerType.GLASS_CARD)
+                                                        (
+                                                            playerType == PlayerType.CLASSIC ||
+                                                                playerType == PlayerType.GLASS_CARD ||
+                                                                usesMinimalChrome
+                                                        )
                                                     ) {
                                                         Column(
                                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1860,8 +1888,18 @@ fun PlayerScreen(
                                                         shapes = IconButtonDefaults.shapes(shape = CircleShape),
                                                         colors =
                                                             IconButtonDefaults.filledIconButtonColors(
-                                                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                containerColor =
+                                                                    if (usesMinimalChrome) {
+                                                                        Color.Transparent
+                                                                    } else {
+                                                                        MaterialTheme.colorScheme.surfaceVariant
+                                                                    },
+                                                                contentColor =
+                                                                    if (usesMinimalChrome) {
+                                                                        textBackgroundColor
+                                                                    } else {
+                                                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                                                    },
                                                             ),
                                                         modifier =
                                                             Modifier
@@ -1895,12 +1933,16 @@ fun PlayerScreen(
                                                                         containerColor =
                                                                             if (castState.isConnected) {
                                                                                 MaterialTheme.colorScheme.primary
+                                                                            } else if (usesMinimalChrome) {
+                                                                                Color.Transparent
                                                                             } else {
                                                                                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
                                                                             },
                                                                         contentColor =
                                                                             if (castState.isConnected) {
                                                                                 MaterialTheme.colorScheme.onPrimary
+                                                                            } else if (usesMinimalChrome) {
+                                                                                textBackgroundColor
                                                                             } else {
                                                                                 MaterialTheme.colorScheme.onSurfaceVariant
                                                                             },
@@ -1943,7 +1985,7 @@ fun PlayerScreen(
                                                                 fill =
                                                                     usesCanvasThumbnail || usesFullscreenThumbnail,
                                                             ).artworkSwipe(
-                                                                enabled = artworkSwipeEnabled,
+                                                                enabled = artworkSwipeEnabled && playerType != PlayerType.CAROUSEL,
                                                                 sensitivity = Settings.shared.swipeSensitivity,
                                                                 onPrevious = viewModel::previous,
                                                                 onNext = viewModel::next,
@@ -2000,6 +2042,30 @@ fun PlayerScreen(
                                                             artworkProgress = artworkCrossfadeProgress,
                                                             visible = !queueCoversPlayer,
                                                             modifier = Modifier.fillMaxWidth(),
+                                                        )
+                                                    } else if (
+                                                        playerType == PlayerType.CAROUSEL &&
+                                                        !usesFullscreenThumbnail &&
+                                                        !usesCanvasThumbnail &&
+                                                        !artworkBesideTitle &&
+                                                        currentSong?.displayThumbnail != null &&
+                                                        !(
+                                                            isVideoModeActive &&
+                                                                videoPlaybackResource?.hasVideo == true &&
+                                                                bottomSheetState.isCollapsed
+                                                        )
+                                                    ) {
+                                                        val carouselThumbnails = remember(queueItems) { queueItems.map { it.thumbnail } }
+                                                        CarouselArtwork(
+                                                            thumbnails = carouselThumbnails,
+                                                            entryKeys = uiState.queueEntryKeys,
+                                                            currentIndex = currentQueueIndex,
+                                                            currentThumbnail = currentSong.displayThumbnail,
+                                                            swipeEnabled = !isListenTogetherGuest,
+                                                            onSelect = viewModel::playQueueEntry,
+                                                            contentDescription = stringResource(Res.string.album_art),
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            bleed = 24.dp,
                                                         )
                                                     } else if (
                                                         playerType == PlayerType.MODERN &&
@@ -2189,6 +2255,7 @@ fun PlayerScreen(
 
                                         Column(
                                             modifier = Modifier.weight(1f),
+                                            horizontalAlignment = if (usesCenteredTitle) Alignment.CenterHorizontally else Alignment.Start,
                                             verticalArrangement = Arrangement.spacedBy(4.dp),
                                         ) {
                                             if (playerType == PlayerType.GLASS_CARD) {
@@ -2210,7 +2277,7 @@ fun PlayerScreen(
                                                     (fadeIn(titleEffectsSpec) togetherWith fadeOut(titleEffectsSpec))
                                                         .using(SizeTransform(clip = false))
                                                 },
-                                                contentAlignment = Alignment.CenterStart,
+                                                contentAlignment = if (usesCenteredTitle) Alignment.Center else Alignment.CenterStart,
                                                 label = "titleAnimation",
                                                 modifier =
                                                     if (usesFullscreenThumbnail) {
@@ -2224,7 +2291,11 @@ fun PlayerScreen(
                                                         Modifier
                                                     },
                                             ) { displayedSong ->
-                                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                Column(
+                                                    horizontalAlignment =
+                                                        if (usesCenteredTitle) Alignment.CenterHorizontally else Alignment.Start,
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
                                                     Text(
                                                         text =
                                                             (displayedSong?.title ?: stringResource(Res.string.unknown)).let {
@@ -2247,6 +2318,7 @@ fun PlayerScreen(
                                                                 null
                                                             },
                                                         color = textBackgroundColor,
+                                                        textAlign = if (usesCenteredTitle) TextAlign.Center else TextAlign.Unspecified,
                                                         maxLines = 1,
                                                         softWrap = false,
                                                         overflow = TextOverflow.Ellipsis,
@@ -2273,6 +2345,7 @@ fun PlayerScreen(
                                                     PlayerArtistLine(
                                                         artists = displayedSong?.artists,
                                                         onNavigateToArtist = onNavigateToArtist,
+                                                        centered = usesCenteredTitle,
                                                         iterations =
                                                             if (playerDecorativeMotionAllowed(
                                                                     LocalPlayerContentActive.current,
@@ -2302,7 +2375,7 @@ fun PlayerScreen(
                                                                     },
                                                             ),
                                                         modifier =
-                                                            Modifier
+                                                            (if (usesCenteredTitle) Modifier.fillMaxWidth() else Modifier)
                                                                 .then(
                                                                     if (usesFullscreenThumbnail) {
                                                                         Modifier.onGloballyPositioned { coordinates ->
@@ -2322,10 +2395,10 @@ fun PlayerScreen(
                                         }
                                     }
 
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    if (!usesCenteredTitle) Spacer(modifier = Modifier.width(12.dp))
 
                                     AnimatedVisibility(
-                                        visible = !canvasMinimalUi,
+                                        visible = !canvasMinimalUi && !usesCenteredTitle,
                                         enter =
                                             expandHorizontally(animationSpec = canvasSpatialSpec) +
                                                 fadeIn(animationSpec = canvasEffectsSpec),
@@ -2365,6 +2438,19 @@ fun PlayerScreen(
                                                 },
                                                 buttonColor = textBackgroundColor,
                                                 onButtonColor = vintageOnButtonColor(textBackgroundColor),
+                                            )
+                                        } else if (playerType == PlayerType.VINYL && !uiState.isLyricsVisible) {
+                                            MinimalSongActions(
+                                                isLiked = isLiked,
+                                                onLikeClick = {
+                                                    hapticManager.toggle(!isLiked)
+                                                    toggleDisplayedLike()
+                                                },
+                                                onShareClick = {
+                                                    hapticManager.perform(HapticEvent.PRESS)
+                                                    shareDisplayedSong()
+                                                },
+                                                color = textBackgroundColor,
                                             )
                                         } else {
                                             PlayerActionRow(
@@ -2538,13 +2624,24 @@ fun PlayerScreen(
                                                     )
                                                 }
 
-                                                PlayerType.MODERN -> {
-                                                    PlayerPrimaryControls(
+                                                PlayerType.MODERN, PlayerType.CAROUSEL -> {
+                                                    MinimalTransportControls(
+                                                        style =
+                                                            if (playerType == PlayerType.CAROUSEL) {
+                                                                MinimalTransportStyle.CAROUSEL
+                                                            } else {
+                                                                MinimalTransportStyle.MODERN
+                                                            },
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
                                                         showLoadingIndicator = !hasVisibleVideoTransitionIndicator,
-                                                        playText = stringResource(Res.string.play),
-                                                        pauseText = stringResource(Res.string.pause),
+                                                        isShuffleOn = isShuffleOn,
+                                                        repeatMode = repeatMode,
+                                                        color = textBackgroundColor,
+                                                        onToggleShuffle = {
+                                                            hapticManager.toggle(!isShuffleOn)
+                                                            viewModel.toggleShuffle()
+                                                        },
                                                         onSkipPrevious = {
                                                             Logger.d("Haptics", "Trigger PlayerScreen previous click")
                                                             hapticManager.perform(HapticEvent.PRESS)
@@ -2562,12 +2659,10 @@ fun PlayerScreen(
                                                             hapticManager.perform(HapticEvent.PRESS)
                                                             viewModel.next()
                                                         },
-                                                        showLabels = true,
-                                                        sideButtonContainerColor = sideButtonContainerColor,
-                                                        sideButtonContentColor = sideButtonContentColor,
-                                                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                                                        modifier = Modifier.fillMaxWidth(),
-                                                        buttonHeight = primaryControlSize,
+                                                        onToggleRepeat = {
+                                                            hapticManager.perform(HapticEvent.PRESS)
+                                                            viewModel.toggleRepeat()
+                                                        },
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                     )
                                                 }
@@ -2688,6 +2783,18 @@ fun PlayerScreen(
                                             onIsLyricsVisibleChange = { visible -> viewModel.setLyricsVisible(visible) },
                                             isVideoAvailable = uiState.isVideoAvailable,
                                             isListenTogetherGuest = isListenTogetherGuest,
+                                            minimalColor = textBackgroundColor.takeIf { usesMinimalChrome },
+                                            isLiked = isLiked,
+                                            onLikeClick =
+                                                {
+                                                    hapticManager.toggle(!isLiked)
+                                                    toggleDisplayedLike()
+                                                }.takeIf { playerType != PlayerType.VINYL },
+                                            onShareClick =
+                                                {
+                                                    hapticManager.perform(HapticEvent.PRESS)
+                                                    shareDisplayedSong()
+                                                }.takeIf { playerType != PlayerType.VINYL },
                                         )
                                     }
                                 },

@@ -44,7 +44,7 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
 import org.jetbrains.compose.resources.stringResource
 
-private enum class IosGlyph { REWIND, FORWARD, PLAY, PAUSE }
+internal enum class IosGlyph { REWIND, FORWARD, PLAY, PAUSE }
 
 /** Transport row drawn as rounded glyphs: rewind, play/pause and fast-forward. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -88,7 +88,7 @@ internal fun IosPlayerControls(
 }
 
 @Composable
-private fun IosGlyphButton(
+internal fun IosGlyphButton(
     glyph: IosGlyph,
     description: String,
     color: Color,
