@@ -970,6 +970,7 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                         listOf(
                             SettingsChoice(PlayerType.VINYL.name, stringResource(Res.string.player_type_vinyl)),
                             SettingsChoice(PlayerType.GLASS_CARD.name, stringResource(Res.string.player_type_glass_card)),
+                            SettingsChoice(PlayerType.CAROUSEL.name, stringResource(Res.string.player_type_carousel)),
                         )
                     } else {
                         emptyList()

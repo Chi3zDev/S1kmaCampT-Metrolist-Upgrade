@@ -14,7 +14,7 @@ class PlayerThumbnailPolicyTest {
             assertFalse(usesFullscreenPlayerThumbnail(PlayerThumbnailStyle.CANVAS, type))
             assertTrue(
                 usesFullscreenPlayerThumbnail(PlayerThumbnailStyle.FULLSCREEN, type) ==
-                    (type != PlayerType.GLASS_CARD && type != PlayerType.VINYL),
+                    (type != PlayerType.GLASS_CARD && type != PlayerType.VINYL && type != PlayerType.CAROUSEL),
             )
         }
     }

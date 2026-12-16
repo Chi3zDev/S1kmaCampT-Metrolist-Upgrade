@@ -208,7 +208,8 @@ class App :
                     },
                 )
                 restoringBackup = false
-                if (hasPendingRestore) refreshWidgetsAfterRestore()
+                // Widgets show a loading spinner after an app update until the provider is asked to draw them again.
+                refreshInstalledWidgets()
             } catch (error: Throwable) {
                 recovery.capture(error)
             }
@@ -218,7 +219,7 @@ class App :
     private var wallpaperColorsListener: WallpaperManager.OnColorsChangedListener? = null
     private var widgetThemeObservationStarted = false
 
-    private fun refreshWidgetsAfterRestore() {
+    private fun refreshInstalledWidgets() {
         val manager = AppWidgetManager.getInstance(this)
         listOf(
             MusicWidgetReceiver::class.java,
