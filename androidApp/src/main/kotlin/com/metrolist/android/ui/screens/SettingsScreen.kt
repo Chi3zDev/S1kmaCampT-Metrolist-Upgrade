@@ -10,6 +10,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,6 +103,8 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.contentCountryCodes
+import com.metrolist.shared.ui.screens.HelpScreen
+import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.settings.PlayerLyricsSettingsPreview
 import com.metrolist.shared.ui.settings.SettingsChangeEffect
 import com.metrolist.shared.ui.settings.SettingsChoice
@@ -416,6 +419,7 @@ fun SettingsScreen(
                 add(SettingsPageId.UPDATES)
                 add(SettingsPageId.UPDATE_DETAILS)
             }
+            add(SettingsPageId.HELP)
             add(SettingsPageId.ABOUT)
             add(SettingsPageId.SUPPORTED_LINKS)
             if (SharedPreferences.shared.devtoolsUnlocked) {
@@ -585,6 +589,14 @@ fun SettingsScreen(
 
                                 SettingsPageId.UPDATE_DETAILS -> {
                                     UpdateDetailsScreen(onNavigateBack = onBack)
+                                }
+
+                                SettingsPageId.HELP -> {
+                                    HelpScreen(
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
+                                        bottomInset = miniPlayerInset,
+                                        onNavigateBack = onBack.takeUnless { LocalSettingsPageHasTopBar.current },
+                                    )
                                 }
 
                                 SettingsPageId.ABOUT -> {

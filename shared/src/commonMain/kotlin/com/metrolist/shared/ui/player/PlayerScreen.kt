@@ -123,6 +123,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -1234,19 +1235,23 @@ fun PlayerScreen(
                                 }
                                 if (playerType == PlayerType.VINYL && !uiState.isLyricsVisible) {
                                     val coverTint = gradientColorStops.firstOrNull()?.second ?: MaterialTheme.colorScheme.primary
-                                    val vinylBase =
-                                        androidx.compose.ui.graphics.lerp(
-                                            if (lightPlayerSurface) MaterialTheme.colorScheme.surfaceContainerHigh else Color(0xFF303034),
-                                            coverTint,
-                                            0.06f,
-                                        )
-                                    val vinylEdge =
-                                        androidx.compose.ui.graphics.lerp(
-                                            if (lightPlayerSurface) MaterialTheme.colorScheme.surface else Color(0xFF171719),
-                                            coverTint,
-                                            0.06f,
-                                        )
-                                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(vinylBase, vinylEdge))))
+                                    val surfaceColor = MaterialTheme.colorScheme.surface
+                                    // Light themes fade to the cover colour at the bottom; dark ones go from the cover colour to black.
+                                    val vinylBackground =
+                                        if (lightPlayerSurface) {
+                                            Brush.verticalGradient(
+                                                0f to surfaceColor,
+                                                0.55f to surfaceColor,
+                                                1f to lerp(surfaceColor, coverTint, 0.4f),
+                                            )
+                                        } else {
+                                            Brush.verticalGradient(
+                                                0f to lerp(Color(0xFF2E2E30), coverTint, 0.55f),
+                                                0.55f to lerp(Color(0xFF1A1A1C), coverTint, 0.2f),
+                                                1f to Color(0xFF09090A),
+                                            )
+                                        }
+                                    Box(Modifier.fillMaxSize().background(vinylBackground))
                                 } else if (lightPlayerSurface && playerType == PlayerType.GLASS_CARD) {
                                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)))
                                 }
@@ -2297,13 +2302,12 @@ fun PlayerScreen(
                                                     verticalArrangement = Arrangement.spacedBy(4.dp),
                                                 ) {
                                                     Text(
-                                                        text =
-                                                            (displayedSong?.title ?: stringResource(Res.string.unknown)).let {
-                                                                if (playerType == PlayerType.VINYL) it.uppercase() else it
-                                                            },
+                                                        text = displayedSong?.title ?: stringResource(Res.string.unknown),
                                                         style =
                                                             if (usesCanvasThumbnail) {
                                                                 MaterialTheme.typography.titleMedium
+                                                            } else if (playerType == PlayerType.VINYL) {
+                                                                MaterialTheme.typography.headlineSmall
                                                             } else {
                                                                 MaterialTheme.typography.titleLarge
                                                             },
@@ -2311,8 +2315,8 @@ fun PlayerScreen(
                                                         autoSize =
                                                             if (playerType == PlayerType.VINYL) {
                                                                 TextAutoSize.StepBased(
-                                                                    minFontSize = 12.sp,
-                                                                    maxFontSize = MaterialTheme.typography.titleLarge.fontSize,
+                                                                    minFontSize = 14.sp,
+                                                                    maxFontSize = MaterialTheme.typography.headlineSmall.fontSize,
                                                                 )
                                                             } else {
                                                                 null
@@ -2439,6 +2443,25 @@ fun PlayerScreen(
                                                 buttonColor = textBackgroundColor,
                                                 onButtonColor = vintageOnButtonColor(textBackgroundColor),
                                             )
+                                        } else if (playerType == PlayerType.GLASS_CARD && !uiState.isLyricsVisible) {
+                                            Box(
+                                                Modifier
+                                                    .size(34.dp)
+                                                    .clip(CircleShape)
+                                                    .background(textBackgroundColor.copy(alpha = 0.2f))
+                                                    .clickable {
+                                                        hapticManager.perform(HapticEvent.PRESS)
+                                                        showPlayerMenu = true
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    MetrolistIcons.Filled.MoreHoriz,
+                                                    contentDescription = stringResource(Res.string.more_options),
+                                                    tint = textBackgroundColor,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
                                         } else if (playerType == PlayerType.VINYL && !uiState.isLyricsVisible) {
                                             MinimalSongActions(
                                                 isLiked = isLiked,
@@ -2591,7 +2614,7 @@ fun PlayerScreen(
                                                     )
                                                 }
 
-                                                PlayerType.VINTAGE, PlayerType.VINYL -> {
+                                                PlayerType.VINTAGE -> {
                                                     VintagePlayerControls(
                                                         playPauseFocusRequester = playPauseFocusRequester,
                                                         text = vintagePlayerControlsText(),
@@ -2618,19 +2641,19 @@ fun PlayerScreen(
                                                             viewModel.next()
                                                         },
                                                         sideButtonColor = textBackgroundColor,
-                                                        vinylStyle = playerType == PlayerType.VINYL,
-                                                        spacing = if (playerType == PlayerType.VINYL) 12.dp else 28.dp,
+                                                        vinylStyle = false,
+                                                        spacing = 28.dp,
                                                         modifier = Modifier.fillMaxWidth(),
                                                     )
                                                 }
 
-                                                PlayerType.MODERN, PlayerType.CAROUSEL -> {
+                                                PlayerType.MODERN, PlayerType.CAROUSEL, PlayerType.VINYL -> {
                                                     MinimalTransportControls(
                                                         style =
-                                                            if (playerType == PlayerType.CAROUSEL) {
-                                                                MinimalTransportStyle.CAROUSEL
-                                                            } else {
-                                                                MinimalTransportStyle.MODERN
+                                                            when (playerType) {
+                                                                PlayerType.CAROUSEL -> MinimalTransportStyle.CAROUSEL
+                                                                PlayerType.VINYL -> MinimalTransportStyle.VINYL
+                                                                else -> MinimalTransportStyle.MODERN
                                                             },
                                                         isPlaying = isPlaying,
                                                         isLoading = isPlaybackLoading && contentActive,
@@ -2784,6 +2807,9 @@ fun PlayerScreen(
                                             isVideoAvailable = uiState.isVideoAvailable,
                                             isListenTogetherGuest = isListenTogetherGuest,
                                             minimalColor = textBackgroundColor.takeIf { usesMinimalChrome },
+                                            iosColor = textBackgroundColor.takeIf { playerType == PlayerType.GLASS_CARD },
+                                            onCastClick = openCastDialog.takeIf { platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible },
+                                            isCasting = castState.isConnected,
                                             isLiked = isLiked,
                                             onLikeClick =
                                                 {

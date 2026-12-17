@@ -202,6 +202,13 @@ fun rememberMetrolistSettingsRegistry(
         SettingsTone.NEUTRAL,
     )
     customPage(
+        SettingsPageId.HELP,
+        stringResource(Res.string.help_title),
+        stringResource(Res.string.settings_help_overview),
+        MetrolistIcons.Outlined.Info,
+        SettingsTone.BLUE,
+    )
+    customPage(
         SettingsPageId.ABOUT,
         stringResource(Res.string.settings_about_title),
         stringResource(Res.string.settings_about_overview),
@@ -254,6 +261,7 @@ fun rememberMetrolistSettingsRegistry(
             SettingsPageId.UPDATES,
             SettingsPageId.ANDROID_AUTO,
             SettingsPageId.SUPPORTED_LINKS,
+            SettingsPageId.HELP,
             SettingsPageId.ABOUT,
             SettingsPageId.DEVTOOLS,
         ).filter { it in host.availablePages }

@@ -119,7 +119,31 @@ internal data class LyricsImageStyle(
     val glow: Float = 0f,
     /** The app's logo, drawn in the output pill of the media card. */
     val deviceIcon: Painter? = null,
+    /** Colours and pattern picked by the user for the gradient background of the Player poster. */
+    val customGradient: PosterGradient? = null,
+    /** Where, how big and how turned the media card sits on the Player poster. */
+    val cardTransform: PosterCardTransform? = null,
 )
+
+/** The shapes the gradient background of the Player poster can take. */
+internal enum class PosterGradientPattern { LINEAR, RADIAL, GLOW, AURORA }
+
+/** [angle] is in degrees, 0 running top to bottom and 90 running left to right; the first colour is where the pattern begins. */
+internal data class PosterGradient(
+    val pattern: PosterGradientPattern,
+    val colors: List<Color>,
+    val angle: Float = 35f,
+)
+
+/** [offsetX] and [offsetY] move the card by that fraction of the canvas, [rotation] is in degrees and [scale] is 1 for the natural size. */
+internal data class PosterCardTransform(
+    val offsetX: Float = 0f,
+    val offsetY: Float = 0f,
+    val rotation: Float = 0f,
+    val scale: Float = 1f,
+) {
+    val isIdentity: Boolean get() = offsetX == 0f && offsetY == 0f && rotation == 0f && scale == 1f
+}
 
 internal fun DrawScope.drawCover(
     image: ImageBitmap,

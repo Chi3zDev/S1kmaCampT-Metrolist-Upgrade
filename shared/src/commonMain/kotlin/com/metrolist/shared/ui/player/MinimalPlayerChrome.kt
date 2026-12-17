@@ -8,6 +8,7 @@
 package com.metrolist.shared.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -135,6 +136,9 @@ internal enum class MinimalTransportStyle {
     /** Shuffle, rewind, a bare play glyph, fast-forward and repeat. */
     MODERN,
 
+    /** Repeat, skip, a play glyph inside an outlined circle, skip and shuffle. */
+    VINYL,
+
     /** Repeat, skip, a filled play circle, skip and shuffle. */
     CAROUSEL,
 }
@@ -201,6 +205,10 @@ internal fun MinimalTransportControls(
                 LoadingIndicator(color = color, modifier = Modifier.size(40.dp))
             } else if (style == MinimalTransportStyle.MODERN) {
                 IosGlyphButton(glyph, playDescription, color, 64.dp, 30.dp, onTogglePlay)
+            } else if (style == MinimalTransportStyle.VINYL) {
+                Box(Modifier.size(64.dp).border(2.dp, color, CircleShape), contentAlignment = Alignment.Center) {
+                    IosGlyphButton(glyph, playDescription, color, 60.dp, 24.dp, onTogglePlay)
+                }
             } else {
                 Box(Modifier.size(60.dp).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
                     IosGlyphButton(glyph, playDescription, onCircle, 60.dp, 22.dp, onTogglePlay)

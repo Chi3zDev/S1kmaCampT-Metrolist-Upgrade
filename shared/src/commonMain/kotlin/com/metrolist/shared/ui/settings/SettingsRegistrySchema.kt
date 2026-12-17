@@ -54,6 +54,7 @@ enum class SettingsPageId {
     BACKUP_RESTORE,
     UPDATES,
     UPDATE_DETAILS,
+    HELP,
     ABOUT,
     DEVTOOLS,
     PLAYBACK_BENCHMARK,

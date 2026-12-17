@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
@@ -85,25 +86,36 @@ internal fun renderPlayerLyricsPoster(
         val frame = Path().apply { addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(if (square && !style.flatFrame) 20 * scale else 0f))) }
         clipPath(frame) {
             drawMediaCardBackdrop(style, blurredArtwork, palette)
-            drawMediaCard(
-                layout,
-                scale,
-                style,
-                textMeasurer,
-                density,
-                layoutDirection,
-                title,
-                artist,
-                artwork,
-                progress = if (duration != null) position.toFloat() / duration else 0.35f,
-                elapsedLabel = duration?.let { clockLabel(position) },
-                remainingLabel = duration?.let { "-" + clockLabel(it - position) },
-                equalizerPhase = null,
-            )
-            if (lyrics.isNotBlank()) {
-                val box = layout.lyrics
-                clipRect(box.left * scale, box.top * scale, box.right * scale, box.bottom * scale) {
-                    translate(box.left * scale, box.top * scale) { scale(fitted.drawScale, pivot = Offset.Zero) { drawText(lyricsLayout) } }
+            val placement = style.cardTransform?.takeUnless { it.isIdentity }
+            val cardCentre = Offset(layout.card.center.x * scale, layout.card.center.y * scale)
+            withTransform({
+                if (placement != null) {
+                    translate(placement.offsetX * size.width, placement.offsetY * size.height)
+                    rotate(placement.rotation, cardCentre)
+                    this.scale(placement.scale, cardCentre)
+                }
+            }) {
+                drawMediaCard(
+                    layout,
+                    scale,
+                    style,
+                    textMeasurer,
+                    density,
+                    layoutDirection,
+                    title,
+                    artist,
+                    artwork,
+                    progress = if (duration != null) position.toFloat() / duration else 0.35f,
+                    elapsedLabel = duration?.let { clockLabel(position) },
+                    remainingLabel = duration?.let { "-" + clockLabel(it - position) },
+                    equalizerPhase = null,
+                    backdrop = blurredArtwork,
+                )
+                if (lyrics.isNotBlank()) {
+                    val box = layout.lyrics
+                    clipRect(box.left * scale, box.top * scale, box.right * scale, box.bottom * scale) {
+                        translate(box.left * scale, box.top * scale) { scale(fitted.drawScale, pivot = Offset.Zero) { drawText(lyricsLayout) } }
+                    }
                 }
             }
         }

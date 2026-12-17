@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.ui.theme.getGradientColors
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -232,42 +234,55 @@ private fun wideLayout(
 }
 
 /**
- * The backdrop of the card, one look for each background choice: glass is the cover blurred hard and pushed darker towards
- * the corners, blur keeps the cover recognisable and bright, solid is one flat colour and gradient blends the cover's colours.
+ * The backdrop of the card, one look for each background choice: glass is the cover blurred and dimmed so the clear card
+ * stands out, blur keeps the cover recognisable and bright, solid is a neutral grey and gradient is the user's pattern or
+ * the cover's own colours.
  */
 internal fun DrawScope.drawMediaCardBackdrop(
     style: LyricsImageStyle,
     blurredArtwork: ImageBitmap?,
     palette: List<Color>,
 ) {
-    drawRect(style.backgroundColor)
     when (style.background) {
         LyricsImageBackground.SOLID -> {
-            Unit
+            drawRect(
+                Brush.verticalGradient(
+                    0f to Color(0xFF858585),
+                    0.45f to Color(0xFF5A5A5A),
+                    1f to Color(0xFF727272),
+                ),
+            )
         }
 
         LyricsImageBackground.BLUR, LyricsImageBackground.GLASS -> {
+            drawRect(style.backgroundColor)
             blurredArtwork?.let {
                 drawImage(it, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
             }
         }
 
         LyricsImageBackground.GRADIENT -> {
-            val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
-            drawRect(Brush.linearGradient(colors))
+            drawRect(style.backgroundColor)
+            val custom = style.customGradient
+            if (custom != null) {
+                drawPosterGradient(custom)
+            } else {
+                val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
+                drawRect(Brush.linearGradient(colors))
+            }
         }
     }
     when (style.background) {
         LyricsImageBackground.GLASS -> {
-            // Darker corners keep the card the brightest thing on the canvas, and a soft sheen lies across the top.
+            // The card is the brightest thing on the canvas: the rest is dimmed, most of all towards the corners.
+            drawRect(Color.Black.copy(alpha = 0.3f))
             drawRect(
                 Brush.radialGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)),
                     center = Offset(size.width / 2f, size.height / 2f),
                     radius = max(size.width, size.height) * 0.78f,
                 ),
             )
-            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.Transparent), endY = size.height * 0.4f))
         }
 
         LyricsImageBackground.BLUR -> {
@@ -281,17 +296,74 @@ internal fun DrawScope.drawMediaCardBackdrop(
         }
 
         LyricsImageBackground.GRADIENT -> {
-            drawRect(
-                Brush.radialGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
-                    center = Offset(size.width / 2f, size.height / 2f),
-                    radius = max(size.width, size.height) * 0.85f,
-                ),
-            )
+            if (style.customGradient == null) {
+                drawRect(
+                    Brush.radialGradient(
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f)),
+                        center = Offset(size.width / 2f, size.height / 2f),
+                        radius = max(size.width, size.height) * 0.85f,
+                    ),
+                )
+            }
         }
 
         LyricsImageBackground.SOLID -> {
             Unit
+        }
+    }
+}
+
+/** Paints one of the user's gradient patterns over the whole canvas. */
+internal fun DrawScope.drawPosterGradient(gradient: PosterGradient) {
+    val colors = gradient.colors
+    if (colors.isEmpty()) return
+    if (colors.size == 1) {
+        drawRect(colors.first())
+        return
+    }
+    val w = size.width
+    val h = size.height
+    val reach = max(w, h)
+    val radians = gradient.angle * PI.toFloat() / 180f
+    val dx = sin(radians)
+    val dy = cos(radians)
+    val half = (abs(w * dx) + abs(h * dy)) / 2f
+    val centre = Offset(w / 2f, h / 2f)
+    val start = Offset(centre.x - dx * half, centre.y - dy * half)
+    val end = Offset(centre.x + dx * half, centre.y + dy * half)
+
+    fun glow(
+        color: Color,
+        at: Offset,
+        radius: Float,
+        alpha: Float,
+    ) = drawRect(Brush.radialGradient(listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)), center = at, radius = radius))
+
+    when (gradient.pattern) {
+        PosterGradientPattern.LINEAR -> {
+            drawRect(Brush.linearGradient(colors, start = start, end = end))
+        }
+
+        PosterGradientPattern.RADIAL -> {
+            drawRect(Brush.radialGradient(colors, center = centre, radius = reach * 0.75f))
+        }
+
+        PosterGradientPattern.GLOW -> {
+            // Soft clouds of the first colours lit on a ground of the last one, like light in smoke.
+            drawRect(colors.last())
+            val clouds = colors.dropLast(1)
+            clouds.forEachIndexed { index, color ->
+                val angle = radians + index * 2.4f
+                val at = Offset(centre.x + sin(angle) * w * 0.32f, centre.y - cos(angle) * h * 0.3f)
+                glow(color, at, reach * (0.85f - 0.1f * index.coerceAtMost(3)), 0.95f)
+            }
+        }
+
+        PosterGradientPattern.AURORA -> {
+            drawRect(Brush.linearGradient(colors, start = start, end = end))
+            val middle = colors[colors.size / 2]
+            glow(middle, Offset(centre.x + dx * half * 0.45f, centre.y + dy * half * 0.45f), reach * 0.7f, 0.55f)
+            glow(colors.last(), Offset(centre.x + dx * half * 0.95f, centre.y + dy * half * 0.95f), reach * 0.45f, 0.4f)
         }
     }
 }
@@ -314,6 +386,7 @@ internal fun DrawScope.drawMediaCard(
     elapsedLabel: String?,
     remainingLabel: String?,
     equalizerPhase: Float?,
+    backdrop: ImageBitmap? = null,
 ) {
     val u = layout.unit
     val ink = style.textColor
@@ -321,27 +394,13 @@ internal fun DrawScope.drawMediaCard(
     val darkText = ink.luminance() < 0.5f
     val card = layout.card
 
-    // The glass: a lighter part behind the cover that settles into a softer one below it.
-    val cardPath = Path().apply { addRoundRect(RoundRect(card.left * scale, card.top * scale, card.right * scale, card.bottom * scale, CornerRadius(layout.radius * scale))) }
-    val split = ((layout.glassSplit - card.top) / card.height).coerceIn(0.2f, 0.9f)
-    val upper = if (darkText) 0.5f else 0.36f
-    val lower = if (darkText) 0.32f else 0.17f
-    drawPath(
-        cardPath,
-        Brush.verticalGradient(
-            0f to Color.White.copy(alpha = upper),
-            split to Color.White.copy(alpha = upper * 0.92f),
-            (split + 0.08f).coerceAtMost(1f) to Color.White.copy(alpha = lower),
-            1f to Color.White.copy(alpha = lower * 0.9f),
-            startY = card.top * scale,
-            endY = card.bottom * scale,
-        ),
-    )
-    drawPath(
-        cardPath,
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.14f)), startY = card.top * scale, endY = card.bottom * scale),
-        style = Stroke(1.3f * scale),
-    )
+    val radius = if (style.background == LyricsImageBackground.BLUR || style.background == LyricsImageBackground.GRADIENT) layout.radius else layout.radius * 1.5f
+    val cardPath = Path().apply { addRoundRect(RoundRect(card.left * scale, card.top * scale, card.right * scale, card.bottom * scale, CornerRadius(radius * scale))) }
+    when (style.background) {
+        LyricsImageBackground.SOLID -> drawDarkCard(card, cardPath, scale)
+        LyricsImageBackground.GLASS -> drawClearGlassCard(card, cardPath, scale, backdrop, style.backgroundColor)
+        else -> drawFrostedCard(layout, cardPath, scale, darkText)
+    }
 
     layout.cover?.let { rect ->
         if (artwork != null) {
@@ -401,6 +460,108 @@ internal fun DrawScope.drawMediaCard(
     drawVolumeRow(layout, scale, ink)
 
     layout.pill?.let { drawMediaPill(it, scale, style, textMeasurer, density, layoutDirection) }
+}
+
+/** The solid look: a charcoal card with a faint lighter rim, lying on the grey backdrop in a soft shadow. */
+private fun DrawScope.drawDarkCard(
+    card: Rect,
+    cardPath: Path,
+    scale: Float,
+) {
+    repeat(7) { i ->
+        val grow = (i + 1) * 2.6f * scale
+        drawPath(
+            Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        card.left * scale - grow,
+                        card.top * scale - grow + 4f * scale,
+                        card.right * scale + grow,
+                        card.bottom * scale + grow + 4f * scale,
+                        CornerRadius(card.width * 0.14f * scale + grow),
+                    ),
+                )
+            },
+            Color.Black.copy(alpha = 0.045f),
+        )
+    }
+    drawPath(cardPath, Brush.verticalGradient(listOf(Color(0xFF333333), Color(0xFF262626)), startY = card.top * scale, endY = card.bottom * scale))
+    drawPath(
+        cardPath,
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.18f), Color.White.copy(alpha = 0.03f)), startY = card.top * scale, endY = card.bottom * scale),
+        style = Stroke(1.2f * scale),
+    )
+}
+
+/**
+ * The glass look: no body of its own, only the lit-up backdrop seen through it, a white veil and a bright thin rim that is
+ * strongest at the top left and bottom right corners.
+ */
+private fun DrawScope.drawClearGlassCard(
+    card: Rect,
+    cardPath: Path,
+    scale: Float,
+    backdrop: ImageBitmap?,
+    fallback: Color,
+) {
+    clipPath(cardPath) {
+        if (backdrop != null) {
+            drawImage(backdrop, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
+        } else {
+            drawRect(fallback.copy(alpha = 0.7f))
+        }
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.14f)),
+                startY = card.top * scale,
+                endY = card.bottom * scale,
+            ),
+        )
+    }
+    val topLeft = Offset(card.left * scale, card.top * scale)
+    val bottomRight = Offset(card.right * scale, card.bottom * scale)
+    drawPath(cardPath, Color.White.copy(alpha = 0.07f), style = Stroke(5f * scale))
+    drawPath(
+        cardPath,
+        Brush.linearGradient(
+            0f to Color.White.copy(alpha = 0.95f),
+            0.35f to Color.White.copy(alpha = 0.3f),
+            0.65f to Color.White.copy(alpha = 0.3f),
+            1f to Color.White.copy(alpha = 0.9f),
+            start = topLeft,
+            end = bottomRight,
+        ),
+        style = Stroke(1.9f * scale),
+    )
+}
+
+/** The blur and gradient looks: a frosted white card, lighter behind the cover and softer below it. */
+private fun DrawScope.drawFrostedCard(
+    layout: MediaCardLayout,
+    cardPath: Path,
+    scale: Float,
+    darkText: Boolean,
+) {
+    val card = layout.card
+    val split = ((layout.glassSplit - card.top) / card.height).coerceIn(0.2f, 0.9f)
+    val upper = if (darkText) 0.5f else 0.36f
+    val lower = if (darkText) 0.32f else 0.17f
+    drawPath(
+        cardPath,
+        Brush.verticalGradient(
+            0f to Color.White.copy(alpha = upper),
+            split to Color.White.copy(alpha = upper * 0.92f),
+            (split + 0.08f).coerceAtMost(1f) to Color.White.copy(alpha = lower),
+            1f to Color.White.copy(alpha = lower * 0.9f),
+            startY = card.top * scale,
+            endY = card.bottom * scale,
+        ),
+    )
+    drawPath(
+        cardPath,
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), Color.White.copy(alpha = 0.14f)), startY = card.top * scale, endY = card.bottom * scale),
+        style = Stroke(1.3f * scale),
+    )
 }
 
 private fun DrawScope.drawEqualizer(
