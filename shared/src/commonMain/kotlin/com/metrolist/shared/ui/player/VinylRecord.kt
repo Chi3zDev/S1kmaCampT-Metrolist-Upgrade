@@ -57,6 +57,7 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.PI
 import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.time.TimeSource
 
 /** Normalized arm contact point moves from the outer grooves toward the label. */
@@ -69,6 +70,10 @@ internal const val VINYL_PLAYING_DEGREES_PER_SECOND = 65f
 internal const val VINYL_DISC_SIZE_FRACTION = 0.75f
 private const val VINYL_DECK_INSET_FRACTION = 0.02f
 internal const val VINYL_LABEL_SIZE_FRACTION = 0.58f
+
+/** How far the record grows and how far left it moves, as fractions of the deck, once it is pulled out of it. */
+private const val VINYL_PULLED_GROWTH = 0.5f
+private const val VINYL_PULLED_SHIFT_FRACTION = 0.2f
 
 internal fun vinylArmTarget(
     progress: Float,
@@ -152,8 +157,8 @@ internal fun VinylRecord(
                     }
                 }.graphicsLayer {
                     // Slides toward the left edge while growing, like pulling the record out of the deck.
-                    val grown = 1f + slide.value * 0.32f
-                    translationX = -slide.value * size.width * 0.62f
+                    val grown = 1f + slide.value * VINYL_PULLED_GROWTH
+                    translationX = -slide.value * size.width / VINYL_DISC_SIZE_FRACTION * VINYL_PULLED_SHIFT_FRACTION
                     scaleX = grown
                     scaleY = grown
                 },
@@ -178,15 +183,15 @@ internal fun VinylRecord(
         Canvas(Modifier.fillMaxSize()) {
             val pivot = Offset(size.width * 0.855f, size.height * 0.135f)
             // The stylus follows the record as it slides aside and grows.
-            val grown = 1f + slide.value * 0.32f
+            val grown = 1f + slide.value * VINYL_PULLED_GROWTH
             val end =
                 armEnd.let {
                     Offset(
-                        size.width * (0.5f + (it.x - 0.5f) * grown) - slide.value * size.width * VINYL_DISC_SIZE_FRACTION * 0.62f,
+                        size.width * (0.5f + (it.x - 0.5f) * grown - slide.value * VINYL_PULLED_SHIFT_FRACTION),
                         size.height * (0.5f + (it.y - 0.5f) * grown),
                     )
                 }
-            drawTonearm(pivot, end)
+            drawTonearm(pivot, end, slide.value)
         }
     }
 }
@@ -322,20 +327,37 @@ private fun DrawScope.drawRecordSheen() {
 private fun DrawScope.drawTonearm(
     pivot: Offset,
     end: Offset,
+    pulled: Float,
 ) {
     val m = size.minDimension
     val dx = end.x - pivot.x
     val dy = end.y - pivot.y
     val width = m * 0.017f
     drawLine(Color.Black.copy(alpha = 0.18f), pivot + Offset(m * 0.012f, m * 0.016f), end + Offset(m * 0.012f, m * 0.016f), width * 0.95f, StrokeCap.Round)
-    drawCircle(Color.Black.copy(alpha = 0.18f), m * 0.082f, pivot)
+    val deck = 1f - pulled
+    drawCircle(Color.Black.copy(alpha = 0.18f * deck), m * 0.082f, pivot)
     drawCircle(
         Brush.linearGradient(listOf(Color(0xFFF3F4F4), Color(0xFF8E9599)), pivot - Offset(m * 0.08f, m * 0.08f), pivot + Offset(m * 0.08f, m * 0.08f)),
         m * 0.078f,
         pivot,
+        alpha = deck,
     )
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF202225), Color(0xFF0C0C0E)), pivot, m * 0.062f), m * 0.062f, pivot)
-    drawCircle(Color.White.copy(alpha = 0.18f), m * 0.062f, pivot, style = Stroke(m * 0.004f))
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF202225), Color(0xFF0C0C0E)), pivot, m * 0.062f), m * 0.062f, pivot, alpha = deck)
+    drawCircle(Color.White.copy(alpha = 0.18f * deck), m * 0.062f, pivot, style = Stroke(m * 0.004f))
+    // Off the deck the base is a large frosted disc with a thin rim, lit from the top left.
+    if (pulled > 0f) {
+        drawCircle(Color.White.copy(alpha = 0.07f * pulled), m * 0.17f, pivot + Offset(0f, m * 0.02f))
+        drawCircle(
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.3f * pulled), Color.White.copy(alpha = 0.03f * pulled)),
+                pivot - Offset(m * 0.17f, m * 0.17f),
+                pivot + Offset(m * 0.17f, m * 0.17f),
+            ),
+            m * 0.17f,
+            pivot + Offset(0f, m * 0.02f),
+            style = Stroke(m * 0.004f),
+        )
+    }
     drawLine(Color(0xFF3C3F43), pivot, end, width * 1.5f, StrokeCap.Round)
     drawLine(
         Brush.linearGradient(listOf(Color(0xFF8D9296), Color(0xFFF5F6F6), Color(0xFFA9AEB1)), Offset(pivot.x + width, pivot.y), Offset(pivot.x - width, pivot.y)),
@@ -344,6 +366,11 @@ private fun DrawScope.drawTonearm(
         width,
         StrokeCap.Round,
     )
+    val length = hypot(dx, dy).coerceAtLeast(1f)
+    val ux = dx / length
+    val uy = dy / length
+    drawLine(Color(0xFF1B1C1E), pivot + Offset(ux * m * 0.03f, uy * m * 0.03f), pivot + Offset(ux * m * 0.075f, uy * m * 0.075f), width * 1.9f, StrokeCap.Butt)
+    drawLine(Color(0xFF1B1C1E), end - Offset(ux * m * 0.09f, uy * m * 0.09f), end - Offset(ux * m * 0.045f, uy * m * 0.045f), width * 1.9f, StrokeCap.Butt)
     rotate(atan2(dy, dx) * 180f / PI.toFloat() + 20f, pivot = end) {
         drawRoundRect(
             Brush.verticalGradient(listOf(Color(0xFF3A3D41), Color(0xFF17181A)), end.y - m * 0.02f, end.y + m * 0.02f),

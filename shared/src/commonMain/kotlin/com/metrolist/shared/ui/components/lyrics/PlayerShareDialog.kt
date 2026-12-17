@@ -7,6 +7,7 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +19,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,10 +47,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -65,10 +73,13 @@ import com.metrolist.shared.generated.resources.player_background_style
 import com.metrolist.shared.generated.resources.preview
 import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_tab_background
+import com.metrolist.shared.generated.resources.share_tab_card
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import com.metrolist.shared.ui.components.LiquidGlassIconButton
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +113,10 @@ fun PlayerShareDialog(
     var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var tab by remember { mutableIntStateOf(0) }
+    var customGradient by remember { mutableStateOf<PosterGradient?>(null) }
+    var cardTransform by remember { mutableStateOf(PosterCardTransform()) }
+    var previewSize by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
     // Glass blurs the cover hard; the blur choice keeps it recognisable.
@@ -152,6 +167,13 @@ fun PlayerShareDialog(
             songDurationMs = durationMs.takeIf { it > 0L },
             deviceLabel = appName,
             deviceIcon = logo,
+            customGradient = customGradient.takeIf { effectiveBackground == LyricsImageBackground.GRADIENT },
+            cardTransform = cardTransform.takeUnless { it.isIdentity },
+        )
+    val coverGradient =
+        PosterGradient(
+            PosterGradientPattern.LINEAR,
+            palette.firstOrNull()?.let(::getGradientColors) ?: listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surface),
         )
 
     suspend fun render(sizePx: Int) =
@@ -161,9 +183,9 @@ fun PlayerShareDialog(
             }
         }
     LaunchedEffect(style, artwork, blurredArtwork, palette, loadingArtwork, direction, title, artist) {
-        bitmap = null
         if (!loadingArtwork) {
-            delay(80)
+            // The last picture stays up while the next one is drawn, so dragging the card does not flicker.
+            delay(30)
             failed = false
             try {
                 bitmap = render(540)
@@ -208,7 +230,21 @@ fun PlayerShareDialog(
                             .fillMaxHeight()
                             .aspectRatio(9f / 16f)
                             .shadow(18.dp, RoundedCornerShape(18.dp))
-                            .clip(RoundedCornerShape(18.dp)),
+                            .clip(RoundedCornerShape(18.dp))
+                            .onSizeChanged { previewSize = it }
+                            .pointerInput(Unit) {
+                                detectTransformGestures { _, pan, zoom, rotation ->
+                                    if (busy || previewSize.width == 0 || previewSize.height == 0) return@detectTransformGestures
+                                    val current = cardTransform
+                                    cardTransform =
+                                        current.copy(
+                                            offsetX = (current.offsetX + pan.x / previewSize.width).coerceIn(-MAX_CARD_OFFSET, MAX_CARD_OFFSET),
+                                            offsetY = (current.offsetY + pan.y / previewSize.height).coerceIn(-MAX_CARD_OFFSET, MAX_CARD_OFFSET),
+                                            rotation = (current.rotation + rotation + 540f) % 360f - 180f,
+                                            scale = (current.scale * zoom).coerceIn(MIN_CARD_SCALE, MAX_CARD_SCALE),
+                                        )
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
@@ -218,33 +254,48 @@ fun PlayerShareDialog(
                 Column(
                     Modifier
                         .fillMaxWidth()
+                        .heightIn(max = 280.dp)
                         .clip(RoundedCornerShape(24.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .verticalScroll(rememberScrollState())
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(stringResource(Res.string.player_background_style))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        LyricsImageBackground.entries.forEach { option ->
-                            LiquidGlassChip(
-                                selected = background == option,
-                                enabled = !busy && (option == LyricsImageBackground.SOLID || artwork != null),
-                                onClick = { background = option },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            when (option) {
-                                                LyricsImageBackground.GLASS -> Res.string.lyrics_poster_glass
-                                                LyricsImageBackground.SOLID -> Res.string.settings_solid
-                                                LyricsImageBackground.BLUR -> Res.string.blurred_artwork
-                                                LyricsImageBackground.GRADIENT -> Res.string.gradient
-                                            },
-                                        ),
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
+                    LyricsSegmented(
+                        labels = listOf(stringResource(Res.string.share_tab_background), stringResource(Res.string.share_tab_card)),
+                        selected = tab,
+                        enabled = !busy,
+                        onSelect = { tab = it },
+                    )
+                    if (tab == 0) {
+                        Text(stringResource(Res.string.player_background_style))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            LyricsImageBackground.entries.forEach { option ->
+                                LiquidGlassChip(
+                                    selected = background == option,
+                                    enabled = !busy && (option == LyricsImageBackground.SOLID || artwork != null),
+                                    onClick = { background = option },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                when (option) {
+                                                    LyricsImageBackground.GLASS -> Res.string.lyrics_poster_glass
+                                                    LyricsImageBackground.SOLID -> Res.string.settings_solid
+                                                    LyricsImageBackground.BLUR -> Res.string.blurred_artwork
+                                                    LyricsImageBackground.GRADIENT -> Res.string.gradient
+                                                },
+                                            ),
+                                            maxLines = 1,
+                                        )
+                                    },
+                                )
+                            }
                         }
+                        if (background == LyricsImageBackground.GRADIENT) {
+                            PosterGradientEditor(customGradient ?: coverGradient, palette, !busy) { customGradient = it }
+                        }
+                    } else {
+                        PosterCardControls(cardTransform, !busy) { cardTransform = it }
                     }
                 }
                 if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)

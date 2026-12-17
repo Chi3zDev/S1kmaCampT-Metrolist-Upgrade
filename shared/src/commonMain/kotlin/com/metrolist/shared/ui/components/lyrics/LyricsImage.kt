@@ -18,12 +18,13 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** Glass cards always use a dark scrim; the classic poster follows its background. */
+/** Glass cards and the Player poster always sit on a dark scrim; the classic poster follows its background. */
 internal fun lyricsPosterTextColor(
     posterStyle: LyricsPosterStyle,
     plainBackground: Boolean,
     luminance: Float,
-): Color = if (posterStyle != LyricsPosterStyle.GLASS_CARD && plainBackground && luminance > 0.4f) Color.Black else Color.White
+): Color =
+    if (posterStyle != LyricsPosterStyle.GLASS_CARD && posterStyle != LyricsPosterStyle.PLAYER && plainBackground && luminance > 0.4f) Color.Black else Color.White
 
 /** Draws everything after the first [revealedChars] characters faint, as a sing-along does for words still to come. */
 internal fun AnnotatedString.dimAfter(

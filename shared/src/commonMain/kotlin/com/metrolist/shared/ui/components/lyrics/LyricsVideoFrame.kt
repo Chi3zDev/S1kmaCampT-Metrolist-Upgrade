@@ -109,6 +109,7 @@ internal fun renderLyricsVideoFrame(
             elapsedLabel = songPosition?.let { clockLabel(it) },
             remainingLabel = if (duration != null && songPosition != null) "-" + clockLabel(duration - songPosition) else null,
             equalizerPhase = elapsedMs / 1000f * 0.9f,
+            backdrop = blurredArtwork,
         )
 
         clipRect(window.left * scale, window.top * scale, window.right * scale, window.bottom * scale) {

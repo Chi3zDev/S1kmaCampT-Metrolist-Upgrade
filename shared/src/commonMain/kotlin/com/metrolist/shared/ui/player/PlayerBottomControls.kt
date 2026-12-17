@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.shared.constants.QueuePeekHeight
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.action_like
+import com.metrolist.shared.generated.resources.cast
 import com.metrolist.shared.generated.resources.hours
 import com.metrolist.shared.generated.resources.hours_and_minutes
 import com.metrolist.shared.generated.resources.less_than_one_minute
@@ -132,6 +134,9 @@ internal fun PlayerBottomControls(
     isLiked: Boolean = false,
     onLikeClick: (() -> Unit)? = null,
     onShareClick: (() -> Unit)? = null,
+    iosColor: Color? = null,
+    onCastClick: (() -> Unit)? = null,
+    isCasting: Boolean = false,
 ) {
     val hapticManager = rememberMetrolistHaptics()
     val playerConnection = LocalPlayerSession.current
@@ -174,7 +179,17 @@ internal fun PlayerBottomControls(
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
-        if (minimalColor != null) {
+        if (iosColor != null) {
+            IosBottomActions(
+                color = iosColor,
+                isLyricsVisible = isLyricsVisible,
+                onIsLyricsVisibleChange = onIsLyricsVisibleChange,
+                onCastClick = onCastClick.takeUnless { isListenTogetherGuest },
+                isCasting = isCasting,
+                onOpenQueue = onOpenQueue,
+                isShuffleOn = isShuffleOn,
+            )
+        } else if (minimalColor != null) {
             MinimalBottomActions(
                 color = minimalColor,
                 sleepTimerState = sleepTimerState,
@@ -410,6 +425,76 @@ internal fun sleepTimerContentDescription(state: SleepTimerState): String {
 }
 
 /** The bottom row as plain icons; it carries like and share when [onLikeClick] is set, shuffle and repeat otherwise. */
+/** Lyrics, cast and queue as plain icons spread across the width; the queue carries a small badge while shuffle is on. */
+@Composable
+private fun IosBottomActions(
+    color: Color,
+    isLyricsVisible: Boolean,
+    onIsLyricsVisibleChange: (Boolean) -> Unit,
+    onCastClick: (() -> Unit)?,
+    isCasting: Boolean,
+    onOpenQueue: () -> Unit,
+    isShuffleOn: Boolean,
+) {
+    val hapticManager = rememberMetrolistHaptics()
+    fun dim(active: Boolean) = color.copy(alpha = if (active) 1f else 0.6f)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        MinimalIconButton(
+            MetrolistIcons.Default.Lyrics,
+            stringResource(Res.string.lyrics),
+            dim(isLyricsVisible),
+            {
+                hapticManager.toggle(!isLyricsVisible)
+                onIsLyricsVisibleChange(!isLyricsVisible)
+            },
+        )
+        if (onCastClick != null) {
+            MinimalIconButton(
+                if (isCasting) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
+                stringResource(Res.string.cast),
+                dim(isCasting),
+                {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onCastClick()
+                },
+            )
+        }
+        Box(contentAlignment = Alignment.Center) {
+            MinimalIconButton(
+                MetrolistIcons.AutoMirrored.Rounded.QueueMusic,
+                stringResource(Res.string.queue),
+                dim(false),
+                {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onOpenQueue()
+                },
+            )
+            if (isShuffleOn) {
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 6.dp, end = 4.dp)
+                        .size(15.dp)
+                        .clip(CircleShape)
+                        .background(color),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        MetrolistIcons.Rounded.Shuffle,
+                        contentDescription = stringResource(Res.string.shuffle),
+                        tint = if (color.luminance() > 0.5f) Color.Black else Color.White,
+                        modifier = Modifier.size(10.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MinimalBottomActions(
     color: Color,
