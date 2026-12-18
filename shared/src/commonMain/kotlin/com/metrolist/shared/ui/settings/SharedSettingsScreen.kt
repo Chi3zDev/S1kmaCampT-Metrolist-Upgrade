@@ -485,47 +485,20 @@ private fun CompactSettingsDetail(
 ) {
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val pageColor = MaterialTheme.colorScheme.settingsPageBackgroundColor()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = appPageBackground(MaterialTheme.colorScheme.settingsPageBackgroundColor()),
+        containerColor = appPageBackground(pageColor),
         topBar = {
-            LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
-                LargeFlexibleTopAppBar(
-                    title = { Text(page.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight) },
-                    navigationIcon = {
-                        LiquidGlassIconButton(
-                            onClick = onBack,
-                            modifier =
-                                Modifier.focusProperties {
-                                    if (isTv) down = contentFocusRequester
-                                },
-                        ) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
-                        }
+            IosSettingsTopBar(
+                title = page.title,
+                onBack = onBack,
+                backDescription = stringResource(Res.string.back),
+                containerColor = if (Settings.shared.liquidGlassTheme) glassCardColor(pageColor) else pageColor,
+                backModifier =
+                    Modifier.focusProperties {
+                        if (isTv) down = contentFocusRequester
                     },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor =
-                                if (Settings.shared.liquidGlassTheme) {
-                                    glassCardColor(
-                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
-                                    )
-                                } else {
-                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
-                                },
-                            scrolledContainerColor =
-                                if (Settings.shared.liquidGlassTheme) {
-                                    glassCardColor(
-                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
-                                    )
-                                } else {
-                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
-                                },
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
-            }
+            )
         },
     ) { padding ->
         Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
@@ -553,7 +526,7 @@ private fun CompactSettingsDetail(
                     onSettingValueChanged = onSettingValueChanged,
                     contentPadding =
                         PaddingValues(
-                            top = padding.calculateTopPadding() + 12.dp,
+                            top = padding.calculateTopPadding() + 8.dp,
                             bottom = 24.dp + bottomContentPadding,
                         ),
                 )
@@ -1145,7 +1118,8 @@ internal fun SettingsItemGroup(
             ) {
                 Text(
                     text = group.title,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp).semantics { heading() },
                 )
@@ -1158,16 +1132,16 @@ internal fun SettingsItemGroup(
                 }
             }
         }
+        val rowColor = MaterialTheme.colorScheme.settingsRowContainerColor().let { if (Settings.shared.liquidGlassTheme) glassCardColor(it) else it }
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
-            verticalArrangement = Arrangement.spacedBy(0.5.dp),
+                    .clip(RoundedCornerShape(IosGroupRadius)),
         ) {
             group.items.forEachIndexed { index, item ->
+                if (index > 0) IosInsetDivider(rowColor)
                 SettingsItemRow(
                     item = if (group.enabled) item else item.copy(enabled = false),
                     first = index == 0,
@@ -1215,7 +1189,7 @@ private fun SettingsItemRow(
         LiquidGlassSurface(radius = 20.dp, modifier = Modifier.fillMaxWidth()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = connectedShape(first, last, outer = 14.dp, inner = 0.dp),
+                shape = connectedShape(first, last, outer = IosGroupRadius, inner = 0.dp),
                 color = glassCardColor(MaterialTheme.colorScheme.settingsRowContainerColor()),
                 border = glassCardBorder(),
             ) {
@@ -1267,7 +1241,7 @@ private fun SettingsItemRow(
                 Modifier
                     .bringIntoViewRequester(bringIntoViewRequester)
                     .fillMaxWidth()
-                    .heightIn(min = 52.dp)
+                    .heightIn(min = 56.dp)
                     .clip(shape)
                     .background(background)
                     .focusOutline(shape)
@@ -1326,7 +1300,7 @@ private fun SettingsItemRow(
             Spacer(Modifier.width(16.dp))
             when (item.control) {
                 SettingsControl.SWITCH, SettingsControl.MAIN_SWITCH -> {
-                    ExpressiveSwitch(checked = item.checked == true, onCheckedChange = null, enabled = item.enabled)
+                    ExpressiveSwitch(checked = item.checked == true, onCheckedChange = null, enabled = item.enabled, interactionSource = interactionSource)
                 }
 
                 SettingsControl.CHOICE, SettingsControl.SLIDER, SettingsControl.TEXT -> {

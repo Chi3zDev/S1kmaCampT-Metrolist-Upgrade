@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -76,6 +75,7 @@ import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.share_tab_background
 import com.metrolist.shared.generated.resources.share_tab_card
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
+import com.metrolist.shared.ui.components.LiquidButton
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import com.metrolist.shared.ui.components.LiquidGlassIconButton
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -298,10 +298,10 @@ fun PlayerShareDialog(
                     }
                 }
                 if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
-                Button(
+                LiquidButton(
                     enabled = bitmap != null && !busy,
                     modifier = Modifier.fillMaxWidth().height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    tint = MaterialTheme.colorScheme.primaryContainer,
                     onClick = {
                         busy = true
                         failed = false
@@ -317,7 +317,7 @@ fun PlayerShareDialog(
                             }
                         }
                     },
-                ) { Text(stringResource(Res.string.share), style = MaterialTheme.typography.titleMedium) }
+                ) { Text(stringResource(Res.string.share), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer) }
             }
         }
     }

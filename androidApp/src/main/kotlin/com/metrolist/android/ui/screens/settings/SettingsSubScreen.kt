@@ -38,7 +38,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -52,7 +51,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -76,10 +77,12 @@ import com.metrolist.shared.ui.components.glassScaffoldViewport
 import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.IosGroupRadius
+import com.metrolist.shared.ui.settings.IosInsetDivider
+import com.metrolist.shared.ui.settings.IosSettingsTopBar
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.settings.rememberSettingsPageScrollBehavior
 import com.metrolist.shared.ui.tv.tvFocusHighlight
-import com.metrolist.shared.ui.utils.segmentedGroupShape
 import org.jetbrains.compose.resources.stringResource
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,42 +133,14 @@ fun SettingsSubScreen(
                     )
                 }
             } else {
-                LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth(), enabled = glass) {
-                    LargeFlexibleTopAppBar(
-                        title = {
-                            Text(
-                                text = title,
-                                fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
-                            )
-                        },
-                        navigationIcon = {
-                            LiquidGlassIconButton(onClick = onNavigateBack) {
-                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                            }
-                        },
-                        actions = actions,
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor =
-                                    if (glass) {
-                                        glassCardColor(
-                                            MaterialTheme.colorScheme.surface,
-                                        )
-                                    } else {
-                                        MaterialTheme.colorScheme.surface
-                                    },
-                                scrolledContainerColor =
-                                    if (glass) {
-                                        glassCardColor(
-                                            MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        )
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    },
-                            ),
-                        scrollBehavior = scrollBehavior,
-                    )
-                }
+                val pageColor = MaterialTheme.colorScheme.background
+                IosSettingsTopBar(
+                    title = title,
+                    onBack = onNavigateBack,
+                    backDescription = stringResource(Res.string.back),
+                    containerColor = if (glass) glassCardColor(pageColor) else pageColor,
+                    actions = actions,
+                )
             }
         },
         floatingActionButton = {
@@ -204,7 +179,7 @@ fun SettingsSubScreenGroup(
     title: String? = null,
     description: String? = null,
     isBeta: Boolean = false,
-    titleColor: Color = MaterialTheme.colorScheme.primary,
+    titleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     content: @Composable () -> Unit,
 ) {
     Column(
@@ -213,12 +188,12 @@ fun SettingsSubScreenGroup(
         title?.let {
             Text(
                 text = if (isBeta) "$it ${stringResource(Res.string.beta_tag)}" else it,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Medium),
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
                 color = titleColor,
                 modifier =
                     Modifier.padding(
-                        bottom = if (description == null) 12.dp else 4.dp,
-                        start = 16.dp,
+                        bottom = if (description == null) 8.dp else 4.dp,
+                        start = 32.dp,
                         end = 32.dp,
                     ),
             )
@@ -231,9 +206,9 @@ fun SettingsSubScreenGroup(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier =
                     Modifier.padding(
-                        bottom = 12.dp,
-                        start = 16.dp,
-                        end = 24.dp,
+                        bottom = 8.dp,
+                        start = 32.dp,
+                        end = 32.dp,
                     ),
             )
         }
@@ -247,7 +222,7 @@ fun SettingsSubScreenGroup(
     title: String? = null,
     description: String? = null,
     isBeta: Boolean = false,
-    titleColor: Color = MaterialTheme.colorScheme.primary,
+    titleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     items: List<SettingsSubScreenItem>,
 ) {
     SettingsSubScreenGroup(
@@ -259,7 +234,6 @@ fun SettingsSubScreenGroup(
         if (items.isNotEmpty()) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 items.forEachIndexed { index, item ->
                     SettingsSubScreenItemRow(
@@ -283,7 +257,14 @@ internal fun SettingsSubScreenItemRow(
     val isTv = LocalIsTv.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val shape = segmentedGroupShape(isFirst, isLast, isPressed)
+    val shape =
+        RoundedCornerShape(
+            topStart = if (isFirst) IosGroupRadius else 0.dp,
+            topEnd = if (isFirst) IosGroupRadius else 0.dp,
+            bottomStart = if (isLast) IosGroupRadius else 0.dp,
+            bottomEnd = if (isLast) IosGroupRadius else 0.dp,
+        )
+    val dividerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
     val backgroundColor by animateColorAsState(
         targetValue =
             if (isPressed) {
@@ -319,7 +300,12 @@ internal fun SettingsSubScreenItemRow(
                     .background(
                         color = tint,
                         shape = shape,
-                    ).then(if (glassBorder != null) Modifier.border(glassBorder, shape) else Modifier)
+                    ).drawBehind {
+                        if (!isLast) {
+                            val inset = 16.dp.toPx()
+                            drawLine(dividerColor, Offset(inset, size.height), Offset(size.width, size.height), strokeWidth = 1f)
+                        }
+                    }.then(if (glassBorder != null) Modifier.border(glassBorder, shape) else Modifier)
                     .tvFocusHighlight(shape)
                     .then(
                         if (item.checked != null) {

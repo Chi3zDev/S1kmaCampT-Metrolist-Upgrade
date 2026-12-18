@@ -18,22 +18,18 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.settings_reset_to_default
 import com.metrolist.shared.ui.components.LiquidGlassIconButton
-import com.metrolist.shared.ui.components.LiquidGlassSliderContainer
+import com.metrolist.shared.ui.components.LiquidSlider
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.SliderDetents
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -76,32 +72,22 @@ internal fun SettingsGroupRegistryBuilder.inlineSlider(
             val haptics = rememberMetrolistHaptics()
             val detents = remember(range, steps) { SliderDetents(range, steps, value) }
             detents.reset(value)
-            val sliderState = remember(range, steps) { SliderState(value = value, trackRange = range, steps = steps) }
-            sliderState.value = value
-            LiquidGlassSliderContainer {
-                Slider(
-                    state = sliderState,
-                    onValueChange = {
-                        if (detents.moved(it)) haptics.perform(HapticEvent.SEGMENT_TICK)
-                        onValueChange(it)
-                        onSettingValueChanged()
-                    },
-                    enabled = enabled,
-                    // Dense steps draw a row of touching dots; keep the snapping but hide the ticks.
-                    colors =
-                        if (steps > MAX_VISIBLE_SLIDER_TICKS) {
-                            SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent)
-                        } else {
-                            SliderDefaults.colors()
-                        },
-                    modifier =
-                        Modifier
-                            .retainPlaybackKeyFocus()
-                            .fillMaxWidth()
-                            .padding(end = 8.dp)
-                            .semantics { contentDescription = title },
-                )
-            }
+            LiquidSlider(
+                value = value,
+                onValueChange = {
+                    if (detents.moved(it)) haptics.perform(HapticEvent.SEGMENT_TICK)
+                    onValueChange(it)
+                    onSettingValueChanged()
+                },
+                valueRange = range,
+                steps = steps,
+                enabled = enabled,
+                modifier =
+                    Modifier
+                        .retainPlaybackKeyFocus()
+                        .padding(end = 8.dp)
+                        .semantics { contentDescription = title },
+            )
         }
     }
 }
@@ -115,5 +101,3 @@ internal fun SettingsResetButton(
         Icon(MetrolistIcons.Outlined.Replay, contentDescription = stringResource(Res.string.settings_reset_to_default))
     }
 }
-
-private const val MAX_VISIBLE_SLIDER_TICKS = 20

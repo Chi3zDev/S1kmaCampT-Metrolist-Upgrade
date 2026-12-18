@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -29,7 +30,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** A now-playing card: artwork, song, the chosen lyrics and player controls. */
 internal fun renderPlayerLyricsPoster(
@@ -93,6 +98,9 @@ internal fun renderPlayerLyricsPoster(
                     translate(placement.offsetX * size.width, placement.offsetY * size.height)
                     rotate(placement.rotation, cardCentre)
                     this.scale(placement.scale, cardCentre)
+                    if (placement.tiltX != 0f || placement.tiltY != 0f) {
+                        transform(cardTiltMatrix(placement.tiltX, placement.tiltY, cardCentre, max(size.width, size.height) * CARD_TILT_DISTANCE))
+                    }
                 }
             }) {
                 drawMediaCard(
@@ -121,6 +129,60 @@ internal fun renderPlayerLyricsPoster(
         }
     }
     return bitmap
+}
+
+private const val CARD_TILT_DISTANCE = 2.6f
+
+/**
+ * Leans a flat card in 3D around [centre] and projects it with a viewer [distance] away, as the 3x3 matrix the drawing
+ * backends can apply to flat content. Positive [tiltX] turns the right edge away, positive [tiltY] the top edge.
+ */
+internal fun cardTiltMatrix(
+    tiltX: Float,
+    tiltY: Float,
+    centre: Offset,
+    distance: Float,
+): Matrix {
+    val theta = tiltX * PI.toFloat() / 180f
+    val phi = tiltY * PI.toFloat() / 180f
+    val sinT = sin(theta)
+    val cosT = cos(theta)
+    val sinP = sin(phi)
+    val cosP = cos(phi)
+    // Rows of the projection of the point (x, y, 0) after turning it by theta around y and by phi around x.
+    val m =
+        floatArrayOf(
+            cosT, 0f, 0f,
+            sinT * sinP, cosP, 0f,
+            sinT * cosP / distance, -sinP / distance, 1f,
+        )
+    // Shift to the centre before and back after: result = T(centre) * m * T(-centre).
+    val tx = centre.x
+    val ty = centre.y
+    val h = FloatArray(9)
+    for (r in 0 until 3) {
+        h[r * 3] = m[r * 3]
+        h[r * 3 + 1] = m[r * 3 + 1]
+        h[r * 3 + 2] = m[r * 3 + 2] - m[r * 3] * tx - m[r * 3 + 1] * ty
+    }
+    val out = FloatArray(9)
+    for (c in 0 until 3) {
+        out[c] = h[c] + tx * h[6 + c]
+        out[3 + c] = h[3 + c] + ty * h[6 + c]
+        out[6 + c] = h[6 + c]
+    }
+    val values = FloatArray(16)
+    values[0] = out[0]
+    values[1] = out[3]
+    values[3] = out[6]
+    values[4] = out[1]
+    values[5] = out[4]
+    values[7] = out[7]
+    values[10] = 1f
+    values[12] = out[2]
+    values[13] = out[5]
+    values[15] = out[8]
+    return Matrix(values)
 }
 
 internal fun clockLabel(ms: Long): String = "${ms / 60_000L}:${(ms / 1000L % 60L).toString().padStart(2, '0')}"
