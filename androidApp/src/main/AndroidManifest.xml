@@ -84,6 +84,13 @@
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
+        <!-- Samsung DeX and pop-up windows: keep the process and the layout when the window moves between displays or changes density. -->
+        <meta-data
+            android:name="com.samsung.android.multidisplay.keep_process_alive"
+            android:value="true" />
+        <meta-data
+            android:name="com.samsung.android.keepalive.density"
+            android:value="true" />
         <!-- Media clients need exported artwork URIs; the provider checks callers and serves only approved artwork. -->
         <provider
             android:name="com.metrolist.android.playback.MediaArtworkProvider"
@@ -109,8 +116,15 @@
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
-            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|density|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustResize">
+            <!-- Size a floating or freeform window starts with, and the smallest one the layout works in. -->
+            <layout
+                android:defaultWidth="400dp"
+                android:defaultHeight="720dp"
+                android:gravity="center"
+                android:minWidth="280dp"
+                android:minHeight="280dp" />
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -224,6 +238,7 @@
 
         <activity
             android:name="com.metrolist.android.backup.RestoreRestartActivity"
+            android:resizeableActivity="true"
             android:excludeFromRecents="true"
             android:exported="false"
             android:finishOnTaskLaunch="true"
@@ -565,6 +580,7 @@
 
         <activity
             android:name="com.metrolist.android.recognition.RecognitionLaunchActivity"
+            android:resizeableActivity="true"
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
@@ -591,12 +607,14 @@
 
         <activity
             android:name=".ui.screens.CrashActivity"
+            android:resizeableActivity="true"
             android:exported="false"
             android:excludeFromRecents="true"
             android:process=":crash" />
 
         <activity
             android:name=".ui.screens.CrashLogsActivity"
+            android:resizeableActivity="true"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"

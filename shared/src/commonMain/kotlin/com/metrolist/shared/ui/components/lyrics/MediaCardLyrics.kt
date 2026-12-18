@@ -235,8 +235,8 @@ private fun wideLayout(
 
 /**
  * The backdrop of the card, one look for each background choice: glass is the cover blurred and dimmed so the clear card
- * stands out, blur keeps the cover recognisable and bright, solid is a neutral grey and gradient is the user's pattern or
- * the cover's own colours.
+ * stands out, blur is the cover blurred under a vignette for the frosted card, solid is a neutral grey and gradient is the
+ * user's pattern or the cover's own colours.
  */
 internal fun DrawScope.drawMediaCardBackdrop(
     style: LyricsImageStyle,
@@ -286,13 +286,15 @@ internal fun DrawScope.drawMediaCardBackdrop(
         }
 
         LyricsImageBackground.BLUR -> {
+            // Darker corners keep the frosted card the brightest thing on the canvas, and a soft sheen lies across the top.
             drawRect(
                 Brush.radialGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f)),
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
                     center = Offset(size.width / 2f, size.height / 2f),
-                    radius = max(size.width, size.height) * 0.9f,
+                    radius = max(size.width, size.height) * 0.78f,
                 ),
             )
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.Transparent), endY = size.height * 0.4f))
         }
 
         LyricsImageBackground.GRADIENT -> {

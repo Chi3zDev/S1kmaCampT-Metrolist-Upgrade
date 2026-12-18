@@ -280,8 +280,8 @@ fun LyricsShareDialog(
     val renderPosterStyle = if (videoMode) LyricsPosterStyle.PLAYER else style.posterStyle
     val artworkBlurRadius =
         if (renderPosterStyle == LyricsPosterStyle.GLASS_CARD || renderPosterStyle == LyricsPosterStyle.PLAYER) {
-            // Glass blurs the cover hard; the blur choice keeps it recognisable.
-            if (style.background == LyricsImageBackground.BLUR) 4 else 12
+            // The media card blurs the cover hard whatever the background; the glass card poster keeps the blur choice recognisable.
+            if (style.background == LyricsImageBackground.BLUR && renderPosterStyle != LyricsPosterStyle.PLAYER) 4 else 12
         } else if (glassEnabled && style.background == LyricsImageBackground.GLASS) {
             (
                 glassStrength / 100f *

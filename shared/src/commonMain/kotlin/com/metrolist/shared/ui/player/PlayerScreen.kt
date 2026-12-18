@@ -197,6 +197,7 @@ import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsInMultiWindowMode
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
@@ -673,6 +674,7 @@ fun PlayerScreen(
 
     val isTv = LocalIsTv.current
     val isInPipMode = LocalIsInPipMode.current
+    val isInMultiWindowMode = LocalIsInMultiWindowMode.current
 
     LaunchedEffect(bottomSheetState.isCollapsed, bottomSheetState.isDismissed, isInPipMode) {
         if ((bottomSheetState.isCollapsed || bottomSheetState.isDismissed || isInPipMode) && uiState.isFullscreen) {
@@ -688,8 +690,10 @@ fun PlayerScreen(
             isTv = isTv,
             touchExplorationEnabled = platform.isTouchExplorationEnabled(),
         )
+    // Hiding the bars or rotating the window in a floating or split window would fight the window manager.
     val shouldHideSystemBars =
         !isInPipMode &&
+            !isInMultiWindowMode &&
             (
                 (isFullscreen && isPlayerContentVisible) ||
                     (bottomSheetState.isExpanded && (isImmersive || uiState.isLyricsExpanded))
@@ -853,7 +857,7 @@ fun PlayerScreen(
     platform.PlayerWindowEffects(
         hideSystemBars = shouldHideSystemBars,
         lockLandscape =
-            !isTv && isFullscreen && !bottomSheetState.isCollapsed && !bottomSheetState.isDismissed && !isInPipMode,
+            !isTv && isFullscreen && !bottomSheetState.isCollapsed && !bottomSheetState.isDismissed && !isInPipMode && !isInMultiWindowMode,
         lightStatusBars = (textBackgroundColor.luminance() < 0.5f).takeIf { playerContentState.isVisible },
     )
 

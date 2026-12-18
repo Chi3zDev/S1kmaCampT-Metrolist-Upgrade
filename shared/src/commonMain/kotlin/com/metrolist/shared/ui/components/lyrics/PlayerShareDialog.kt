@@ -119,8 +119,7 @@ fun PlayerShareDialog(
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
-    // Glass blurs the cover hard; the blur choice keeps it recognisable.
-    val blurRadius = if (background == LyricsImageBackground.BLUR) 4 else 12
+    val blurRadius = 12
     LaunchedEffect(artworkUrl, blurRadius) {
         loadingArtwork = artworkUrl != null
         try {
