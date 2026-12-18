@@ -62,6 +62,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
+import com.metrolist.shared.ui.LocalIsInMultiWindowMode
 import com.metrolist.shared.ui.LocalIsInPipMode
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerPrimaryControls
@@ -89,6 +90,7 @@ fun GeneralVideoPlayer(
     val platform = LocalPlayerPlatform.current
     val isTv = LocalIsTv.current
     val isInPipMode = LocalIsInPipMode.current
+    val isInMultiWindowMode = LocalIsInMultiWindowMode.current
     val loading by connection.isPlaybackLoading.collectAsState()
     val playing by connection.isPlaying.collectAsState()
     val position by connection.currentPosition.collectAsState()
@@ -101,8 +103,8 @@ fun GeneralVideoPlayer(
     }
     BackHandler(enabled = fullscreen) { fullscreen = false }
     platform.PlayerWindowEffects(
-        hideSystemBars = fullscreen && isExpanded && !isInPipMode,
-        lockLandscape = !isTv && fullscreen && isExpanded && !isInPipMode,
+        hideSystemBars = fullscreen && isExpanded && !isInPipMode && !isInMultiWindowMode,
+        lockLandscape = !isTv && fullscreen && isExpanded && !isInPipMode && !isInMultiWindowMode,
         lightStatusBars = null,
     )
     LaunchedEffect(fullscreen, showControls, playing, interactionCount, qualityMenu) {
