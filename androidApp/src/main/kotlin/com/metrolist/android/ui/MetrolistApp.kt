@@ -2875,6 +2875,7 @@ fun getEntryProvider(
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
                 onNavigateToRecap = { navigator.navigate(Screen.Recap) },
+                onNavigateToHelp = { navigator.navigate(Screen.SettingsPage(SettingsPageId.HELP)) },
                 onNavigateToExperimentalVideo = { navigator.navigate(Screen.ExperimentalVideo) },
                 onNavigateToStreak = { navigator.navigate(Screen.Streak) },
                 floatingActionsBottomInset = floatingActionsBottomInset,
