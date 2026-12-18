@@ -474,6 +474,7 @@ class Settings(
     var streakRecoveryJson by preference("")
     var streakLevelBackgroundEnabled by preference(false)
     var streakReminderEnabled by preference(false)
+    var homeHelpBubbleDismissed by preference(false)
     var streakReminderMinuteOfDay by preference(1200)
     var streakReminderLastDate by preference("")
     var streakCelebrationEnabled by preference(true)

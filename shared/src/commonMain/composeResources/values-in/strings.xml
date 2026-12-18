@@ -2787,4 +2787,13 @@
     <string name="help_tips_body">Jika aplikasi terasa lambat, matikan area kaca atau aktifkan Mode ringan.\nLatar pemutar dan warna tombol ada di Gaya pemutar.\nTerlalu banyak berubah? Setiap pengaturan bisa dikembalikan di tempat yang sama, dan latar aplikasi serta font punya tombol atur ulang sendiri.</string>
     <string name="share_card_tilt_x">Miring kiri-kanan</string>
     <string name="share_card_tilt_y">Miring atas-bawah</string>
+    <string name="home_help_bubble">Pengguna baru? Tekan aku untuk bantuan</string>
+    <string name="help_play_title">Cari dan putar musik</string>
+    <string name="help_play_body">1. Buka Cari lalu ketik lagu, artis, atau album.\n2. Ketuk hasilnya untuk memutar. Mini player muncul di bawah; ketuk untuk membuka pemutar penuh.\n3. Ketuk tiga titik di samping lagu untuk Putar berikutnya, Tambah ke antrean, Tambah ke playlist, dan lainnya.\n4. Beranda terisi saran berdasarkan lagu yang kamu dengarkan. Tarik ke bawah untuk memuat ulang.</string>
+    <string name="help_library_title">Koleksi dan lagu offline</string>
+    <string name="help_library_body">Koleksi menyimpan lagu, album, artis, dan playlist kamu di satu tempat.\nSimpan album, artis, dan playlist favoritmu ke koleksi lewat menu tiga titiknya.\nUntuk mendengarkan tanpa internet, buka menu tiga titik pada lagu lalu pilih Unduh. Lagu yang diunduh muncul di Koleksi dan tetap diputar dalam mode offline.\nJika unduhan gagal, periksa koneksi dan ruang penyimpanan, lalu coba lagi.</string>
+    <string name="help_quick_title">Tombol cepat di Beranda</string>
+    <string name="help_quick_body">Tombol not di Beranda mengenali lagu yang sedang terdengar di sekitarmu.\nTombol Acak di bawahnya memutar campuran acak dari lagu di Beranda.\nKartu Streak menghitung berapa hari berturut-turut kamu mendengarkan. Ketuk untuk melihat streak terpanjang dan level api.</string>
+    <string name="help_backup_title">Cadangkan data kamu</string>
+    <string name="help_backup_body">Cadangkan dan impor mengekspor pengaturan, koleksi, playlist, suka, dan riwayat ke file zip, lalu memulihkannya di ponsel ini atau ponsel lain.\nCadangan otomatis dapat menyimpan salinan harian, mingguan, atau bulanan.\nCadangan berisi data sensitif seperti sesi akun, jadi simpan filenya dengan aman.</string>
 </resources>

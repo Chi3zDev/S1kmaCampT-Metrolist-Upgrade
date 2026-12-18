@@ -5869,4 +5869,13 @@
     <string name="help_tips_body">If the app feels slow, turn off glass areas or switch on Lightweight mode.\nThe player background and button colors are in Player style.\nChanged too much? Each setting can be set back in the same place, and the app background and font have their own reset button.</string>
     <string name="share_card_tilt_x">Tilt left-right</string>
     <string name="share_card_tilt_y">Tilt up-down</string>
+    <string name="home_help_bubble">New here? Tap me for help</string>
+    <string name="help_play_title">Find and play music</string>
+    <string name="help_play_body">1. Open Search and type a song, artist or album.\n2. Tap a result to play it. The mini player appears at the bottom; tap it to open the full player.\n3. Tap the three dots next to a song for Play next, Add to queue, Add to playlist and more.\n4. Home fills up with suggestions based on what you listen to. Pull down to refresh it.</string>
+    <string name="help_library_title">Library and offline songs</string>
+    <string name="help_library_body">Library keeps your songs, albums, artists and playlists in one place.\nUse Add to library on albums, artists and playlists you want to keep.\nTo listen without internet, open the three dots menu of a song and choose Download. Downloaded songs appear in your Library and play even in offline mode.\nIf a download fails, check your connection and storage space, then try again.</string>
+    <string name="help_quick_title">Quick buttons on Home</string>
+    <string name="help_quick_body">The note button on Home recognizes the song that is playing around you.\nThe Shuffle button below it starts a random mix of the songs on Home.\nThe Streak card counts the days in a row that you listen. Tap it to see your longest streak and flame levels.</string>
+    <string name="help_backup_title">Back up your data</string>
+    <string name="help_backup_body">Backup &amp; import exports your settings, library, playlists, likes and history to a zip file, and restores it on this or another phone.\nAutomatic backup can save a copy daily, weekly or monthly.\nA backup contains sensitive data such as account sessions, so keep the file private.</string>
 </resources>

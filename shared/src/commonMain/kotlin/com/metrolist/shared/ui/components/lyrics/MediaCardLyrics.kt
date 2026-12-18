@@ -526,9 +526,7 @@ private fun DrawScope.drawClearGlassCard(
                 endY = card.bottom * scale,
             ),
         )
-        // The strokes are centred on the edge, so only their inner halves show inside the clip.
-        drawPath(cardPath, Color.White.copy(alpha = 0.07f), style = Stroke(44f * scale))
-        drawPath(cardPath, Color.White.copy(alpha = 0.1f), style = Stroke(16f * scale))
+        drawEdgeFalloff(cardPath, scale, Color.White, totalAlpha = 0.22f, depth = 18f)
     }
     val topLeft = Offset(card.left * scale, card.top * scale)
     val bottomRight = Offset(card.right * scale, card.bottom * scale)
@@ -545,6 +543,25 @@ private fun DrawScope.drawClearGlassCard(
         ),
         style = Stroke(1.9f * scale),
     )
+}
+
+/**
+ * Shades the inside of a clipped card edge so that it is strongest at the edge and fades smoothly to nothing [depth] design
+ * pixels in. Each pass is a stroke centred on the edge, so only its inner half shows, and many faint passes of growing width
+ * add up to a soft gradient instead of one hard band.
+ */
+private fun DrawScope.drawEdgeFalloff(
+    cardPath: Path,
+    scale: Float,
+    color: Color,
+    totalAlpha: Float,
+    depth: Float,
+) {
+    val passes = 16
+    repeat(passes) { i ->
+        val reach = depth * (i + 1) / passes
+        drawPath(cardPath, color.copy(alpha = totalAlpha / passes), style = Stroke(2f * reach * scale))
+    }
 }
 
 /**
@@ -572,9 +589,7 @@ private fun DrawScope.drawSmokedGlassCard(
                 endY = (card.top + card.height * 0.45f) * scale,
             ),
         )
-        // Only the inner halves of these edge strokes show inside the clip.
-        drawPath(cardPath, Color.Black.copy(alpha = 0.18f), style = Stroke(40f * scale))
-        drawPath(cardPath, Color.Black.copy(alpha = 0.3f), style = Stroke(18f * scale))
+        drawEdgeFalloff(cardPath, scale, Color.Black, totalAlpha = 0.34f, depth = 16f)
     }
     drawPath(
         cardPath,

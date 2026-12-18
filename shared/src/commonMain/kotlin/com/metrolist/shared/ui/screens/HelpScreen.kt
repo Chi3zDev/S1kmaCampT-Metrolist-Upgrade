@@ -51,19 +51,28 @@ import com.metrolist.shared.generated.resources.appearance_player_style
 import com.metrolist.shared.generated.resources.appearance_theme
 import com.metrolist.shared.generated.resources.appearance_title
 import com.metrolist.shared.generated.resources.back
+import com.metrolist.shared.generated.resources.backup_restore_title
 import com.metrolist.shared.generated.resources.fonts
 import com.metrolist.shared.generated.resources.glass_settings_title
+import com.metrolist.shared.generated.resources.help_backup_body
+import com.metrolist.shared.generated.resources.help_backup_title
 import com.metrolist.shared.generated.resources.help_fonts_body
 import com.metrolist.shared.generated.resources.help_fonts_title
 import com.metrolist.shared.generated.resources.help_glass_body
 import com.metrolist.shared.generated.resources.help_glass_title
 import com.metrolist.shared.generated.resources.help_intro
+import com.metrolist.shared.generated.resources.help_library_body
+import com.metrolist.shared.generated.resources.help_library_title
 import com.metrolist.shared.generated.resources.help_lyrics_settings_body
 import com.metrolist.shared.generated.resources.help_lyrics_settings_title
 import com.metrolist.shared.generated.resources.help_lyrics_video_body
 import com.metrolist.shared.generated.resources.help_lyrics_video_title
+import com.metrolist.shared.generated.resources.help_play_body
+import com.metrolist.shared.generated.resources.help_play_title
 import com.metrolist.shared.generated.resources.help_player_body
 import com.metrolist.shared.generated.resources.help_player_title
+import com.metrolist.shared.generated.resources.help_quick_body
+import com.metrolist.shared.generated.resources.help_quick_title
 import com.metrolist.shared.generated.resources.help_share_lyrics_body
 import com.metrolist.shared.generated.resources.help_share_lyrics_title
 import com.metrolist.shared.generated.resources.help_share_player_body
@@ -78,10 +87,13 @@ import com.metrolist.shared.generated.resources.help_title
 import com.metrolist.shared.generated.resources.help_wallpaper_body
 import com.metrolist.shared.generated.resources.help_wallpaper_title
 import com.metrolist.shared.generated.resources.help_where
+import com.metrolist.shared.generated.resources.home
+import com.metrolist.shared.generated.resources.library
 import com.metrolist.shared.generated.resources.lyrics_mode_video
 import com.metrolist.shared.generated.resources.lyrics_settings_title
 import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.player_share_view
+import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.share_lyrics
 import com.metrolist.shared.ui.components.appPageBackground
@@ -102,6 +114,20 @@ private class HelpTopic(
 
 private val HelpTopics =
     listOf(
+        HelpTopic(MetrolistIcons.Outlined.Search, Res.string.help_play_title, Res.string.help_play_body, listOf(Res.string.search)),
+        HelpTopic(
+            MetrolistIcons.Outlined.LibraryMusic,
+            Res.string.help_library_title,
+            Res.string.help_library_body,
+            listOf(Res.string.library),
+        ),
+        HelpTopic(MetrolistIcons.Outlined.AudioCapture, Res.string.help_quick_title, Res.string.help_quick_body, listOf(Res.string.home)),
+        HelpTopic(
+            MetrolistIcons.Outlined.Backup,
+            Res.string.help_backup_title,
+            Res.string.help_backup_body,
+            listOf(Res.string.settings, Res.string.backup_restore_title),
+        ),
         HelpTopic(MetrolistIcons.Outlined.Info, Res.string.help_start_title, Res.string.help_start_body, listOf(Res.string.settings)),
         HelpTopic(
             MetrolistIcons.Outlined.Tune,
