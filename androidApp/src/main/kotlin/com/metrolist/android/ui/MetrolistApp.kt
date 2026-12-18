@@ -869,7 +869,7 @@ fun MetrolistApp(
         val isImeVisible = WindowInsets.ime.asPaddingValues().calculateBottomPadding() > 0.dp
         val shouldHideMiniPlayerForIme = isLandscape && isImeVisible
         // Recap owns its own preview controls; hide the mini player without altering playback.
-        val shouldShowMiniPlayer = hasMedia && currentRoute != Screen.Recap
+        val shouldShowMiniPlayer = hasMedia && currentRoute !is Screen.Recap
         val immersiveContent = remember { mutableStateOf(false) }
         val shouldRenderMiniPlayer = shouldShowMiniPlayer && !shouldHideMiniPlayerForIme
 
@@ -2858,6 +2858,7 @@ fun getEntryProvider(
                 onHistory = { navigator.navigate(Screen.History) },
                 onStatistics = { navigator.navigate(Screen.Statistics) },
                 onStreak = { navigator.navigate(Screen.Streak) },
+                onRecap = { navigator.navigate(Screen.Recap()) },
                 onIntegrations = { navigator.navigate(Screen.Integrations) },
                 onSettings = { navigator.navigate(Screen.Settings) },
                 onLogout = {
@@ -2874,7 +2875,7 @@ fun getEntryProvider(
 
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
-                onNavigateToRecap = { navigator.navigate(Screen.Recap) },
+                onNavigateToRecap = { period, value -> navigator.navigate(Screen.Recap(period, value)) },
                 onNavigateToHelp = { navigator.navigate(Screen.SettingsPage(SettingsPageId.HELP)) },
                 onNavigateToExperimentalVideo = { navigator.navigate(Screen.ExperimentalVideo) },
                 onNavigateToStreak = { navigator.navigate(Screen.Streak) },
@@ -3230,8 +3231,8 @@ fun getEntryProvider(
             )
         }
 
-        entry<Screen.Recap>(metadata = navTabMetadata) {
-            RecapScreen(onBack = { navigator.goBack() })
+        entry<Screen.Recap>(metadata = navTabMetadata) { route ->
+            RecapScreen(onBack = { navigator.goBack() }, initialPeriod = route.period, initialValue = route.value)
         }
 
         entry<Screen.Streak>(metadata = navTabMetadata) {
@@ -3240,7 +3241,7 @@ fun getEntryProvider(
 
         entry<Screen.Statistics>(metadata = navTabMetadata) {
             StatsScreen(
-                onNavigateToRecap = { navigator.navigate(Screen.Recap) },
+                onNavigateToRecap = { navigator.navigate(Screen.Recap()) },
                 onNavigateBack = { navigator.goBack() },
                 onOpenDetail = {
                     detail,

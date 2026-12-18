@@ -50,8 +50,12 @@ sealed class Screen : NavKey {
     @Serializable
     data object Streak : Screen()
 
+    /** [period] and [value] are set when opened from an automatic recap, e.g. "YEAR" and "2026" or "MONTH" and "2026-11". */
     @Serializable
-    data object Recap : Screen()
+    data class Recap(
+        val period: String? = null,
+        val value: String? = null,
+    ) : Screen()
 
     @Serializable
     data class StatisticsDetail(

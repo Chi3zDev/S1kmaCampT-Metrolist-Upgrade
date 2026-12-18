@@ -3,10 +3,10 @@ package com.metrolist.android.recap
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -34,26 +34,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -61,24 +60,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import coil3.compose.AsyncImage
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.db.MusicDatabase
@@ -87,25 +83,16 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.recap_empty
 import com.metrolist.shared.generated.resources.recap_error
-import com.metrolist.shared.generated.resources.recap_minutes
 import com.metrolist.shared.generated.resources.recap_month_filter
-import com.metrolist.shared.generated.resources.recap_songs_count
+import com.metrolist.shared.generated.resources.recap_story_title
 import com.metrolist.shared.generated.resources.recap_thirty_filter
 import com.metrolist.shared.generated.resources.recap_title
-import com.metrolist.shared.generated.resources.recap_top_artists
-import com.metrolist.shared.generated.resources.recap_top_songs
 import com.metrolist.shared.generated.resources.recap_year_filter
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.statistics_share_failed
 import com.metrolist.shared.generated.resources.story_change_period
-import com.metrolist.shared.generated.resources.story_favorite_hour
-import com.metrolist.shared.generated.resources.story_intro
 import com.metrolist.shared.generated.resources.story_next_month
-import com.metrolist.shared.generated.resources.story_peak_day
-import com.metrolist.shared.generated.resources.story_plays
 import com.metrolist.shared.generated.resources.story_previous_month
-import com.metrolist.shared.generated.resources.story_repeat
-import com.metrolist.shared.generated.resources.story_summary
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
 import com.metrolist.shared.ui.PolishMotion
@@ -115,7 +102,6 @@ import com.metrolist.shared.ui.components.LiquidGlassSurface
 import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.components.appPageBackground
 import com.metrolist.shared.ui.components.glassCardBorder
-import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalContentObscured
@@ -129,24 +115,40 @@ import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Year
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 
 @Composable
-fun RecapScreen(onBack: () -> Unit) {
+fun RecapScreen(
+    onBack: () -> Unit,
+    initialPeriod: String? = null,
+    initialValue: String? = null,
+) {
     val database: MusicDatabase = koinInject()
-    var period by remember { mutableStateOf(RecapPeriod.YEAR) }
+    val auto = remember(initialPeriod, initialValue) { parseAutoRecap(initialPeriod, initialValue) }
+    var period by remember {
+        mutableStateOf(if (auto?.kind == AutoRecapKind.MONTH) RecapPeriod.MONTH else RecapPeriod.YEAR)
+    }
     var data by remember { mutableStateOf<RecapData?>(null) }
     var failed by remember { mutableStateOf(false) }
     var showPeriods by remember { mutableStateOf(false) }
-    var month by remember { mutableStateOf(YearMonth.now()) }
-    LaunchedEffect(database, period, month) {
+    var month by remember { mutableStateOf(auto?.let { found -> found.month?.let { YearMonth.of(found.year, it) } } ?: YearMonth.now()) }
+    var year by remember { mutableIntStateOf(auto?.year ?: Year.now().value) }
+    LaunchedEffect(auto) { auto?.let(::markAutoRecapSeen) }
+    LaunchedEffect(database, period, month, year) {
         data = null
         failed = false
         try {
-            data = database.loadRecap(period, Instant.now(), ZoneId.systemDefault(), month.takeIf { period == RecapPeriod.MONTH })
+            data =
+                database.loadRecap(
+                    period,
+                    Instant.now(),
+                    ZoneId.systemDefault(),
+                    month.takeIf { period == RecapPeriod.MONTH },
+                    year.takeIf { period == RecapPeriod.YEAR },
+                )
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -168,6 +170,8 @@ fun RecapScreen(onBack: () -> Unit) {
                             }
                         LiquidGlassTextButton(onClick = {
                             period = choice
+                            if (choice == RecapPeriod.YEAR) year = Year.now().value
+                            if (choice == RecapPeriod.MONTH) month = YearMonth.now()
                             showPeriods = false
                         }) { Text(stringResource(label)) }
                     }
@@ -226,7 +230,14 @@ fun RecapScreen(onBack: () -> Unit) {
             }
 
             else -> {
-                RecapStory(recap, onBack, { showPeriods = true }, showPeriods)
+                val locale = LocalConfiguration.current.locales[0]
+                val periodLabel =
+                    when (period) {
+                        RecapPeriod.YEAR -> year.toString()
+                        RecapPeriod.MONTH -> month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
+                        else -> stringResource(Res.string.recap_thirty_filter)
+                    }
+                RecapStory(recap, stringResource(Res.string.recap_story_title, periodLabel), onBack, { showPeriods = true }, showPeriods)
             }
         }
     }
@@ -235,25 +246,23 @@ fun RecapScreen(onBack: () -> Unit) {
 @Composable
 private fun RecapStory(
     data: RecapData,
+    periodTitle: String,
     onBack: () -> Unit,
     onPeriod: () -> Unit,
     paused: Boolean,
 ) {
-    val locale = LocalConfiguration.current.locales[0]
     val pages =
         buildList {
-            add(0)
-            add(1)
-            if (data.artists.isNotEmpty()) add(2)
-            add(3)
-            if (data.songs.any { it.playCount > 1 }) add(4)
-            if (data.peakDay !=
-                null
-            ) {
-                add(6)
-            }
-            if (data.favoriteHour != null) add(7)
-            add(5)
+            add(PAGE_INTRO)
+            add(PAGE_MINUTES)
+            if (data.artists.isNotEmpty()) add(PAGE_ARTISTS)
+            add(PAGE_SONGS)
+            if (data.songs.any { it.playCount > 1 }) add(PAGE_REPEAT)
+            if (data.albums.isNotEmpty()) add(PAGE_ALBUMS)
+            if (data.playlists.isNotEmpty()) add(PAGE_PLAYLIST)
+            if (data.peakDay != null) add(PAGE_DAY)
+            if (data.favoriteHour != null) add(PAGE_HOUR)
+            add(PAGE_SUMMARY)
         }
     var page by remember(data) { mutableIntStateOf(0) }
     var progress by remember(data, page) { mutableFloatStateOf(0f) }
@@ -272,7 +281,7 @@ private fun RecapStory(
         if (!visible) connection?.finishRecapPreview()
     }
     LaunchedEffect(page, visible, paused, data, connection) {
-        if (visible && !paused && pages[page] == 3 && !previewAttempted && connection != null) {
+        if (visible && !paused && pages[page] == PAGE_SONGS && !previewAttempted && connection != null) {
             previewAttempted = true
             try {
                 val topSong = withContext(Dispatchers.IO) { database.dao().getSongById(data.songs.first().songId)?.toSongItem() }
@@ -291,17 +300,11 @@ private fun RecapStory(
         }
         if (recapTimerRunning(visible, pressed, paused) && progress >= 1f && page < pages.lastIndex) page++
     }
-    val colors = MaterialTheme.colorScheme
     val glassReady = liquidGlassBackdropReady()
-    val slideColor =
-        when (pages[page]) {
-            0 -> colors.primaryContainer
-            1 -> colors.tertiaryContainer
-            2 -> colors.secondaryContainer
-            3 -> colors.primaryContainer
-            4 -> colors.tertiaryContainer
-            else -> colors.secondaryContainer
-        }
+    val palette = recapPalette(pages[page])
+    val top by animateColorAsState(palette.top, tween(if (motionEnabled) 600 else 0), label = "recapTop")
+    val bottom by animateColorAsState(palette.bottom, tween(if (motionEnabled) 600 else 0), label = "recapBottom")
+    val accent by animateColorAsState(palette.accent, tween(if (motionEnabled) 600 else 0), label = "recapAccent")
     val graphicsLayer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -348,9 +351,9 @@ private fun RecapStory(
                 .drawWithContent {
                     graphicsLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(graphicsLayer)
-                }.background(Brush.linearGradient(listOf(colors.surface, slideColor, colors.surface))),
+                }.background(Brush.verticalGradient(listOf(top, bottom))),
         ) {
-            RecapBackdrop(pages[page], slideColor, colors.primary, colors.tertiary, motionEnabled)
+            RecapBackdrop(pages[page], bottom, accent, top, motionEnabled)
             AnimatedContent(
                 targetState = page,
                 modifier = Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 88.dp, bottom = 24.dp),
@@ -369,116 +372,30 @@ private fun RecapStory(
                 label = "recapSlide",
             ) { slideIndex ->
                 val slide = pages[slideIndex]
-                Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    when (slide) {
-                        0 -> {
-                            CountingNumber(data.playCount.toLong(), motionEnabled)
-                            Text(
-                                stringResource(Res.string.story_intro, data.playCount),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-
-                        1 -> {
-                            Text(
-                                stringResource(Res.string.recap_minutes),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            CountingNumber(data.minutes, motionEnabled)
-                        }
-
-                        2 -> {
-                            Text(
-                                stringResource(Res.string.recap_top_artists),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            data.artists.take(5).forEachIndexed { index, artist ->
-                                StoryRow(index + 1, artist.name, null, artist.thumbnailUrl, artist = true)
+                val pageAccent = recapPalette(slide).accent
+                CompositionLocalProvider(LocalContentColor provides Color.White) {
+                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        when (slide) {
+                            PAGE_INTRO -> RecapIntroPage(data, periodTitle, pageAccent, motionEnabled)
+                            PAGE_MINUTES -> RecapMinutesPage(data, pageAccent, motionEnabled)
+                            PAGE_ARTISTS -> RecapArtistsPage(data, pageAccent, motionEnabled)
+                            PAGE_SONGS -> RecapSongsPage(data, pageAccent, motionEnabled)
+                            PAGE_REPEAT -> RecapRepeatPage(data, pageAccent, motionEnabled)
+                            PAGE_ALBUMS -> RecapAlbumsPage(data, pageAccent, motionEnabled)
+                            PAGE_PLAYLIST -> RecapPlaylistPage(data, pageAccent, motionEnabled)
+                            PAGE_DAY -> {
+                                data.peakDay?.let { bucket ->
+                                    RecapDayPage(LocalDate.parse(bucket.bucket), bucket.playCount, pageAccent, motionEnabled)
+                                }
                             }
-                        }
 
-                        3 -> {
-                            Text(
-                                stringResource(Res.string.recap_top_songs),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            data.songs.take(5).forEachIndexed {
-                                index,
-                                song,
-                                ->
-                                StoryRow(index + 1, song.title, song.artists, song.thumbnailUrl)
+                            PAGE_HOUR -> {
+                                data.favoriteHour?.let { bucket ->
+                                    RecapHourPage(bucket.bucket.toInt(), bucket.playCount, pageAccent, motionEnabled)
+                                }
                             }
-                        }
 
-                        4 -> {
-                            Text(
-                                stringResource(Res.string.story_repeat),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            data.songs.filter { it.playCount > 1 }.sortedByDescending { it.playCount }.take(5).forEachIndexed {
-                                index,
-                                song,
-                                ->
-                                StoryRow(index + 1, song.title, stringResource(Res.string.story_plays, song.playCount), song.thumbnailUrl)
-                            }
-                        }
-
-                        6 -> {
-                            data.peakDay?.let { bucket ->
-                                Text(
-                                    stringResource(Res.string.story_peak_day),
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    LocalDate
-                                        .parse(
-                                            bucket.bucket,
-                                        ).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)),
-                                    style = MaterialTheme.typography.headlineMedium,
-                                )
-                                Text(stringResource(Res.string.story_plays, bucket.playCount), style = MaterialTheme.typography.titleLarge)
-                            }
-                        }
-
-                        7 -> {
-                            data.favoriteHour?.let { bucket ->
-                                Text(
-                                    stringResource(Res.string.story_favorite_hour),
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(
-                                    String.format(locale, "%02d:00", bucket.bucket.toInt()),
-                                    style = MaterialTheme.typography.displayLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                Text(stringResource(Res.string.story_plays, bucket.playCount), style = MaterialTheme.typography.titleLarge)
-                            }
-                        }
-
-                        else -> {
-                            Text(
-                                stringResource(Res.string.story_summary),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(stringResource(Res.string.story_plays, data.playCount), style = MaterialTheme.typography.titleLarge)
-                            Text("${data.minutes} ${stringResource(Res.string.recap_minutes)}", style = MaterialTheme.typography.titleLarge)
-                            Text(stringResource(Res.string.recap_top_songs), style = MaterialTheme.typography.titleLarge)
-                            data.songs.take(3).forEach { Text(it.title) }
-                            if (data.artists.isNotEmpty()) {
-                                Text(
-                                    stringResource(Res.string.recap_top_artists),
-                                    style = MaterialTheme.typography.titleLarge,
-                                )
-                            }
-                            data.artists.take(3).forEach { Text(it.name) }
+                            else -> RecapSummaryPage(data, periodTitle, pageAccent, motionEnabled)
                         }
                     }
                 }
@@ -499,7 +416,7 @@ private fun RecapStory(
                                 1f,
                             ).height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
-                            .background(colors.onPrimaryContainer.copy(alpha = .25f)),
+                            .background(Color.White.copy(alpha = .25f)),
                     ) {
                         Box(
                             Modifier
@@ -514,7 +431,7 @@ private fun RecapStory(
                                         0f
                                     },
                                 ).height(4.dp)
-                                .background(colors.onPrimaryContainer),
+                                .background(Color.White),
                         )
                     }
                 }
@@ -524,7 +441,7 @@ private fun RecapStory(
                     Icon(
                         MetrolistIcons.AutoMirrored.Filled.ArrowBack,
                         stringResource(Res.string.back),
-                        tint = if (glassReady) colors.onSurface else colors.onPrimaryContainer,
+                        tint = Color.White,
                     )
                 }
                 LiquidGlassSurface(radius = 24.dp) {
@@ -533,11 +450,11 @@ private fun RecapStory(
                         colors =
                             if (glassReady) {
                                 ButtonDefaults.textButtonColors(
-                                    containerColor = glassCardColor(colors.surfaceContainer),
-                                    contentColor = colors.onSurface,
+                                    containerColor = Color.White.copy(alpha = 0.12f),
+                                    contentColor = Color.White,
                                 )
                             } else {
-                                ButtonDefaults.textButtonColors(contentColor = colors.onPrimaryContainer)
+                                ButtonDefaults.textButtonColors(contentColor = Color.White)
                             },
                         border = if (glassReady) glassCardBorder() else null,
                     ) { Text(stringResource(Res.string.story_change_period)) }
@@ -563,7 +480,7 @@ private fun RecapStory(
                     Icon(
                         MetrolistIcons.Outlined.Share,
                         shareLabel,
-                        tint = if (glassReady) colors.onSurface else colors.onPrimaryContainer,
+                        tint = Color.White,
                     )
                 }
             }
@@ -572,87 +489,11 @@ private fun RecapStory(
 }
 
 @Composable
-private fun CountingNumber(
-    value: Long,
-    animate: Boolean,
-) {
-    var started by remember(value) { mutableStateOf(!animate) }
-    LaunchedEffect(value, animate) { started = true }
-    val fraction by animateFloatAsState(
-        if (started ||
-            !animate
-        ) {
-            1f
-        } else {
-            0f
-        },
-        animationSpec = tween(if (animate) PolishMotion.durationMillis else 0),
-        label = "recapNumber",
-    )
-    Text(
-        (value * fraction).toLong().toString(),
-        style = MaterialTheme.typography.displayLarge,
-        fontWeight = FontWeight.Black,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = value.toString() },
-    )
-}
-
-@Composable
-private fun StoryRow(
-    rank: Int,
-    title: String,
-    subtitle: String?,
-    artwork: String?,
-    artist: Boolean = false,
-) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.36f))
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            rank.toString(),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        AsyncImage(
-            model = artwork,
-            contentDescription = null,
-            modifier =
-                Modifier
-                    .size(
-                        48.dp,
-                    ).clip(if (artist) CircleShape else RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentScale = ContentScale.Crop,
-        )
-        Column(Modifier.weight(1f)) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    subtitle,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun RecapBackdrop(
     slide: Int,
-    base: androidx.compose.ui.graphics.Color,
-    primary: androidx.compose.ui.graphics.Color,
-    accent: androidx.compose.ui.graphics.Color,
+    base: Color,
+    primary: Color,
+    accent: Color,
     animate: Boolean,
 ) {
     val phaseState =

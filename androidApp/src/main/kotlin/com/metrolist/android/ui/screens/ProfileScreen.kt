@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
+import com.metrolist.android.recap.RecapEntry
 import com.metrolist.android.ui.component.glassScreenViewport
 import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.shared.BuildConfig
@@ -70,6 +71,7 @@ fun ProfileScreen(
     onHistory: () -> Unit,
     onStatistics: () -> Unit,
     onStreak: () -> Unit,
+    onRecap: () -> Unit,
     onIntegrations: () -> Unit,
     onSettings: () -> Unit,
 ) {
@@ -114,6 +116,9 @@ fun ProfileScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        item {
+            RecapEntry(onRecap)
+        }
         item {
             LiquidGlassSurface(radius = 14.dp, modifier = Modifier.fillMaxWidth()) {
                 Card(
