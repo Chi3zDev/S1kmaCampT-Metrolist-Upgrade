@@ -5,69 +5,35 @@
 
 package com.metrolist.shared.ui.components
 
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
-import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
-import com.metrolist.shared.ui.icons.MetrolistIcons
 
+/**
+ * The app's switch: the liquid toggle with a haptic tick on every change. Pass the [interactionSource] of the row around a
+ * display-only switch (null [onCheckedChange]) so the thumb swells while the row is pressed.
+ */
 @Composable
 fun ExpressiveSwitch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    interactionSource: InteractionSource? = null,
 ) {
     val haptics = rememberMetrolistHaptics()
-    val glass = liquidGlassBackdropReady()
-    val c = MaterialTheme.colorScheme
-    LiquidGlassSurface(radius = 16.dp, modifier = modifier) {
-        Switch(
-            checked = checked,
-            onCheckedChange =
-                onCheckedChange?.let { onChange ->
-                    { value ->
-                        haptics.toggle(value)
-                        onChange(value)
-                    }
-                },
-            enabled = enabled,
-            colors =
-                if (glass) {
-                    SwitchDefaults.colors(
-                        checkedThumbColor = c.primary,
-                        checkedTrackColor = c.primary.copy(alpha = 0.28f),
-                        checkedBorderColor = c.outline.copy(alpha = 0.5f),
-                        checkedIconColor = c.onPrimary,
-                        uncheckedThumbColor = c.onSurfaceVariant,
-                        uncheckedTrackColor = c.surfaceVariant.copy(alpha = 0.28f),
-                        uncheckedBorderColor = c.outline.copy(alpha = 0.5f),
-                        uncheckedIconColor = c.surface,
-                    )
-                } else {
-                    SwitchDefaults.colors()
-                },
-            thumbContent = {
-                if (checked) {
-                    Icon(
-                        imageVector = MetrolistIcons.Filled.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                    )
-                } else {
-                    Icon(
-                        imageVector = MetrolistIcons.Filled.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(SwitchDefaults.IconSize),
-                    )
+    LiquidToggle(
+        checked = checked,
+        onCheckedChange =
+            onCheckedChange?.let { onChange ->
+                { value ->
+                    haptics.toggle(value)
+                    onChange(value)
                 }
             },
-        )
-    }
+        modifier = modifier,
+        enabled = enabled,
+        interactionSource = interactionSource,
+    )
 }

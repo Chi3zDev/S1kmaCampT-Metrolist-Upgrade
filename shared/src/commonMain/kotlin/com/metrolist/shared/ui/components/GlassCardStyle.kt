@@ -54,7 +54,15 @@ fun glassEdgeColors(
 fun glassEdgeBrush(clear: Boolean = false): Brush {
     val colors = MaterialTheme.colorScheme
     val (highlight, edge) = glassEdgeColors(colors.surface, colors.onSurface, colors.outlineVariant, clear)
-    return remember(highlight, edge) { Brush.verticalGradient(listOf(highlight, edge)) }
+    // Light catches the top left and bottom right corners of the glass and fades along the sides, like the rim of a lens.
+    return remember(highlight, edge) {
+        Brush.linearGradient(
+            0f to highlight,
+            0.3f to edge,
+            0.7f to edge,
+            1f to highlight.copy(alpha = highlight.alpha * 0.8f),
+        )
+    }
 }
 
 internal fun glassListMaterialEnabled(
@@ -71,11 +79,11 @@ fun glassCardColor(fallback: Color): Color {
     if (!glassListMaterialEnabled(settings.liquidGlassTheme, settings.glassNavigation, settings.glassCards)) return fallback
     val multiplier =
         when (settings.glassStyle) {
-            "FROSTED" -> 0.9f
-            "CLEAR" -> 0.45f
-            else -> 0.7f
+            "FROSTED" -> 0.85f
+            "CLEAR" -> 0.4f
+            else -> 0.62f
         }
-    return MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (settings.glassTintStrength / 100f * multiplier).coerceIn(0.22f, 0.9f))
+    return MaterialTheme.colorScheme.surfaceContainer.copy(alpha = (settings.glassTintStrength / 100f * multiplier).coerceIn(0.2f, 0.9f))
 }
 
 @Composable

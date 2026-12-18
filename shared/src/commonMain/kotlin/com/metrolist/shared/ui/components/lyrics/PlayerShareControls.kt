@@ -48,6 +48,8 @@ import com.metrolist.shared.generated.resources.share_card_hint
 import com.metrolist.shared.generated.resources.share_card_horizontal
 import com.metrolist.shared.generated.resources.share_card_rotation
 import com.metrolist.shared.generated.resources.share_card_size
+import com.metrolist.shared.generated.resources.share_card_tilt_x
+import com.metrolist.shared.generated.resources.share_card_tilt_y
 import com.metrolist.shared.generated.resources.share_card_vertical
 import com.metrolist.shared.generated.resources.share_color_brightness
 import com.metrolist.shared.generated.resources.share_color_hue
@@ -89,6 +91,20 @@ internal fun PosterCardControls(
             enabled = enabled,
         ) { onChange(transform.copy(rotation = it)) }
         LabeledSlider(
+            label = stringResource(Res.string.share_card_tilt_x),
+            value = transform.tiltX,
+            range = -MAX_CARD_TILT..MAX_CARD_TILT,
+            valueText = "${transform.tiltX.roundToInt()}°",
+            enabled = enabled,
+        ) { onChange(transform.copy(tiltX = it)) }
+        LabeledSlider(
+            label = stringResource(Res.string.share_card_tilt_y),
+            value = transform.tiltY,
+            range = -MAX_CARD_TILT..MAX_CARD_TILT,
+            valueText = "${transform.tiltY.roundToInt()}°",
+            enabled = enabled,
+        ) { onChange(transform.copy(tiltY = it)) }
+        LabeledSlider(
             label = stringResource(Res.string.share_card_size),
             value = transform.scale,
             range = MIN_CARD_SCALE..MAX_CARD_SCALE,
@@ -118,6 +134,7 @@ internal fun PosterCardControls(
 internal const val MIN_CARD_SCALE = 0.5f
 internal const val MAX_CARD_SCALE = 1.6f
 internal const val MAX_CARD_OFFSET = 0.6f
+internal const val MAX_CARD_TILT = 60f
 
 @Composable
 private fun LabeledSlider(

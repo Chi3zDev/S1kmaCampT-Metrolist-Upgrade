@@ -135,14 +135,19 @@ internal data class PosterGradient(
     val angle: Float = 35f,
 )
 
-/** [offsetX] and [offsetY] move the card by that fraction of the canvas, [rotation] is in degrees and [scale] is 1 for the natural size. */
+/**
+ * [offsetX] and [offsetY] move the card by that fraction of the canvas, [rotation] is in degrees and [scale] is 1 for the
+ * natural size. [tiltX] leans the card around its vertical axis and [tiltY] around its horizontal axis, both in degrees.
+ */
 internal data class PosterCardTransform(
     val offsetX: Float = 0f,
     val offsetY: Float = 0f,
     val rotation: Float = 0f,
     val scale: Float = 1f,
+    val tiltX: Float = 0f,
+    val tiltY: Float = 0f,
 ) {
-    val isIdentity: Boolean get() = offsetX == 0f && offsetY == 0f && rotation == 0f && scale == 1f
+    val isIdentity: Boolean get() = offsetX == 0f && offsetY == 0f && rotation == 0f && scale == 1f && tiltX == 0f && tiltY == 0f
 }
 
 internal fun DrawScope.drawCover(

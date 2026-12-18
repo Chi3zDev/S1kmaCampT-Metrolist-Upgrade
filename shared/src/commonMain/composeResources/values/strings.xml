@@ -5867,4 +5867,6 @@
     <string name="help_lyrics_settings_body">Open Lyrics to choose which providers are used and in what order, to translate lyrics with AI, and to show them in Latin letters.</string>
     <string name="help_tips_title">Tips</string>
     <string name="help_tips_body">If the app feels slow, turn off glass areas or switch on Lightweight mode.\nThe player background and button colors are in Player style.\nChanged too much? Each setting can be set back in the same place, and the app background and font have their own reset button.</string>
+    <string name="share_card_tilt_x">Tilt left-right</string>
+    <string name="share_card_tilt_y">Tilt up-down</string>
 </resources>

@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -235,7 +236,7 @@ private fun wideLayout(
 
 /**
  * The backdrop of the card, one look for each background choice: glass is the cover blurred and dimmed so the clear card
- * stands out, blur is the cover blurred under a vignette for the frosted card, solid is a neutral grey and gradient is the
+ * stands out, blur is the cover blurred under a vignette for the smoked card, solid is a neutral grey and gradient is the
  * user's pattern or the cover's own colours.
  */
 internal fun DrawScope.drawMediaCardBackdrop(
@@ -396,11 +397,14 @@ internal fun DrawScope.drawMediaCard(
     val darkText = ink.luminance() < 0.5f
     val card = layout.card
 
-    val radius = if (style.background == LyricsImageBackground.BLUR || style.background == LyricsImageBackground.GRADIENT) layout.radius else layout.radius * 1.5f
+    // Every background shares the one large corner radius of the solid and glass cards.
+    val radius = layout.radius * 1.5f
     val cardPath = Path().apply { addRoundRect(RoundRect(card.left * scale, card.top * scale, card.right * scale, card.bottom * scale, CornerRadius(radius * scale))) }
     when (style.background) {
         LyricsImageBackground.SOLID -> drawDarkCard(card, cardPath, scale)
         LyricsImageBackground.GLASS -> drawClearGlassCard(card, cardPath, scale, backdrop, style.backgroundColor)
+        // Light text needs the dark smoked card; dark text keeps the white frosted card so it stays readable.
+        LyricsImageBackground.BLUR -> if (darkText) drawFrostedCard(layout, cardPath, scale, true) else drawSmokedGlassCard(card, cardPath, scale, backdrop, style.backgroundColor)
         else -> drawFrostedCard(layout, cardPath, scale, darkText)
     }
 
@@ -495,9 +499,12 @@ private fun DrawScope.drawDarkCard(
     )
 }
 
+/** The cover colours seen through frosted glass: a little less saturated than the backdrop around the card. */
+private val FrostedGlassFilter: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.75f) })
+
 /**
- * The glass look: no body of its own, only the lit-up backdrop seen through it, a white veil and a bright thin rim that is
- * strongest at the top left and bottom right corners.
+ * The glass look of the iOS now-playing card: the blurred backdrop seen through an even frosted veil, a soft light that
+ * gathers along the inside of the edge and a thin bright rim that is strongest at the top left and bottom right corners.
  */
 private fun DrawScope.drawClearGlassCard(
     card: Rect,
@@ -508,17 +515,20 @@ private fun DrawScope.drawClearGlassCard(
 ) {
     clipPath(cardPath) {
         if (backdrop != null) {
-            drawImage(backdrop, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
+            drawImage(backdrop, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = FrostedGlassFilter)
         } else {
             drawRect(fallback.copy(alpha = 0.7f))
         }
         drawRect(
             Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.07f), Color.White.copy(alpha = 0.14f)),
+                listOf(Color.White.copy(alpha = 0.3f), Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.27f)),
                 startY = card.top * scale,
                 endY = card.bottom * scale,
             ),
         )
+        // The strokes are centred on the edge, so only their inner halves show inside the clip.
+        drawPath(cardPath, Color.White.copy(alpha = 0.07f), style = Stroke(44f * scale))
+        drawPath(cardPath, Color.White.copy(alpha = 0.1f), style = Stroke(16f * scale))
     }
     val topLeft = Offset(card.left * scale, card.top * scale)
     val bottomRight = Offset(card.right * scale, card.bottom * scale)
@@ -527,13 +537,49 @@ private fun DrawScope.drawClearGlassCard(
         cardPath,
         Brush.linearGradient(
             0f to Color.White.copy(alpha = 0.95f),
-            0.35f to Color.White.copy(alpha = 0.3f),
-            0.65f to Color.White.copy(alpha = 0.3f),
+            0.35f to Color.White.copy(alpha = 0.45f),
+            0.65f to Color.White.copy(alpha = 0.45f),
             1f to Color.White.copy(alpha = 0.9f),
             start = topLeft,
             end = bottomRight,
         ),
         style = Stroke(1.9f * scale),
+    )
+}
+
+/**
+ * The blur look of the iOS control-centre card: the blurred cover seen through smoked glass, darker towards the edge, with
+ * a faint light on top and a hairline rim.
+ */
+private fun DrawScope.drawSmokedGlassCard(
+    card: Rect,
+    cardPath: Path,
+    scale: Float,
+    backdrop: ImageBitmap?,
+    fallback: Color,
+) {
+    clipPath(cardPath) {
+        if (backdrop != null) {
+            drawImage(backdrop, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = ArtworkBackdropFilter)
+        } else {
+            drawRect(fallback)
+        }
+        drawRect(Color.Black.copy(alpha = 0.34f))
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
+                startY = card.top * scale,
+                endY = (card.top + card.height * 0.45f) * scale,
+            ),
+        )
+        // Only the inner halves of these edge strokes show inside the clip.
+        drawPath(cardPath, Color.Black.copy(alpha = 0.18f), style = Stroke(40f * scale))
+        drawPath(cardPath, Color.Black.copy(alpha = 0.3f), style = Stroke(18f * scale))
+    }
+    drawPath(
+        cardPath,
+        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.06f)), startY = card.top * scale, endY = card.bottom * scale),
+        style = Stroke(1.2f * scale),
     )
 }
 

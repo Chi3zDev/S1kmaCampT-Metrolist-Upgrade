@@ -2785,4 +2785,6 @@
     <string name="help_lyrics_settings_body">Buka Lirik untuk memilih penyedia yang dipakai dan urutannya, menerjemahkan lirik dengan AI, dan menampilkannya dalam huruf Latin.</string>
     <string name="help_tips_title">Tips</string>
     <string name="help_tips_body">Jika aplikasi terasa lambat, matikan area kaca atau aktifkan Mode ringan.\nLatar pemutar dan warna tombol ada di Gaya pemutar.\nTerlalu banyak berubah? Setiap pengaturan bisa dikembalikan di tempat yang sama, dan latar aplikasi serta font punya tombol atur ulang sendiri.</string>
+    <string name="share_card_tilt_x">Miring kiri-kanan</string>
+    <string name="share_card_tilt_y">Miring atas-bawah</string>
 </resources>

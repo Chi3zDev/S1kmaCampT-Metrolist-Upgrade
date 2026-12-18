@@ -355,7 +355,6 @@ class Settings(
     fun applyFreshAndroidAppearanceDefaults(isFreshInstall: Boolean) {
         if (!isFreshInstall) return
         applyFreshAndroidFontDefault(true)
-        if (!settings.hasKey(AppIconKey)) appIcon = "METROMALLOW"
         if (!settings.hasKey("themePaletteStyle")) themePaletteStyle = ThemePaletteStyle.CONTENT
         if (!settings.hasKey("playerType")) playerType = PlayerType.VINTAGE
         if (!settings.hasKey("playerThumbnailStyle")) playerThumbnailStyle = PlayerThumbnailStyle.FULLSCREEN
@@ -469,7 +468,7 @@ class Settings(
     var playerWaveEnabled by preference(true)
     var lyricsGlowEnabled by preference(false)
     var lyricsGlowIntensity by preference(50f)
-    var glassNavbarLabels by preference(false)
+    var glassNavbarLabels by preference(true)
     var glassNavbarMotion by preference("FULL")
     var glassPlayerBelow by preference(false)
     var streakRecoveryJson by preference("")
