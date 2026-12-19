@@ -35,11 +35,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -48,8 +51,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,6 +82,7 @@ import com.metrolist.shared.ui.components.glassEdgeBrush
 import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.haptics.HapticEvent
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
+import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
 import kotlinx.coroutines.CancellationException
@@ -390,7 +396,7 @@ fun StreakScreen(onBack: () -> Unit) {
                 }
             }
             item {
-                StreakPanel {
+                StreakHeroCard(glowColor = flameColor, extinguished = extinguished, animate = screenActive && streakMotionEnabled()) {
                     Column(
                         Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -413,7 +419,21 @@ fun StreakScreen(onBack: () -> Unit) {
                             counted = streak.todayCounted,
                         )
                         StreakTodayBadge(streak.todayCounted, flameColor, motionEnabled)
-                        StreakCount(streak.current, screenActive && streakMotionEnabled(), MaterialTheme.typography.displayMedium)
+                        StreakCount(
+                            streak.current,
+                            screenActive && streakMotionEnabled(),
+                            MaterialTheme.typography.displayLarge.copy(
+                                fontSize = 96.sp,
+                                lineHeight = 100.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color.White,
+                            ),
+                        )
+                        Text(
+                            stringResource(Res.string.streak_days).uppercase(locale),
+                            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 2.sp),
+                            color = Color.White.copy(alpha = 0.7f),
+                        )
                         LiquidGlassTextButton(onClick = { showLevels = true }) {
                             Text(stringResource(shownLevel.title), color = flameColor, style = MaterialTheme.typography.titleLarge)
                         }
@@ -435,7 +455,12 @@ fun StreakScreen(onBack: () -> Unit) {
                                 textAlign = TextAlign.Center,
                             )
                         }
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = flameColor)
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = flameColor,
+                            trackColor = Color.White.copy(alpha = 0.14f),
+                        )
                         if (next !=
                             null
                         ) {
@@ -461,7 +486,7 @@ fun StreakScreen(onBack: () -> Unit) {
                                     day.dayOfWeek.getDisplayName(TextStyle.NARROW_STANDALONE, locale),
                                     style = MaterialTheme.typography.labelSmall,
                                 )
-                                StaggeredDayDot(day, today, listened, restored, offset, screenActive && streakMotionEnabled())
+                                WeekDayCheck(day, today, listened, restored, flameColor, offset, screenActive && streakMotionEnabled())
                             }
                         }
                     }
@@ -896,18 +921,7 @@ internal fun DayDot(
             day in restored -> c.onTertiary
             else -> c.onSurfaceVariant
         }
-    val status =
-        stringResource(
-            when {
-                day in listened -> Res.string.streak_day_listened
-                day in restored -> Res.string.streak_day_restored
-                else -> Res.string.streak_day_empty
-            },
-        )
-    val locale = LocalConfiguration.current.locales[0]
-    val date = remember(day, locale) { day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)) }
-    val todayLabel = if (day == today) stringResource(Res.string.streak_day_today) else null
-    val description = listOfNotNull(date, status, todayLabel).joinToString(", ")
+    val description = dayDescription(day, today, listened, restored)
     Box(
         Modifier
             .size(36.dp)
@@ -1003,4 +1017,163 @@ internal fun StaggeredDayDot(
         label = "streakDay",
     )
     Box(Modifier.graphicsLayer { this.alpha = alpha }) { DayDot(day, today, listened, restored) }
+}
+
+@Composable
+private fun dayDescription(
+    day: LocalDate,
+    today: LocalDate,
+    listened: Set<LocalDate>,
+    restored: Set<LocalDate>,
+): String {
+    val status =
+        stringResource(
+            when {
+                day in listened -> Res.string.streak_day_listened
+                day in restored -> Res.string.streak_day_restored
+                else -> Res.string.streak_day_empty
+            },
+        )
+    val locale = LocalConfiguration.current.locales[0]
+    val date = remember(day, locale) { day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)) }
+    val todayLabel = if (day == today) stringResource(Res.string.streak_day_today) else null
+    return listOfNotNull(date, status, todayLabel).joinToString(", ")
+}
+
+/** Dark card with a flame-colored glow and rising embers behind the streak count. */
+@Composable
+private fun StreakHeroCard(
+    glowColor: Color,
+    extinguished: Boolean,
+    animate: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val base = Color(0xFF120A0C)
+    val glow = if (extinguished) Color(0xFF8A8A92) else glowColor
+    val shape = RoundedCornerShape(28.dp)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(glow.copy(alpha = 0.28f).compositeOver(base), base)))
+            .border(1.dp, glow.copy(alpha = 0.28f), shape),
+    ) {
+        StreakEmbers(glow, animate, Modifier.matchParentSize())
+        CompositionLocalProvider(LocalContentColor provides Color.White.copy(alpha = 0.92f)) {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                content = content,
+            )
+        }
+    }
+}
+
+private class Ember(
+    val x: Float,
+    val loops: Int,
+    val offset: Float,
+    val radius: Float,
+    val sway: Float,
+)
+
+@Composable
+private fun StreakEmbers(
+    color: Color,
+    animate: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val phase =
+        if (animate) {
+            rememberInfiniteTransition(label = "streakEmbers")
+                .animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "streakEmbersPhase")
+        } else {
+            null
+        }
+    val embers =
+        remember {
+            List(22) { i ->
+                Ember(
+                    x = ((i * 37) % 100) / 100f,
+                    loops = 1 + i % 2,
+                    offset = ((i * 29) % 100) / 100f,
+                    radius = 1.2f + ((i * 17) % 25) / 10f,
+                    sway = 4f + (i * 7) % 12,
+                )
+            }
+        }
+    Canvas(modifier) {
+        // Reading the animated phase here keeps the particles in the draw phase, with no recomposition.
+        val glowCenter = Offset(size.width / 2f, 150.dp.toPx())
+        val glowRadius = size.width * 0.75f
+        drawCircle(
+            Brush.radialGradient(listOf(color.copy(alpha = 0.42f), Color.Transparent), glowCenter, glowRadius),
+            glowRadius,
+            glowCenter,
+        )
+        val time = phase?.value ?: 0f
+        embers.forEach { ember ->
+            val progress = (time * ember.loops + ember.offset) % 1f
+            val x = size.width * ember.x + sin(progress * 2f * PI.toFloat() * 2f) * ember.sway.dp.toPx()
+            val y = size.height * (1f - progress)
+            drawCircle(color.copy(alpha = sin(progress * PI.toFloat()) * 0.75f), ember.radius.dp.toPx(), Offset(x, y))
+        }
+    }
+}
+
+/** One day of the week: a filled circle with a check when listened, a ring for today, a dim disc otherwise. */
+@Composable
+private fun WeekDayCheck(
+    day: LocalDate,
+    today: LocalDate,
+    listened: Set<LocalDate>,
+    restored: Set<LocalDate>,
+    flameColor: Color,
+    index: Int,
+    animate: Boolean,
+) {
+    var shown by remember(day) { mutableStateOf(!animate) }
+    LaunchedEffect(day, animate) {
+        if (animate) {
+            shown = false
+            delay(index * PolishMotion.staggerMillis)
+        }
+        shown = true
+    }
+    val appear by animateFloatAsState(
+        if (!animate || shown) 1f else 0f,
+        tween(if (animate) PolishMotion.durationMillis else 0),
+        label = "streakWeekDay",
+    )
+    val colors = MaterialTheme.colorScheme
+    val done = day in listened || day in restored
+    val fill =
+        when {
+            day in listened -> flameColor
+            day in restored -> colors.tertiary
+            else -> colors.onSurface.copy(alpha = 0.08f)
+        }
+    val description = dayDescription(day, today, listened, restored)
+    Box(
+        Modifier
+            .size(38.dp)
+            .graphicsLayer {
+                alpha = appear
+                val scale = 0.7f + 0.3f * appear
+                scaleX = scale
+                scaleY = scale
+            }.clearAndSetSemantics { contentDescription = description }
+            .background(fill, CircleShape)
+            .then(if (day == today && !done) Modifier.border(2.dp, flameColor, CircleShape) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (done) {
+            Icon(
+                MetrolistIcons.Filled.Check,
+                contentDescription = null,
+                tint = if (fill.luminance() > 0.6f) Color.Black else Color.White,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
 }

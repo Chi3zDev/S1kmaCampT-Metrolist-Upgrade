@@ -2796,4 +2796,15 @@
     <string name="help_quick_body">Tombol not di Beranda mengenali lagu yang sedang terdengar di sekitarmu.\nTombol Acak di bawahnya memutar campuran acak dari lagu di Beranda.\nKartu Streak menghitung berapa hari berturut-turut kamu mendengarkan. Ketuk untuk melihat streak terpanjang dan level api.</string>
     <string name="help_backup_title">Cadangkan data kamu</string>
     <string name="help_backup_body">Cadangkan dan impor mengekspor pengaturan, koleksi, playlist, suka, dan riwayat ke file zip, lalu memulihkannya di ponsel ini atau ponsel lain.\nCadangan otomatis dapat menyimpan salinan harian, mingguan, atau bulanan.\nCadangan berisi data sensitif seperti sesi akun, jadi simpan filenya dengan aman.</string>
+    <string name="recap_story_title">Recap %1$s</string>
+    <string name="recap_minutes_hours">Setara sekitar %1$d jam musik</string>
+    <string name="recap_minutes_days">Setara sekitar %1$d hari penuh musik</string>
+    <string name="recap_top_playlist">Playlist teratas kamu</string>
+    <string name="recap_playlist_plays">%1$d putaran dari playlist ini</string>
+    <string name="recap_daypart_morning">Pendengar pagi</string>
+    <string name="recap_daypart_afternoon">Pendengar siang</string>
+    <string name="recap_daypart_evening">Pendengar sore</string>
+    <string name="recap_daypart_night">Si burung hantu malam</string>
+    <string name="recap_ready_title">Recap kamu sudah siap</string>
+    <string name="recap_ready_action">Ketuk untuk menonton</string>
 </resources>

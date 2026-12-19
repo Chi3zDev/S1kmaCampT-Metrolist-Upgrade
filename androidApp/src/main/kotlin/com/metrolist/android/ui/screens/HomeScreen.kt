@@ -75,7 +75,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalStartupPresentation
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.recap.RecapEntry
+import com.metrolist.android.recap.RecapReadyCard
+import com.metrolist.android.recap.rememberPendingAutoRecap
 import com.metrolist.android.streak.StreakCard
 import com.metrolist.android.streak.rememberListeningStreak
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -149,7 +150,7 @@ fun HomeScreen(
     onNavigateToHomeSection: (HomeShelf) -> Unit = {},
     onNavigateToLibrary: (LibraryFilterType?) -> Unit = {},
     onNavigateToStreak: () -> Unit = {},
-    onNavigateToRecap: () -> Unit = {},
+    onNavigateToRecap: (String, String) -> Unit = { _, _ -> },
     onNavigateToHelp: () -> Unit = {},
     onNavigateToExperimentalVideo: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
@@ -170,6 +171,7 @@ fun HomeScreen(
     val isPlaying = playerConnection?.isPlaying?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
     val database: MusicDatabase = koinInject()
     val streak = rememberListeningStreak(database)
+    val pendingRecap = rememberPendingAutoRecap(database)
     val scope = rememberCoroutineScope()
     val networkState by PlaybackNetworkStateStore.state.collectAsStateWithLifecycle()
     val cachedSongIds by remember(database) {
@@ -339,8 +341,15 @@ fun HomeScreen(
                 item(key = "listening_streak") {
                     StreakCard(streak, onNavigateToStreak, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }
-                item(key = "recap_entry") {
-                    RecapEntry(onNavigateToRecap, Modifier.padding(horizontal = 16.dp))
+                pendingRecap?.let { recap ->
+                    item(key = "recap_ready") {
+                        RecapReadyCard(
+                            recap = recap,
+                            onClick = { onNavigateToRecap(recap.kind.name, recap.key) },
+                            animate = floatingActionsMotionAllowed(rootActive, Settings.shared.glassLightMode, LocalPlayerEffectsAllowed.current),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
                 }
                 item(key = "experimental_video") {
                     VideoEntry(onNavigateToExperimentalVideo, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

@@ -5878,4 +5878,15 @@
     <string name="help_quick_body">The note button on Home recognizes the song that is playing around you.\nThe Shuffle button below it starts a random mix of the songs on Home.\nThe Streak card counts the days in a row that you listen. Tap it to see your longest streak and flame levels.</string>
     <string name="help_backup_title">Back up your data</string>
     <string name="help_backup_body">Backup &amp; import exports your settings, library, playlists, likes and history to a zip file, and restores it on this or another phone.\nAutomatic backup can save a copy daily, weekly or monthly.\nA backup contains sensitive data such as account sessions, so keep the file private.</string>
+    <string name="recap_story_title">%1$s recap</string>
+    <string name="recap_minutes_hours">That\'s about %1$d hours of music</string>
+    <string name="recap_minutes_days">That\'s about %1$d full days of music</string>
+    <string name="recap_top_playlist">Your top playlist</string>
+    <string name="recap_playlist_plays">%1$d plays from this playlist</string>
+    <string name="recap_daypart_morning">Morning listener</string>
+    <string name="recap_daypart_afternoon">Afternoon listener</string>
+    <string name="recap_daypart_evening">Evening listener</string>
+    <string name="recap_daypart_night">Night owl</string>
+    <string name="recap_ready_title">Your recap is ready</string>
+    <string name="recap_ready_action">Tap to watch</string>
 </resources>

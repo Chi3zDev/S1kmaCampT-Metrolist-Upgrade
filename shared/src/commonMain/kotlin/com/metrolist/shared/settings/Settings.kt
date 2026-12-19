@@ -475,6 +475,8 @@ class Settings(
     var streakLevelBackgroundEnabled by preference(false)
     var streakReminderEnabled by preference(false)
     var homeHelpBubbleDismissed by preference(false)
+    var recapSeenYear by preference(0)
+    var recapSeenMonth by preference("")
     var streakReminderMinuteOfDay by preference(1200)
     var streakReminderLastDate by preference("")
     var streakCelebrationEnabled by preference(true)
