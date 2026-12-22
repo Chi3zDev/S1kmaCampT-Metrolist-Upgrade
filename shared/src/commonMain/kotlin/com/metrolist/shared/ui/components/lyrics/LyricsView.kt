@@ -1722,6 +1722,7 @@ fun LyricsView(
                     pendingSeekLineIndex = null
                     isAutoScrollEnabled = true
                 },
+                sampleBackdrop = false,
             ) {
                 Icon(
                     imageVector = MetrolistIcons.Default.Sync,

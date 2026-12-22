@@ -149,6 +149,8 @@ fun ModalBottomSheet(
     val visible = requestedVisible && sheetState.anchorsState.targetValue != SheetValue.Hidden
     val scrimAlpha by animateFloatAsState(if (visible) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
     val sheetBackdrop = LocalThemeGlassBackdrop.current.takeIf { Settings.shared.liquidGlassTheme }
+    // A glass sheet needs the page visible behind it; a full-strength scrim turns it into a flat dark panel.
+    val sheetScrim = if (sheetBackdrop != null) scrimColor.copy(alpha = scrimColor.alpha * 0.45f) else scrimColor
     val sheetTint = if (sheetBackdrop != null) glassCardColor(containerColor) else containerColor
     val containers = LocalNavigationContainerState.current
     remember { containers?.takePopupSource() }
@@ -158,7 +160,7 @@ fun ModalBottomSheet(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(scrimColor.copy(alpha = scrimColor.alpha * scrimAlpha))
+                        .background(sheetScrim.copy(alpha = sheetScrim.alpha * scrimAlpha))
                         .semantics { contentDescription = dismissLabel }
                         .then(
                             if (properties.shouldDismissOnClickOutside) {

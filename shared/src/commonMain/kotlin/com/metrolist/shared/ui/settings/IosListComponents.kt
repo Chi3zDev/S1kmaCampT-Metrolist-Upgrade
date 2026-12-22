@@ -2,6 +2,7 @@ package com.metrolist.shared.ui.settings
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -41,6 +43,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.metrolist.shared.ui.components.LiquidGlassSurface
+import com.metrolist.shared.ui.components.glassCardBorder
+import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import kotlin.math.absoluteValue
 
@@ -66,7 +71,14 @@ fun IosListGroup(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)), content = content)
+    val shape = RoundedCornerShape(14.dp)
+    val border = glassCardBorder()
+    LiquidGlassSurface(
+        radius = 14.dp,
+        modifier = modifier.fillMaxWidth().clip(shape).then(if (border != null) Modifier.border(border, shape) else Modifier),
+    ) {
+        Column(Modifier.fillMaxWidth(), content = content)
+    }
 }
 
 /** One grouped-list row: colored icon badge, title, optional detail text and a chevron. */
@@ -82,7 +94,8 @@ fun IosListRow(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val rowColor = if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
+    val restColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer)
+    val rowColor = if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = restColor.alpha) else restColor
     val containerColor by animateColorAsState(rowColor, label = "iosListRow")
     Column(modifier.fillMaxWidth().background(containerColor)) {
         Row(
@@ -153,6 +166,7 @@ fun IosSettingsTopBar(
     containerColor: Color,
     modifier: Modifier = Modifier,
     backModifier: Modifier = Modifier,
+    showBack: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     Box(
@@ -163,16 +177,18 @@ fun IosSettingsTopBar(
             .height(64.dp)
             .padding(horizontal = 12.dp),
     ) {
-        Box(
-            backModifier
-                .align(Alignment.CenterStart)
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(MetrolistIcons.Filled.ChevronLeft, contentDescription = backDescription, modifier = Modifier.size(28.dp))
+        if (showBack) {
+            Box(
+                backModifier
+                    .align(Alignment.CenterStart)
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                    .clickable(onClick = onBack),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(MetrolistIcons.Filled.ChevronLeft, contentDescription = backDescription, modifier = Modifier.size(28.dp))
+            }
         }
         Text(
             title,
@@ -184,5 +200,17 @@ fun IosSettingsTopBar(
             modifier = Modifier.align(Alignment.Center).padding(horizontal = 56.dp),
         )
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
+}
+
+/** The small up and down chevrons iOS shows after the value of a picker row. */
+@Composable
+fun IosPickerChevrons(
+    tint: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(MetrolistIcons.Outlined.KeyboardArrowUp, null, tint = tint, modifier = Modifier.size(16.dp))
+        Icon(MetrolistIcons.Outlined.KeyboardArrowDown, null, tint = tint, modifier = Modifier.size(16.dp).offset(y = (-6).dp))
     }
 }

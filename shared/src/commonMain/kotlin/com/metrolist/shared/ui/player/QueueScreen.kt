@@ -969,7 +969,7 @@ private fun QueueBottomToolbar(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LiquidGlassSurface(radius = 36.dp, modifier = Modifier.width(176.dp).height(72.dp), enabled = glass) {
+        LiquidGlassSurface(radius = 36.dp, modifier = Modifier.width(176.dp).height(72.dp), enabled = false) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(36.dp),
@@ -1120,10 +1120,11 @@ private fun PlaylistHeader(
     modifier: Modifier = Modifier,
 ) {
     val glass = Settings.shared.liquidGlassTheme && LocalThemeGlassBackdrop.current != null
+    // The queue sits on the player's own background. Sampling the page behind the player would show its content through every row.
     LiquidGlassSurface(
         radius = 20.dp,
         modifier = modifier.padding(horizontal = queueHorizontalInset).fillMaxWidth(),
-        enabled = glass,
+        enabled = false,
     ) {
         Surface(
             color = if (glass) glassCardColor(MaterialTheme.colorScheme.surfaceContainer) else MaterialTheme.colorScheme.surfaceContainer,
@@ -1235,6 +1236,7 @@ private fun PlaylistHeader(
                             checked = isUnlocked,
                             onCheckedChange = onUnlockedChange,
                             modifier = Modifier.size(48.dp),
+                            sampleBackdrop = false,
                         ) {
                             Icon(
                                 imageVector = if (isUnlocked) MetrolistIcons.Rounded.LockOpen else MetrolistIcons.Rounded.Lock,
@@ -1456,7 +1458,8 @@ private fun TrackItem(
     val secondaryContentColor = colors.subtitle
     val durationText = remember(track.duration, isActive, currentDuration) { track.durationText(isActive, currentDuration) }
 
-    LiquidGlassSurface(radius = 12.dp, modifier = modifier, enabled = glass) {
+    // The queue sits on the player's own background. Sampling the page behind the player would show its content through every row.
+    LiquidGlassSurface(radius = 12.dp, modifier = modifier, enabled = false) {
         Surface(
             color = if (isHovered || isPressed) contentColor.copy(alpha = 0.08f).compositeOver(backgroundColor) else backgroundColor,
             contentColor = contentColor,
@@ -1611,6 +1614,7 @@ private fun TrackItem(
                             onEvent(QueueEvent.OpenTrackMenu(track.entryKey, contextMenu.offset))
                         },
                         modifier = Modifier.size(40.dp).navigationPopupSource(),
+                        sampleBackdrop = false,
                     ) {
                         Icon(
                             imageVector = MetrolistIcons.Rounded.MoreVert,

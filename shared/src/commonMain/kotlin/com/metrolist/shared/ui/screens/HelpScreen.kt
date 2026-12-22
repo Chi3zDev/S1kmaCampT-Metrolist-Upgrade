@@ -9,6 +9,7 @@ package com.metrolist.shared.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,16 +21,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +38,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
@@ -97,9 +93,13 @@ import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.settings
 import com.metrolist.shared.generated.resources.share_lyrics
 import com.metrolist.shared.ui.components.appPageBackground
-import com.metrolist.shared.ui.components.glassCardBorder
 import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import com.metrolist.shared.ui.settings.IosGroupRadius
+import com.metrolist.shared.ui.settings.IosInsetDivider
+import com.metrolist.shared.ui.settings.IosSettingsTopBar
+import com.metrolist.shared.ui.settings.iosBadgeColor
+import com.metrolist.shared.ui.settings.settingsPageBackgroundColor
 import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -198,19 +198,18 @@ fun HelpScreen(
     onNavigateBack: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(setOf(0)) }
+    val pageColor = MaterialTheme.colorScheme.settingsPageBackgroundColor()
     Scaffold(
         modifier = modifier,
-        containerColor = if (onNavigateBack == null) Color.Transparent else appPageBackground(MaterialTheme.colorScheme.surface),
+        containerColor = if (onNavigateBack == null) Color.Transparent else appPageBackground(pageColor),
         contentWindowInsets = WindowInsets(0),
         topBar = {
             if (onNavigateBack != null) {
-                TopAppBar(
-                    title = { Text(stringResource(Res.string.help_title)) },
-                    navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
-                        }
-                    },
+                IosSettingsTopBar(
+                    title = stringResource(Res.string.help_title),
+                    onBack = onNavigateBack,
+                    backDescription = stringResource(Res.string.back),
+                    containerColor = pageColor,
                 )
             }
         },
@@ -223,69 +222,77 @@ fun HelpScreen(
                     .verticalScrollWithDrag(rememberScrollState())
                     .padding(contentPadding)
                     .padding(bottom = bottomInset),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 stringResource(Res.string.help_intro),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
-            HelpTopics.forEachIndexed { index, topic ->
-                HelpTopicCard(
-                    topic = topic,
-                    expanded = index in expanded,
-                    onToggle = { expanded = if (index in expanded) expanded - index else expanded + index },
-                )
+            val rowColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(IosGroupRadius))
+                    .background(rowColor),
+            ) {
+                HelpTopics.forEachIndexed { index, topic ->
+                    if (index > 0) IosInsetDivider(rowColor, inset = 62.dp)
+                    HelpTopicRow(
+                        topic = topic,
+                        badgeColor = iosBadgeColor(topic.icon.name),
+                        expanded = index in expanded,
+                        onToggle = { expanded = if (index in expanded) expanded - index else expanded + index },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HelpTopicCard(
+private fun HelpTopicRow(
     topic: HelpTopic,
+    badgeColor: Color,
     expanded: Boolean,
     onToggle: () -> Unit,
 ) {
-    Surface(
-        onClick = onToggle,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
-        border = glassCardBorder(),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(topic.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(22.dp))
+    Column(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(
+                Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)).background(badgeColor),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(topic.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+            Text(
+                stringResource(topic.title),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(
+                MetrolistIcons.Outlined.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).rotate(if (expanded) 90f else 0f),
+            )
+        }
+        AnimatedVisibility(expanded) {
+            Column(Modifier.padding(top = 10.dp, start = 46.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (topic.where.isNotEmpty()) {
+                    val path = topic.where.map { stringResource(it) }.joinToString(" › ")
+                    Text(
+                        stringResource(Res.string.help_where, path),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
                 Text(
-                    stringResource(topic.title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
+                    stringResource(topic.body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Icon(
-                    MetrolistIcons.Outlined.KeyboardArrowDown,
-                    contentDescription = null,
-                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
-                )
-            }
-            AnimatedVisibility(expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (topic.where.isNotEmpty()) {
-                        val path = topic.where.map { stringResource(it) }.joinToString(" › ")
-                        Text(
-                            stringResource(Res.string.help_where, path),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    }
-                    Text(stringResource(topic.body), style = MaterialTheme.typography.bodyMedium)
-                }
             }
         }
     }

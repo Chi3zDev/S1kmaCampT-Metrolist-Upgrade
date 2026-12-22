@@ -151,7 +151,6 @@ fun HomeScreen(
     onNavigateToLibrary: (LibraryFilterType?) -> Unit = {},
     onNavigateToStreak: () -> Unit = {},
     onNavigateToRecap: (String, String) -> Unit = { _, _ -> },
-    onNavigateToHelp: () -> Unit = {},
     onNavigateToExperimentalVideo: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
@@ -331,13 +330,6 @@ fun HomeScreen(
                     }.focusGroup()
                     .focusRestorer(),
             header = {
-                item(key = "home_help") {
-                    HomeHelpEntry(
-                        onClick = onNavigateToHelp,
-                        animate = floatingActionsMotionAllowed(rootActive, Settings.shared.glassLightMode, LocalPlayerEffectsAllowed.current),
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                    )
-                }
                 item(key = "listening_streak") {
                     StreakCard(streak, onNavigateToStreak, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }

@@ -2807,4 +2807,8 @@
     <string name="recap_daypart_night">Si burung hantu malam</string>
     <string name="recap_ready_title">Recap kamu sudah siap</string>
     <string name="recap_ready_action">Ketuk untuk menonton</string>
+    <string name="lyrics_panel_style">Kartu lirik</string>
+    <string name="lyrics_panel_none">Otomatis</string>
+    <string name="lyrics_panel_flat">Datar</string>
+    <string name="lyrics_panel_glass">Liquid Glass</string>
 </resources>

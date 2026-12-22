@@ -149,10 +149,13 @@ fun LiquidGlassTonalButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     fillWidth: Boolean = false,
+    sampleBackdrop: Boolean = true,
     content: @Composable RowScope.() -> Unit,
 ) {
     val glass = liquidGlassBackdropReady()
-    LiquidGlassSurface(radius = 24.dp, modifier = modifier, enabled = glass) {
+    // The platform backdrop is a separate view that does not follow a Compose enter/exit animation, so animated callers opt out
+    // and keep the translucent tinted fill and rim only.
+    LiquidGlassSurface(radius = 24.dp, modifier = modifier, enabled = glass && sampleBackdrop) {
         FilledTonalButton(
             onClick = onClick,
             enabled = enabled,
@@ -205,11 +208,12 @@ fun LiquidGlassIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    sampleBackdrop: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val glass = liquidGlassBackdropReady()
     val border = if (glass) glassCardBorder() else null
-    LiquidGlassSurface(radius = 24.dp, modifier = modifier) {
+    LiquidGlassSurface(radius = 24.dp, modifier = modifier, enabled = glass && sampleBackdrop) {
         IconButton(
             onClick = onClick,
             enabled = enabled,
@@ -237,11 +241,12 @@ fun LiquidGlassIconToggleButton(
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    sampleBackdrop: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val glass = liquidGlassBackdropReady()
     val border = if (glass) glassCardBorder() else null
-    LiquidGlassSurface(radius = 24.dp, modifier = modifier, enabled = glass) {
+    LiquidGlassSurface(radius = 24.dp, modifier = modifier, enabled = glass && sampleBackdrop) {
         FilledTonalIconToggleButton(
             checked = checked,
             onCheckedChange = onCheckedChange,
