@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
@@ -119,8 +120,17 @@ private fun TextStyle.withActiveLyricGlow(
 ): TextStyle {
     val strength = currentLyricGlowStrength()
     if (!isActive || strength == 0f) return this
-    val radius = with(LocalDensity.current) { 12.dp.toPx() }
-    return copy(shadow = Shadow(color = color.copy(alpha = color.alpha * strength), offset = Offset.Zero, blurRadius = radius))
+    // A halo tinted toward white reads as light; the plain text color gave a flat colored shadow. The blur grows with intensity.
+    val radius = with(LocalDensity.current) { (10f + 16f * strength).dp.toPx() }
+    val halo = lerp(color.copy(alpha = 1f), Color.White, 0.6f)
+    return copy(
+        shadow =
+            Shadow(
+                color = halo.copy(alpha = (0.45f + 0.5f * strength).coerceAtMost(0.95f) * color.alpha),
+                offset = Offset.Zero,
+                blurRadius = radius,
+            ),
+    )
 }
 
 internal val LYRICS_LINE_HORIZONTAL_PADDING = 12.dp

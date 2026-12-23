@@ -138,7 +138,7 @@ fun SettingsSubScreen(
                     title = title,
                     onBack = onNavigateBack,
                     backDescription = stringResource(Res.string.back),
-                    containerColor = if (glass) glassCardColor(pageColor) else pageColor,
+                    containerColor = pageColor,
                     actions = actions,
                 )
             }

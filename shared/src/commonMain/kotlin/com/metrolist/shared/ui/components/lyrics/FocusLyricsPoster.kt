@@ -104,8 +104,13 @@ internal fun renderFocusLyricsPoster(
                 }
 
                 LyricsImageBackground.GRADIENT -> {
-                    val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
-                    drawRect(Brush.linearGradient(colors))
+                    val custom = style.customGradient
+                    if (custom != null) {
+                        drawPosterGradient(custom)
+                    } else {
+                        val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
+                        drawRect(Brush.linearGradient(colors))
+                    }
                     drawRect(Color.Black.copy(alpha = 0.3f))
                 }
             }

@@ -5889,4 +5889,8 @@
     <string name="recap_daypart_night">Night owl</string>
     <string name="recap_ready_title">Your recap is ready</string>
     <string name="recap_ready_action">Tap to watch</string>
+    <string name="lyrics_panel_style">Lyrics card</string>
+    <string name="lyrics_panel_none">Automatic</string>
+    <string name="lyrics_panel_flat">Flat</string>
+    <string name="lyrics_panel_glass">Liquid Glass</string>
 </resources>

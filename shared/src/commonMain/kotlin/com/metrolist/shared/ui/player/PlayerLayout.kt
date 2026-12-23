@@ -2047,6 +2047,7 @@ internal fun LyricsViewWithPosition(
     val displayedProvider = if (isLocalLyricsProvider(provider)) stringResource(Res.string.local) else provider
     val providedByText = displayedProvider?.let { stringResource(Res.string.lyrics_provided_by, it) }
 
+    val panel = Settings.shared.lyricsPanelStyle
     LyricsView(
         noLyricsText = stringResource(Res.string.lyrics_not_found),
         translationProgress = uiState.lyricsTranslationProgress,
@@ -2074,10 +2075,15 @@ internal fun LyricsViewWithPosition(
         isCasting = isCasting,
         isBuffering = isBuffering,
         modifier =
-            if (Settings.shared.glassNavigation && Settings.shared.glassPlayer) {
-                modifier.playerGlassCard(textColor)
-            } else {
-                modifier
+            when (panel) {
+                "FLAT" -> modifier.playerGlassCard(textColor, glass = false)
+                "GLASS" -> modifier.playerGlassCard(textColor, glass = true)
+                else ->
+                    if (Settings.shared.glassNavigation && Settings.shared.glassPlayer) {
+                        modifier.playerGlassCard(textColor)
+                    } else {
+                        modifier
+                    }
             },
     )
 }

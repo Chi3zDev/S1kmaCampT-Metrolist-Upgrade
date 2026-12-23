@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.LiquidGlassButton
 import com.metrolist.shared.ui.components.LiquidGlassSurface
 import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.glassEdgeBrush
 import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.liquidGlassBackdropReady
@@ -127,63 +129,66 @@ fun ProfileScreen(
                     shape = shape,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            if (authManager.accountThumbnail.isNotBlank()) {
-                                AsyncImage(
-                                    url = authManager.accountThumbnail,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(56.dp).clip(CircleShape),
-                                )
-                            } else {
-                                Icon(MetrolistIcons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(56.dp))
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    if (authManager.isLoggedIn) {
-                                        authManager.accountName
-                                    } else {
-                                        stringResource(
-                                            Res.string.glass_profile_signed_out,
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.titleLarge,
-                                )
-                                if (authManager.isLoggedIn) {
+                    // The card already carries the glass backdrop; buttons inside it stay plain so two glass layers never stack.
+                    CompositionLocalProvider(LocalThemeGlassBackdrop provides null) {
+                        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                if (authManager.accountThumbnail.isNotBlank()) {
+                                    AsyncImage(
+                                        url = authManager.accountThumbnail,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(56.dp).clip(CircleShape),
+                                    )
+                                } else {
+                                    Icon(MetrolistIcons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(56.dp))
+                                }
+                                Column(Modifier.weight(1f)) {
                                     Text(
-                                        authManager.accountChannelHandle.ifBlank {
-                                            authManager.accountEmail
+                                        if (authManager.isLoggedIn) {
+                                            authManager.accountName
+                                        } else {
+                                            stringResource(
+                                                Res.string.glass_profile_signed_out,
+                                            )
                                         },
-                                        style = MaterialTheme.typography.bodyMedium,
+                                        style = MaterialTheme.typography.titleLarge,
+                                    )
+                                    if (authManager.isLoggedIn) {
+                                        Text(
+                                            authManager.accountChannelHandle.ifBlank {
+                                                authManager.accountEmail
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                }
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                LiquidGlassButton(
+                                    onClick = if (authManager.isLoggedIn) onSwitchAccount else onLogin,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (authManager.isLoggedIn) Res.string.menu_switch_account else Res.string.account_sign_in,
+                                        ),
                                     )
                                 }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            LiquidGlassButton(
-                                onClick = if (authManager.isLoggedIn) onSwitchAccount else onLogin,
-                                modifier = Modifier.weight(1f),
-                            ) {
-                                Text(
-                                    stringResource(
-                                        if (authManager.isLoggedIn) Res.string.menu_switch_account else Res.string.account_sign_in,
-                                    ),
-                                )
-                            }
-                            if (liquidGlassBackdropReady()) {
-                                LiquidGlassButton(onClick = onTokenLogin, modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(Res.string.account_login_with_token))
-                                }
-                            } else {
-                                TextButton(onClick = onTokenLogin, modifier = Modifier.weight(1f)) {
-                                    Text(stringResource(Res.string.account_login_with_token))
+                                if (liquidGlassBackdropReady()) {
+                                    LiquidGlassButton(onClick = onTokenLogin, modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(Res.string.account_login_with_token))
+                                    }
+                                } else {
+                                    TextButton(onClick = onTokenLogin, modifier = Modifier.weight(1f)) {
+                                        Text(stringResource(Res.string.account_login_with_token))
+                                    }
                                 }
                             }
-                        }
-                        if (authManager.isLoggedIn) {
-                            LiquidGlassTextButton(
-                                onClick = { confirmLogout = true },
-                            ) { Text(stringResource(Res.string.action_logout)) }
+                            if (authManager.isLoggedIn) {
+                                LiquidGlassTextButton(
+                                    onClick = { confirmLogout = true },
+                                ) { Text(stringResource(Res.string.action_logout)) }
+                            }
                         }
                     }
                 }

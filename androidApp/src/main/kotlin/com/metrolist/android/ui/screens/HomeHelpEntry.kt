@@ -19,13 +19,13 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,33 +43,46 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import com.metrolist.android.ui.component.TopBarIconButton
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.dismiss
 import com.metrolist.shared.generated.resources.help_title
 import com.metrolist.shared.generated.resources.home_help_bubble
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.icons.MetrolistIcons
+import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Round help button for the top of Home. Until it is dismissed or used once, a speech bubble points at it and
- * the button pulses and wiggles so a new user notices it; afterwards only the quiet button stays.
- * [animate] switches the attention motion off on low-power or hidden screens.
+ * Help button for the Home top bar. Until it is dismissed or used once, a speech bubble floats under it and the
+ * button pulses and wiggles so a new user notices it; the bubble is a popup, so it never takes space from Home.
+ * [animate] switches the attention motion off on low-power or hidden screens, and [bubbleAllowed] keeps the
+ * bubble away from other screens.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun HomeHelpEntry(
+internal fun HomeHelpTopBarButton(
     onClick: () -> Unit,
+    floating: Boolean,
+    glass: Boolean,
+    glasmioBackdrop: LayerBackdrop?,
     animate: Boolean,
-    modifier: Modifier = Modifier,
+    bubbleAllowed: Boolean,
 ) {
     var bubbleVisible by remember { mutableStateOf(!Settings.shared.homeHelpBubbleDismissed) }
     val dismissBubble = {
         bubbleVisible = false
         Settings.shared.homeHelpBubbleDismissed = true
     }
-    val bubbleColor = MaterialTheme.colorScheme.primaryContainer
     val attention = animate && bubbleVisible
     val transition = if (attention) rememberInfiniteTransition(label = "homeHelpAttention") else null
     val ring =
@@ -99,92 +112,101 @@ internal fun HomeHelpEntry(
                 ),
             label = "homeHelpWiggle",
         )
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AnimatedVisibility(
-            visible = bubbleVisible,
-            modifier = Modifier.weight(1f, fill = false),
-            enter = fadeIn() + scaleIn(transformOrigin = TransformOrigin(1f, 0.5f)),
-            exit = fadeOut() + scaleOut(transformOrigin = TransformOrigin(1f, 0.5f)),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    onClick = {
-                        dismissBubble()
-                        onClick()
-                    },
-                    modifier = Modifier.weight(1f, fill = false),
-                    shape = RoundedCornerShape(18.dp),
-                    color = bubbleColor,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Row(
-                        modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(Res.string.home_help_bubble),
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                        Icon(
-                            imageVector = MetrolistIcons.Outlined.Close,
-                            contentDescription = stringResource(Res.string.dismiss),
-                            modifier =
-                                Modifier
-                                    .padding(start = 4.dp)
-                                    .size(28.dp)
-                                    .clickable(onClick = dismissBubble)
-                                    .padding(6.dp),
-                        )
-                    }
-                }
-                Box(
-                    Modifier
-                        .offset(x = (-7).dp)
-                        .size(10.dp)
-                        .rotate(45f)
-                        .background(bubbleColor, RoundedCornerShape(2.dp)),
+    val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
+    val below =
+        remember(gap) {
+            object : PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: IntRect,
+                    windowSize: IntSize,
+                    layoutDirection: LayoutDirection,
+                    popupContentSize: IntSize,
+                ) = IntOffset(
+                    (anchorBounds.right - popupContentSize.width).coerceAtLeast(0),
+                    anchorBounds.bottom + gap,
                 )
             }
         }
-        Box(Modifier.padding(start = 2.dp), contentAlignment = Alignment.Center) {
-            if (ring != null) {
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .graphicsLayer {
-                            val progress = ring.value
-                            val scale = 1f + progress * 0.7f
-                            scaleX = scale
-                            scaleY = scale
-                            alpha = (1f - progress) * 0.45f
-                        }.background(MaterialTheme.colorScheme.primary, CircleShape),
-                )
-            }
-            Surface(
-                onClick = {
-                    dismissBubble()
-                    onClick()
-                },
-                modifier =
-                    Modifier
-                        .size(44.dp)
-                        .graphicsLayer { rotationZ = wiggle?.value ?: 0f },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = MetrolistIcons.Filled.QuestionMark,
-                        contentDescription = stringResource(Res.string.help_title),
-                        modifier = Modifier.size(24.dp),
-                    )
+
+    Box(contentAlignment = Alignment.Center) {
+        if (ring != null) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .graphicsLayer {
+                        val progress = ring.value
+                        val scale = 1f + progress * 0.7f
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = (1f - progress) * 0.45f
+                    }.background(MaterialTheme.colorScheme.primary, CircleShape),
+            )
+        }
+        TopBarIconButton(
+            onClick = {
+                dismissBubble()
+                onClick()
+            },
+            floating = floating,
+            glass = glass,
+            glasmioBackdrop = glasmioBackdrop,
+            modifier = Modifier.graphicsLayer { rotationZ = wiggle?.value ?: 0f },
+        ) {
+            Icon(
+                imageVector = MetrolistIcons.Filled.QuestionMark,
+                contentDescription = stringResource(Res.string.help_title),
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        if (bubbleAllowed) {
+            Popup(popupPositionProvider = below, properties = PopupProperties(focusable = false, clippingEnabled = false)) {
+                AnimatedVisibility(
+                    visible = bubbleVisible,
+                    enter = fadeIn() + scaleIn(transformOrigin = TransformOrigin(1f, 0f)),
+                    exit = fadeOut() + scaleOut(transformOrigin = TransformOrigin(1f, 0f)),
+                ) {
+                    val bubbleColor = MaterialTheme.colorScheme.primaryContainer
+                    Column(horizontalAlignment = Alignment.End) {
+                        Box(
+                            Modifier
+                                .padding(end = 20.dp)
+                                .size(10.dp)
+                                .rotate(45f)
+                                .background(bubbleColor, RoundedCornerShape(2.dp)),
+                        )
+                        Surface(
+                            onClick = {
+                                dismissBubble()
+                                onClick()
+                            },
+                            modifier = Modifier.offset(y = (-5).dp).widthIn(max = 260.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            color = bubbleColor,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shadowElevation = 6.dp,
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = stringResource(Res.string.home_help_bubble),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Icon(
+                                    imageVector = MetrolistIcons.Outlined.Close,
+                                    contentDescription = stringResource(Res.string.dismiss),
+                                    modifier =
+                                        Modifier
+                                            .padding(start = 4.dp)
+                                            .size(28.dp)
+                                            .clickable(onClick = dismissBubble)
+                                            .padding(6.dp),
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

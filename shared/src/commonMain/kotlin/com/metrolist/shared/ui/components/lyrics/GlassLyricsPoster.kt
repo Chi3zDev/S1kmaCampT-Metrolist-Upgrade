@@ -208,11 +208,16 @@ internal fun renderGlassLyricsPoster(
             }
 
             LyricsImageBackground.GRADIENT -> {
-                drawRect(
-                    Brush.linearGradient(
-                        palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor),
-                    ),
-                )
+                val custom = style.customGradient
+                if (custom != null) {
+                    drawPosterGradient(custom)
+                } else {
+                    drawRect(
+                        Brush.linearGradient(
+                            palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor),
+                        ),
+                    )
+                }
             }
 
             LyricsImageBackground.SOLID -> {

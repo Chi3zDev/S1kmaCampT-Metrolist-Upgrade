@@ -53,7 +53,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -86,7 +85,6 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -102,6 +100,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.*
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalIsTv
@@ -369,71 +368,30 @@ private fun CompactSettingsHome(
 ) {
     val isTv = LocalIsTv.current
     val contentFocusRequester = remember { FocusRequester() }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val homeColor = MaterialTheme.colorScheme.settingsPageBackgroundColor()
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = appPageBackground(MaterialTheme.colorScheme.settingsPageBackgroundColor()),
+        containerColor = appPageBackground(homeColor),
         topBar = {
-            LiquidGlassSurface(radius = 0.dp, modifier = Modifier.fillMaxWidth()) {
-                LargeFlexibleTopAppBar(
-                    title = {
-                        when {
-                            host.title != null -> {
-                                Text(host.title, fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight)
-                            }
-
-                            host.platform != SettingsPlatform.DESKTOP -> {
-                                Text(
-                                    stringResource(Res.string.settings),
-                                    fontWeight = MaterialTheme.typography.titleLargeEmphasized.fontWeight,
-                                )
-                            }
-
-                            else -> {}
-                        }
+            val title =
+                host.title ?: if (host.platform != SettingsPlatform.DESKTOP) stringResource(Res.string.settings) else ""
+            IosSettingsTopBar(
+                title = title,
+                onBack = host.onClose,
+                backDescription = stringResource(Res.string.back),
+                containerColor = homeColor,
+                showBack = host.platform != SettingsPlatform.DESKTOP,
+                backModifier =
+                    Modifier.focusProperties {
+                        if (isTv) down = contentFocusRequester
                     },
-                    navigationIcon = {
-                        if (host.platform != SettingsPlatform.DESKTOP) {
-                            LiquidGlassIconButton(
-                                onClick = host.onClose,
-                                modifier =
-                                    Modifier.focusProperties {
-                                        if (isTv) down = contentFocusRequester
-                                    },
-                            ) {
-                                Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back))
-                            }
+                actions = {
+                    if (host.platform == SettingsPlatform.DESKTOP) {
+                        LiquidGlassIconButton(onClick = host.onClose) {
+                            Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
                         }
-                    },
-                    actions = {
-                        if (host.platform == SettingsPlatform.DESKTOP) {
-                            LiquidGlassIconButton(onClick = host.onClose) {
-                                Icon(MetrolistIcons.Default.Close, stringResource(Res.string.close))
-                            }
-                        }
-                    },
-                    colors =
-                        TopAppBarDefaults.topAppBarColors(
-                            containerColor =
-                                if (Settings.shared.liquidGlassTheme) {
-                                    glassCardColor(
-                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
-                                    )
-                                } else {
-                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
-                                },
-                            scrolledContainerColor =
-                                if (Settings.shared.liquidGlassTheme) {
-                                    glassCardColor(
-                                        MaterialTheme.colorScheme.settingsPageBackgroundColor(),
-                                    )
-                                } else {
-                                    MaterialTheme.colorScheme.settingsPageBackgroundColor()
-                                },
-                        ),
-                    scrollBehavior = scrollBehavior,
-                )
-            }
+                    }
+                },
+            )
         },
     ) { padding ->
         Box(if (isTv) Modifier.focusRequester(contentFocusRequester).focusGroup() else Modifier) {
@@ -493,7 +451,7 @@ private fun CompactSettingsDetail(
                 title = page.title,
                 onBack = onBack,
                 backDescription = stringResource(Res.string.back),
-                containerColor = if (Settings.shared.liquidGlassTheme) glassCardColor(pageColor) else pageColor,
+                containerColor = pageColor,
                 backModifier =
                     Modifier.focusProperties {
                         if (isTv) down = contentFocusRequester
@@ -714,7 +672,7 @@ private fun SettingsPageList(
                         if (mainSwitch != null && index > 0) 1 else 0
                 }
             }
-        }
+        }.let { index -> if (index >= 0 && page.id == SettingsPageId.PLAYER_STYLE) index + 1 else index }
     LaunchedEffect(page.id, highlightedItemId, highlightedGroupIndex) {
         if (highlightedGroupIndex >= 0) listState.scrollToItem(highlightedGroupIndex)
     }
@@ -738,6 +696,9 @@ private fun SettingsPageList(
                         contentPadding
                     },
             ) {
+                if (page.id == SettingsPageId.PLAYER_STYLE) {
+                    item("player_style_preview") { PlayerStylePreview(Modifier.padding(top = 8.dp)) }
+                }
                 groups.forEachIndexed { groupIndex, group ->
                     item("heading_${group.id}", contentType = "heading") {
                         AnimatedVisibility(
@@ -1117,9 +1078,9 @@ internal fun SettingsItemGroup(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = group.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    text = group.title.uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    letterSpacing = 0.5.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp).semantics { heading() },
                 )
@@ -1222,7 +1183,7 @@ private fun SettingsItemRow(
         label = "settingsItemDescription",
     )
     val valueColor by animateColorAsState(
-        if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.primary,
+        if (highlighted) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
         label = "settingsItemValue",
     )
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -1241,7 +1202,7 @@ private fun SettingsItemRow(
                 Modifier
                     .bringIntoViewRequester(bringIntoViewRequester)
                     .fillMaxWidth()
-                    .heightIn(min = 56.dp)
+                    .heightIn(min = 52.dp)
                     .clip(shape)
                     .background(background)
                     .focusOutline(shape)
@@ -1319,20 +1280,15 @@ private fun SettingsItemRow(
                         )
                         Spacer(Modifier.width(8.dp))
                     }
-                    Icon(
-                        imageVector =
-                            if (item.control == SettingsControl.CHOICE) {
-                                if (choiceMenuExpanded) {
-                                    MetrolistIcons.Outlined.KeyboardArrowUp
-                                } else {
-                                    MetrolistIcons.Outlined.KeyboardArrowDown
-                                }
-                            } else {
-                                MetrolistIcons.Outlined.ChevronRight
-                            },
-                        contentDescription = null,
-                        tint = descriptionColor.copy(alpha = if (item.enabled) 1f else 0.38f),
-                    )
+                    if (item.control == SettingsControl.CHOICE) {
+                        IosPickerChevrons(descriptionColor.copy(alpha = if (item.enabled) 1f else 0.38f))
+                    } else {
+                        Icon(
+                            imageVector = MetrolistIcons.Outlined.ChevronRight,
+                            contentDescription = null,
+                            tint = descriptionColor.copy(alpha = if (item.enabled) 1f else 0.38f),
+                        )
+                    }
                 }
 
                 SettingsControl.NAVIGATION -> {

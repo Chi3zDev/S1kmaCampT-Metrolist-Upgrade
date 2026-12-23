@@ -460,6 +460,7 @@ class Settings(
     var glassCards by preference(true)
     var glassFloatingActions by preference(true)
     var glassPlayer by preference(true)
+    var lyricsPanelStyle by preference("NONE")
     var glassProfile by preference(true)
     var glassLyricsPoster by preference(true)
     var glassLightMode by preference(false)

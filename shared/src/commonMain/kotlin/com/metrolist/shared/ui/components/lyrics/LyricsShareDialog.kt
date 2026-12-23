@@ -178,6 +178,7 @@ import com.metrolist.shared.ui.components.LiquidGlassSliderContainer
 import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
+import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.toImageBitmap
@@ -796,6 +797,17 @@ fun LyricsShareDialog(
                                                     },
                                                 )
                                             }
+                                    }
+                                    if (style.background == LyricsImageBackground.GRADIENT && artwork != null) {
+                                        val coverGradient =
+                                            PosterGradient(
+                                                PosterGradientPattern.LINEAR,
+                                                palette.firstOrNull()?.let(::getGradientColors)
+                                                    ?: listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surface),
+                                            )
+                                        PosterGradientEditor(style.customGradient ?: coverGradient, palette, !busy) {
+                                            style = style.copy(customGradient = it)
+                                        }
                                     }
                                 }
                             }

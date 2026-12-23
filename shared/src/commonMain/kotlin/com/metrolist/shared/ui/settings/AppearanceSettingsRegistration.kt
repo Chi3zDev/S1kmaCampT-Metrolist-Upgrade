@@ -642,6 +642,21 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                     settings.playerWaveEnabled =
                         it
                 }
+                val lyricsPanels =
+                    listOf(
+                        SettingsChoice("NONE", stringResource(Res.string.lyrics_panel_none)),
+                        SettingsChoice("FLAT", stringResource(Res.string.lyrics_panel_flat)),
+                        SettingsChoice("GLASS", stringResource(Res.string.lyrics_panel_glass)),
+                    )
+                choice(
+                    id = "lyricsPanelStyle",
+                    title = stringResource(Res.string.lyrics_panel_style),
+                    valueLabel = lyricsPanels.firstOrNull { it.id == settings.lyricsPanelStyle }?.label,
+                    choices = lyricsPanels,
+                    selectedChoiceId = settings.lyricsPanelStyle,
+                ) {
+                    settings.lyricsPanelStyle = it
+                }
                 switch(id = "lyricsGlowEnabled", title = stringResource(Res.string.lyrics_glow), checked = settings.lyricsGlowEnabled) {
                     settings.lyricsGlowEnabled =
                         it
@@ -832,6 +847,21 @@ internal fun SettingsUiRegistryBuilder.registerAppearanceSettings(host: SharedSe
                 ) {
                     settings.playerWaveEnabled =
                         it
+                }
+                val lyricsPanels =
+                    listOf(
+                        SettingsChoice("NONE", stringResource(Res.string.lyrics_panel_none)),
+                        SettingsChoice("FLAT", stringResource(Res.string.lyrics_panel_flat)),
+                        SettingsChoice("GLASS", stringResource(Res.string.lyrics_panel_glass)),
+                    )
+                choice(
+                    id = "lyricsPanelStyle",
+                    title = stringResource(Res.string.lyrics_panel_style),
+                    valueLabel = lyricsPanels.firstOrNull { it.id == settings.lyricsPanelStyle }?.label,
+                    choices = lyricsPanels,
+                    selectedChoiceId = settings.lyricsPanelStyle,
+                ) {
+                    settings.lyricsPanelStyle = it
                 }
                 switch(id = "lyricsGlowEnabled", title = stringResource(Res.string.lyrics_glow), checked = settings.lyricsGlowEnabled) {
                     settings.lyricsGlowEnabled =

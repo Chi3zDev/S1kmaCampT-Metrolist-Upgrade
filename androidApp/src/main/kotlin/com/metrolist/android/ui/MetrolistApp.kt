@@ -217,6 +217,7 @@ import com.metrolist.android.ui.screens.BrowseScreen
 import com.metrolist.android.ui.screens.DownloadsScreen
 import com.metrolist.android.ui.screens.ExperimentalVideoScreen
 import com.metrolist.android.ui.screens.HistoryScreen
+import com.metrolist.android.ui.screens.HomeHelpTopBarButton
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.HomeSectionScreen
 import com.metrolist.android.ui.screens.IntegrationsScreen
@@ -1757,6 +1758,16 @@ fun MetrolistApp(
                                                         emptyList()
                                                     }
                                                 val topBarActions: @Composable RowScope.() -> Unit = {
+                                                    if (navigationState.topLevelRoute == Screen.Home) {
+                                                        HomeHelpTopBarButton(
+                                                            onClick = { navigator.navigate(Screen.SettingsPage(SettingsPageId.HELP)) },
+                                                            floating = useFloatingTopBar,
+                                                            glass = useGlassTopBar,
+                                                            glasmioBackdrop = glasmioBackdrop,
+                                                            animate = !Settings.shared.glassLightMode,
+                                                            bubbleAllowed = currentRoute == Screen.Home,
+                                                        )
+                                                    }
                                                     if (navigationState.topLevelRoute == Screen.Home && Screen.History !in railScreens) {
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
@@ -2876,7 +2887,6 @@ fun getEntryProvider(
         entry<Screen.Home>(metadata = navTabMetadata) {
             HomeScreen(
                 onNavigateToRecap = { period, value -> navigator.navigate(Screen.Recap(period, value)) },
-                onNavigateToHelp = { navigator.navigate(Screen.SettingsPage(SettingsPageId.HELP)) },
                 onNavigateToExperimentalVideo = { navigator.navigate(Screen.ExperimentalVideo) },
                 onNavigateToStreak = { navigator.navigate(Screen.Streak) },
                 floatingActionsBottomInset = floatingActionsBottomInset,
