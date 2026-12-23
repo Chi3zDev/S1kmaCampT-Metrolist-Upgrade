@@ -89,13 +89,16 @@ import com.metrolist.shared.generated.resources.app_font_nunito_bold
 import com.metrolist.shared.generated.resources.app_font_nunito_extrabold
 import com.metrolist.shared.generated.resources.app_font_plus_jakarta_sans_bold
 import com.metrolist.shared.generated.resources.app_name
+import com.metrolist.shared.generated.resources.apple_music_style
 import com.metrolist.shared.generated.resources.archivo_black_poster
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.blurred_artwork
+import com.metrolist.shared.generated.resources.braccato_style
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.comic_relief_poster_bold
 import com.metrolist.shared.generated.resources.crimson_text_poster_bold
 import com.metrolist.shared.generated.resources.customize_colors
+import com.metrolist.shared.generated.resources.expressive_style
 import com.metrolist.shared.generated.resources.fira_sans_poster_bold
 import com.metrolist.shared.generated.resources.gradient
 import com.metrolist.shared.generated.resources.logo
@@ -129,6 +132,7 @@ import com.metrolist.shared.generated.resources.lyrics_poster_weight_medium
 import com.metrolist.shared.generated.resources.lyrics_poster_weight_normal
 import com.metrolist.shared.generated.resources.lyrics_preview_play
 import com.metrolist.shared.generated.resources.lyrics_preview_stop
+import com.metrolist.shared.generated.resources.lyrics_share_animation
 import com.metrolist.shared.generated.resources.lyrics_share_artwork_failed
 import com.metrolist.shared.generated.resources.lyrics_share_as_video
 import com.metrolist.shared.generated.resources.lyrics_share_auto_fit
@@ -157,6 +161,7 @@ import com.metrolist.shared.generated.resources.lyrics_video_start_earlier
 import com.metrolist.shared.generated.resources.lyrics_video_start_later
 import com.metrolist.shared.generated.resources.lyrics_video_start_value
 import com.metrolist.shared.generated.resources.lyrics_video_stop
+import com.metrolist.shared.generated.resources.none
 import com.metrolist.shared.generated.resources.nunito_poster_bold
 import com.metrolist.shared.generated.resources.nunito_poster_extrabold
 import com.metrolist.shared.generated.resources.player_background_style
@@ -166,6 +171,7 @@ import com.metrolist.shared.generated.resources.preview
 import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.share_as_text
+import com.metrolist.shared.generated.resources.simple_style
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.Dialog
@@ -176,6 +182,7 @@ import com.metrolist.shared.ui.components.LiquidGlassDropdownMenu
 import com.metrolist.shared.ui.components.LiquidGlassIconButton
 import com.metrolist.shared.ui.components.LiquidGlassSliderContainer
 import com.metrolist.shared.ui.components.LiquidGlassTextButton
+import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.playback.retainPlaybackKeyFocus
 import com.metrolist.shared.ui.theme.getGradientColors
@@ -183,8 +190,6 @@ import com.metrolist.shared.ui.utils.DragScrollableColumn
 import com.metrolist.shared.ui.utils.carouselScroll
 import com.metrolist.shared.ui.utils.toImageBitmap
 import com.metrolist.shared.utils.ShareUrls
-import kotlin.math.roundToInt
-import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -197,6 +202,8 @@ import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+import kotlin.time.TimeSource
 
 @Composable
 fun LyricsShareDialog(
@@ -245,6 +252,7 @@ fun LyricsShareDialog(
                 else -> textLines.filterIndexed { index, _ -> index !in hiddenLines }.ifEmpty { textLines }.joinToString("\n")
             }
         }
+    var wordAnimation by remember { mutableStateOf(LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)) }
     var style by remember {
         mutableStateOf(
             decodeLyricsImageStyle(
@@ -363,6 +371,7 @@ fun LyricsShareDialog(
             deviceLabel = appName,
             deviceIcon = logo,
             glow = currentLyricGlowStrength(),
+            wordAnimation = wordAnimation,
         )
     val storyBackgroundColor = MaterialTheme.colorScheme.surface
     val storyCardColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -674,6 +683,36 @@ fun LyricsShareDialog(
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f).padding(start = 4.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                        )
+                                    }
+                                }
+                            }
+                            if (tab == LyricsShareTab.TEXT && videoMode) item {
+                                Text(stringResource(Res.string.lyrics_share_animation))
+                                val animationScroll = rememberScrollState()
+                                Row(
+                                    Modifier.fillMaxWidth().carouselScroll(animationScroll).horizontalScroll(animationScroll),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    LyricsAnimationStyle.entries.forEach { option ->
+                                        LiquidGlassChip(
+                                            selected = wordAnimation == option,
+                                            enabled = !busy,
+                                            onClick = { wordAnimation = option },
+                                            label = {
+                                                Text(
+                                                    stringResource(
+                                                        when (option) {
+                                                            LyricsAnimationStyle.APPLE -> Res.string.apple_music_style
+                                                            LyricsAnimationStyle.BRACCATO -> Res.string.braccato_style
+                                                            LyricsAnimationStyle.EXPRESSIVE -> Res.string.expressive_style
+                                                            LyricsAnimationStyle.SIMPLE -> Res.string.simple_style
+                                                            LyricsAnimationStyle.NONE -> Res.string.none
+                                                        },
+                                                    ),
+                                                    maxLines = 1,
+                                                )
+                                            },
                                         )
                                     }
                                 }

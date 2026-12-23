@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -29,10 +30,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 
 private const val LINE_TRANSITION_MS = 800f
 private const val MIN_LINE_FONT_FACTOR = 0.55f
 private const val LINE_LEAVE_SHARE = 0.4f
+private const val BRACCATO_WORD_MS = 600L
 
 /**
  * One frame of the lyrics video, [elapsedMs] after the clip starts: the media card with the cover, the song, the line
@@ -77,17 +80,50 @@ internal fun renderLyricsVideoFrame(
     val weight = style.weight?.fontWeight ?: FontWeight.Bold
     val dimmed = style.textColor.copy(alpha = style.textColor.alpha * 0.5f)
 
+    val animation = style.wordAnimation
+    // Apple Music, Braccato and Expressive lift lines in and out and let the sung line glow; Simple and None only fade.
+    val lifts = animation != LyricsAnimationStyle.SIMPLE && animation != LyricsAnimationStyle.NONE
+
     fun lineText(index: Int): AnnotatedString {
         val line = lines[index]
-        val sung =
-            when {
-                index < active -> line.text.length
-                index > active -> 0
-                else -> line.wordEnds?.lastOrNull { position >= it.first }?.second ?: line.text.length
-            }.coerceIn(0, line.text.length)
-        return buildAnnotatedString {
-            withStyle(SpanStyle(color = style.textColor)) { append(line.text.substring(0, sung)) }
-            withStyle(SpanStyle(color = if (index == active) dimmed else style.textColor)) { append(line.text.substring(sung)) }
+        val ends = line.wordEnds
+        if (index != active || ends == null || animation == LyricsAnimationStyle.NONE) {
+            return buildAnnotatedString { withStyle(SpanStyle(color = style.textColor)) { append(line.text) } }
+        }
+        val current = ends.indexOfLast { position >= it.first }
+        val currentEnd = if (current >= 0) ends[current].second.coerceIn(0, line.text.length) else 0
+        val currentStart = if (current > 0) ends[current - 1].second.coerceIn(0, currentEnd) else 0
+        return when {
+            current < 0 || animation == LyricsAnimationStyle.APPLE || animation == LyricsAnimationStyle.SIMPLE ->
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = style.textColor)) { append(line.text.substring(0, currentEnd)) }
+                    withStyle(SpanStyle(color = dimmed)) { append(line.text.substring(currentEnd)) }
+                }
+
+            animation == LyricsAnimationStyle.BRACCATO -> {
+                // The word being sung fills letter by letter, like a karaoke sweep.
+                val wordEnd = ends.getOrNull(current + 1)?.first ?: line.endMs ?: (ends[current].first + BRACCATO_WORD_MS)
+                val wordProgress = ((position - ends[current].first).toFloat() / (wordEnd - ends[current].first).coerceAtLeast(120L)).coerceIn(0f, 1f)
+                val letters = (currentEnd - currentStart).coerceAtLeast(1)
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = style.textColor)) { append(line.text.substring(0, currentStart)) }
+                    for (k in currentStart until currentEnd) {
+                        val fill = (wordProgress * letters - (k - currentStart)).coerceIn(0f, 1f)
+                        withStyle(SpanStyle(color = lerp(dimmed, style.textColor, fill))) { append(line.text[k].toString()) }
+                    }
+                    withStyle(SpanStyle(color = dimmed)) { append(line.text.substring(currentEnd)) }
+                }
+            }
+
+            else ->
+                // Expressive: the word being sung glows brighter than the ones already sung.
+                buildAnnotatedString {
+                    withStyle(SpanStyle(color = style.textColor)) { append(line.text.substring(0, currentStart)) }
+                    withStyle(SpanStyle(color = style.textColor, shadow = Shadow(style.textColor, Offset.Zero, 26f * scale))) {
+                        append(line.text.substring(currentStart, currentEnd))
+                    }
+                    withStyle(SpanStyle(color = dimmed)) { append(line.text.substring(currentEnd)) }
+                }
         }
     }
 
@@ -168,8 +204,9 @@ internal fun renderLyricsVideoFrame(
             val leaving = 1f - smoothStep(progress / LINE_LEAVE_SHARE)
             // The first line has no line to wait for.
             val entering = if (active == 0) smoothStep(progress / (1f - LINE_LEAVE_SHARE)) else smoothStep((progress - LINE_LEAVE_SHARE) / (1f - LINE_LEAVE_SHARE))
-            if (active > 0 && leaving > 0f) drawLine(active - 1, leaving, -slot * 0.3f * (1f - leaving), 1f, false)
-            if (entering > 0f) drawLine(active, entering, slot * 0.3f * (1f - entering), 1f, true)
+            val lift = if (lifts) slot * 0.3f else 0f
+            if (active > 0 && leaving > 0f) drawLine(active - 1, leaving, -lift * (1f - leaving), 1f, false)
+            if (entering > 0f) drawLine(active, entering, lift * (1f - entering), 1f, lifts)
         }
     }
     return bitmap

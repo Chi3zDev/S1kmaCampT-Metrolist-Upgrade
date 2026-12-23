@@ -8,13 +8,17 @@ package com.metrolist.shared.ui.components.lyrics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,10 +42,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.add
@@ -54,15 +63,18 @@ import com.metrolist.shared.generated.resources.share_card_size
 import com.metrolist.shared.generated.resources.share_card_tilt_x
 import com.metrolist.shared.generated.resources.share_card_tilt_y
 import com.metrolist.shared.generated.resources.share_card_vertical
-import com.metrolist.shared.generated.resources.share_color_brightness
 import com.metrolist.shared.generated.resources.share_color_hue
-import com.metrolist.shared.generated.resources.share_color_saturation
+import com.metrolist.shared.generated.resources.share_color_palette
 import com.metrolist.shared.generated.resources.share_gradient_angle
 import com.metrolist.shared.generated.resources.share_gradient_anim_aurora
+import com.metrolist.shared.generated.resources.share_gradient_anim_emerald
+import com.metrolist.shared.generated.resources.share_gradient_anim_golden
 import com.metrolist.shared.generated.resources.share_gradient_anim_neon
 import com.metrolist.shared.generated.resources.share_gradient_anim_ocean
 import com.metrolist.shared.generated.resources.share_gradient_anim_rose
+import com.metrolist.shared.generated.resources.share_gradient_anim_silver
 import com.metrolist.shared.generated.resources.share_gradient_anim_sunset
+import com.metrolist.shared.generated.resources.share_gradient_anim_velvet
 import com.metrolist.shared.generated.resources.share_gradient_animated
 import com.metrolist.shared.generated.resources.share_gradient_aurora
 import com.metrolist.shared.generated.resources.share_gradient_colors
@@ -177,6 +189,10 @@ private enum class AnimatedGradientTemplate(
     OCEAN(Res.string.share_gradient_anim_ocean, PosterGradientPattern.RADIAL, listOf(Color(0xFF6FD3FF), Color(0xFF0D47A1), Color(0xFF020B24)), 0f, PosterGradientMotion.PULSE),
     NEON(Res.string.share_gradient_anim_neon, PosterGradientPattern.LINEAR, listOf(Color(0xFFFF2E93), Color(0xFF7A2BFF), Color(0xFF14E1FF)), 0f, PosterGradientMotion.ROTATE),
     ROSE(Res.string.share_gradient_anim_rose, PosterGradientPattern.GLOW, listOf(Color(0xFFF48FB1), Color(0xFF9C27B0), Color(0xFF12081F)), 60f, PosterGradientMotion.FLOW),
+    GOLDEN(Res.string.share_gradient_anim_golden, PosterGradientPattern.LINEAR, listOf(Color(0xFFFFD89B), Color(0xFFF6A15B), Color(0xFFB8506B), Color(0xFF2B1B3F)), 200f, PosterGradientMotion.FLOW),
+    EMERALD(Res.string.share_gradient_anim_emerald, PosterGradientPattern.AURORA, listOf(Color(0xFF021B14), Color(0xFF0F7B5F), Color(0xFF5FE3B1), Color(0xFF03120D)), 120f, PosterGradientMotion.PULSE),
+    VELVET(Res.string.share_gradient_anim_velvet, PosterGradientPattern.GLOW, listOf(Color(0xFF9D4EDD), Color(0xFF3C096C), Color(0xFF10002B)), 30f, PosterGradientMotion.PULSE),
+    SILVER(Res.string.share_gradient_anim_silver, PosterGradientPattern.LINEAR, listOf(Color(0xFFF5F7FA), Color(0xFFB8C6DB), Color(0xFF6E7F9B), Color(0xFF1F2A3C)), 0f, PosterGradientMotion.ROTATE),
 }
 
 /** Motion choices and ready-made animated gradients for the video; the colours stay editable in the gradient editor. */
@@ -362,22 +378,122 @@ internal fun PosterGradientEditor(
                 )
             }
         }
-        LabeledSlider(stringResource(Res.string.share_color_hue), hsv.first, 0f..360f, "${hsv.first.roundToInt()}°", enabled) {
-            hsv = hsv.copy(first = it)
-            setColor(activeSlot, Color.hsv(it, hsv.second, hsv.third))
+        Text(stringResource(Res.string.share_color_palette), style = MaterialTheme.typography.titleSmall)
+        ColorPalette(enabled) { color ->
+            hsv = color.toHsv()
+            setColor(activeSlot, color)
         }
-        LabeledSlider(stringResource(Res.string.share_color_saturation), hsv.second, 0f..1f, "${(hsv.second * 100f).roundToInt()}%", enabled) {
-            hsv = hsv.copy(second = it)
-            setColor(activeSlot, Color.hsv(hsv.first, it, hsv.third))
+        SaturationValueSquare(hsv, enabled) { saturation, value ->
+            hsv = hsv.copy(second = saturation, third = value)
+            setColor(activeSlot, Color.hsv(hsv.first, saturation, value))
         }
-        LabeledSlider(stringResource(Res.string.share_color_brightness), hsv.third, 0f..1f, "${(hsv.third * 100f).roundToInt()}%", enabled) {
-            hsv = hsv.copy(third = it)
-            setColor(activeSlot, Color.hsv(hsv.first, hsv.second, it))
+        Text(stringResource(Res.string.share_color_hue), style = MaterialTheme.typography.labelMedium)
+        HueBar(hsv.first, enabled) { hue ->
+            hsv = hsv.copy(first = hue)
+            setColor(activeSlot, Color.hsv(hue, hsv.second, hsv.third))
         }
         LabeledSlider(stringResource(Res.string.share_gradient_angle), gradient.angle, 0f..360f, "${gradient.angle.roundToInt()}°", enabled && gradient.pattern != PosterGradientPattern.RADIAL) {
             onChange(gradient.copy(angle = it))
         }
     }
+}
+
+private val PaletteHues = listOf(0f, 15f, 30f, 45f, 60f, 90f, 120f, 150f, 175f, 195f, 215f, 240f, 265f, 290f, 320f)
+
+/** Saturation and brightness of each row of the palette grid, from pastel to deep. */
+private val PaletteShades = listOf(0.3f to 1f, 0.6f to 1f, 1f to 1f, 1f to 0.75f, 1f to 0.5f, 1f to 0.3f)
+
+/** A grid of ready colours: a grey ramp on top, then every hue from pastel to deep. */
+@Composable
+private fun ColorPalette(
+    enabled: Boolean,
+    onPick: (Color) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))) {
+        Row(Modifier.fillMaxWidth()) {
+            repeat(PaletteHues.size) { index ->
+                val color = Color.hsv(0f, 0f, 1f - index / (PaletteHues.size - 1f))
+                Box(Modifier.weight(1f).aspectRatio(1f).background(color).clickable(enabled = enabled) { onPick(color) })
+            }
+        }
+        PaletteShades.forEach { (saturation, value) ->
+            Row(Modifier.fillMaxWidth()) {
+                PaletteHues.forEach { hue ->
+                    val color = Color.hsv(hue, saturation, value)
+                    Box(Modifier.weight(1f).aspectRatio(1f).background(color).clickable(enabled = enabled) { onPick(color) })
+                }
+            }
+        }
+    }
+}
+
+/** Calls [onPoint] with where a finger is, in pixels of the touched box, on touch and while it drags. */
+private fun Modifier.dragPoint(
+    enabled: Boolean,
+    onPoint: (Offset, IntSize) -> Unit,
+): Modifier =
+    pointerInput(enabled) {
+        if (!enabled) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            onPoint(down.position, size)
+            down.consume()
+            do {
+                val event = awaitPointerEvent()
+                event.changes.forEach {
+                    if (it.pressed) onPoint(it.position, size)
+                    it.consume()
+                }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+
+/** Square of the current hue: saturation grows to the right, brightness to the top. */
+@Composable
+private fun SaturationValueSquare(
+    hsv: Triple<Float, Float, Float>,
+    enabled: Boolean,
+    onChange: (saturation: Float, value: Float) -> Unit,
+) {
+    val outline = MaterialTheme.colorScheme.outline
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .drawBehind {
+                drawRect(Brush.horizontalGradient(listOf(Color.White, Color.hsv(hsv.first, 1f, 1f))))
+                drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+                val at = Offset(hsv.second * size.width, (1f - hsv.third) * size.height)
+                drawCircle(Color.White, radius = 11.dp.toPx(), center = at, style = Stroke(3.dp.toPx()))
+                drawCircle(outline, radius = 12.5.dp.toPx(), center = at, style = Stroke(1.dp.toPx()))
+            }.dragPoint(enabled) { point, box ->
+                onChange((point.x / box.width).coerceIn(0f, 1f), 1f - (point.y / box.height).coerceIn(0f, 1f))
+            },
+    )
+}
+
+/** The rainbow of hues with a handle on the current one. */
+@Composable
+private fun HueBar(
+    hue: Float,
+    enabled: Boolean,
+    onChange: (Float) -> Unit,
+) {
+    val outline = MaterialTheme.colorScheme.outline
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(28.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .drawBehind {
+                drawRect(Brush.horizontalGradient((0..6).map { Color.hsv(it * 60f, 1f, 1f) }))
+                val at = Offset(hue / 360f * size.width, size.height / 2f)
+                drawCircle(Color.hsv(hue, 1f, 1f), radius = 11.dp.toPx(), center = at)
+                drawCircle(Color.White, radius = 11.dp.toPx(), center = at, style = Stroke(3.dp.toPx()))
+                drawCircle(outline, radius = 12.5.dp.toPx(), center = at, style = Stroke(1.dp.toPx()))
+            }.dragPoint(enabled) { point, box -> onChange((point.x / box.width).coerceIn(0f, 1f) * 360f) },
+    )
 }
 
 @Composable

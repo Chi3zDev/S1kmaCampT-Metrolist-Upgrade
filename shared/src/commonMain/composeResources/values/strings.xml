@@ -5915,4 +5915,10 @@
     <string name="share_video_segment">Part of the song</string>
     <string name="share_video_segment_range">%1$s – %2$s (%3$s)</string>
     <string name="share_video_hint">The video shows the player with the song\'s sound. Pick the part to share, 3 to 30 seconds.</string>
+    <string name="lyrics_share_animation">Lyric animation</string>
+    <string name="share_color_palette">Color palette</string>
+    <string name="share_gradient_anim_golden">Golden hour</string>
+    <string name="share_gradient_anim_emerald">Emerald mist</string>
+    <string name="share_gradient_anim_velvet">Midnight velvet</string>
+    <string name="share_gradient_anim_silver">Silver moon</string>
 </resources>

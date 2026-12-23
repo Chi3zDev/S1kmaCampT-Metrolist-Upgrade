@@ -2833,4 +2833,10 @@
     <string name="share_video_segment">Bagian lagu</string>
     <string name="share_video_segment_range">%1$s – %2$s (%3$s)</string>
     <string name="share_video_hint">Video menampilkan pemutar dengan suara lagu. Pilih bagian yang dibagikan, 3 sampai 30 detik.</string>
+    <string name="lyrics_share_animation">Animasi lirik</string>
+    <string name="share_color_palette">Palet warna</string>
+    <string name="share_gradient_anim_golden">Jam emas</string>
+    <string name="share_gradient_anim_emerald">Kabut zamrud</string>
+    <string name="share_gradient_anim_velvet">Beludru malam</string>
+    <string name="share_gradient_anim_silver">Bulan perak</string>
 </resources>
