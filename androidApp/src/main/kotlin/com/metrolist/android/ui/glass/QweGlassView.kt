@@ -26,8 +26,8 @@ internal class QweGlassView(
         enableChromaticAberration = false
         enableChromaticDispersion = false
         enableSensorHighlight = false
-        // Compose already supplies a thin edge; avoid an overly bright second QWE rim.
-        edgeHighlightOpacity = 35f
+        // Compose already draws the card edge. A second QWE rim sits a few pixels inside it and reads as a doubled border.
+        edgeHighlightOpacity = 0f
         enableAdaptiveTint = false
     }
 

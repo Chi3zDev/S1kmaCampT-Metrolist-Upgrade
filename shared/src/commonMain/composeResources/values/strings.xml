@@ -5893,4 +5893,26 @@
     <string name="lyrics_panel_none">Automatic</string>
     <string name="lyrics_panel_flat">Flat</string>
     <string name="lyrics_panel_glass">Liquid Glass</string>
+    <string name="share_tab_music">Music</string>
+    <string name="share_music_add">Add music</string>
+    <string name="share_music_limit">Up to 6 songs on one poster. Pick them from the queue.</string>
+    <string name="share_music_empty">There are no other songs in the queue.</string>
+    <string name="share_collage_layout">Layout</string>
+    <string name="share_collage_list">List</string>
+    <string name="share_collage_grid">Grid</string>
+    <string name="share_collage_stack">Stack</string>
+    <string name="share_collage_feature">Feature</string>
+    <string name="share_gradient_animated">Animated gradient</string>
+    <string name="share_gradient_motion_off">Still</string>
+    <string name="share_gradient_motion_flow">Flow</string>
+    <string name="share_gradient_motion_pulse">Pulse</string>
+    <string name="share_gradient_motion_rotate">Rotate</string>
+    <string name="share_gradient_anim_aurora">Aurora flow</string>
+    <string name="share_gradient_anim_sunset">Sunset drift</string>
+    <string name="share_gradient_anim_ocean">Ocean pulse</string>
+    <string name="share_gradient_anim_neon">Neon spin</string>
+    <string name="share_gradient_anim_rose">Rose smoke</string>
+    <string name="share_video_segment">Part of the song</string>
+    <string name="share_video_segment_range">%1$s – %2$s (%3$s)</string>
+    <string name="share_video_hint">The video shows the player with the song\'s sound. Pick the part to share, 3 to 30 seconds.</string>
 </resources>

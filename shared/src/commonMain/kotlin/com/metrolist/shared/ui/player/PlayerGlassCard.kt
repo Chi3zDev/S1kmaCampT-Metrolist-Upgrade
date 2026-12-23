@@ -54,36 +54,21 @@ internal fun Modifier.playerGlassCard(
     val material = LocalPlayerGlassMaterial.current
     if (glass && material != null) return this.then(material.cardModifier(0.dp, 0.dp, radius, contentColor))
     val shape = RoundedCornerShape(radius)
-    val base =
-        if (glass) {
-            if (contentColor.luminance() > 0.5f) Color.Black else Color.White
-        } else {
-            lerp(Color.Black, MaterialTheme.colorScheme.primary, 0.08f)
-        }
-    // Keep a contrast scrim even at zero tint so text remains legible.
-    val opacity = if (glass) playerGlassOpacity(settings.glassStyle, settings.glassTintStrength) else 0.86f
-    val surface =
-        background(
-            Brush.verticalGradient(
-                listOf(
-                    base.copy(alpha = opacity),
-                    base.copy(
-                        alpha =
-                            opacity * if (glass) 0.78f else 0.92f,
-                    ),
-                ),
-            ),
-            shape,
-        )
-    return if (glass) {
-        surface.border(
-            1.dp,
-            glassEdgeBrush(settings.glassStyle == "CLEAR"),
-            shape,
-        )
-    } else {
-        surface
+    val lightText = contentColor.luminance() > 0.5f
+    if (!glass) {
+        // Flat is an opaque tonal sheet, so it stays clearly different from the translucent glass card.
+        val primary = MaterialTheme.colorScheme.primary
+        val sheet = if (lightText) lerp(Color.Black, primary, 0.18f) else lerp(Color.White, primary, 0.1f)
+        return this.background(sheet.copy(alpha = 0.95f), shape)
     }
+    // Without the native glass material: a light veil over a thin contrast scrim, with a bright rim.
+    val veil = if (lightText) Color.White else Color.Black
+    val scrim = if (lightText) Color.Black else Color.White
+    val scrimAlpha = playerGlassOpacity(settings.glassStyle, settings.glassTintStrength) * 0.55f
+    return this
+        .background(scrim.copy(alpha = scrimAlpha), shape)
+        .background(Brush.linearGradient(listOf(veil.copy(alpha = 0.22f), veil.copy(alpha = 0.05f))), shape)
+        .border(1.dp, glassEdgeBrush(settings.glassStyle == "CLEAR"), shape)
 }
 
 /** Leaves the player's header and queue controls outside the floating card. */

@@ -26,11 +26,14 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -55,10 +58,20 @@ import com.metrolist.shared.generated.resources.share_color_brightness
 import com.metrolist.shared.generated.resources.share_color_hue
 import com.metrolist.shared.generated.resources.share_color_saturation
 import com.metrolist.shared.generated.resources.share_gradient_angle
+import com.metrolist.shared.generated.resources.share_gradient_anim_aurora
+import com.metrolist.shared.generated.resources.share_gradient_anim_neon
+import com.metrolist.shared.generated.resources.share_gradient_anim_ocean
+import com.metrolist.shared.generated.resources.share_gradient_anim_rose
+import com.metrolist.shared.generated.resources.share_gradient_anim_sunset
+import com.metrolist.shared.generated.resources.share_gradient_animated
 import com.metrolist.shared.generated.resources.share_gradient_aurora
 import com.metrolist.shared.generated.resources.share_gradient_colors
 import com.metrolist.shared.generated.resources.share_gradient_glow
 import com.metrolist.shared.generated.resources.share_gradient_linear
+import com.metrolist.shared.generated.resources.share_gradient_motion_flow
+import com.metrolist.shared.generated.resources.share_gradient_motion_off
+import com.metrolist.shared.generated.resources.share_gradient_motion_pulse
+import com.metrolist.shared.generated.resources.share_gradient_motion_rotate
 import com.metrolist.shared.generated.resources.share_gradient_pattern
 import com.metrolist.shared.generated.resources.share_gradient_preset_cover
 import com.metrolist.shared.generated.resources.share_gradient_preset_midnight
@@ -137,7 +150,7 @@ internal const val MAX_CARD_OFFSET = 0.6f
 internal const val MAX_CARD_TILT = 60f
 
 @Composable
-private fun LabeledSlider(
+internal fun LabeledSlider(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
@@ -149,6 +162,60 @@ private fun LabeledSlider(
         Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, modifier = Modifier.width(112.dp))
         Slider(value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range, enabled = enabled, modifier = Modifier.weight(1f))
         Text(valueText, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(44.dp))
+    }
+}
+
+private enum class AnimatedGradientTemplate(
+    val label: StringResource,
+    val pattern: PosterGradientPattern,
+    val colors: List<Color>,
+    val angle: Float,
+    val motion: PosterGradientMotion,
+) {
+    AURORA(Res.string.share_gradient_anim_aurora, PosterGradientPattern.AURORA, listOf(Color(0xFF021B2B), Color(0xFF00B894), Color(0xFF6C5CE7), Color(0xFF0A0A1F)), 150f, PosterGradientMotion.FLOW),
+    SUNSET(Res.string.share_gradient_anim_sunset, PosterGradientPattern.LINEAR, listOf(Color(0xFFFF5E62), Color(0xFFFFB36B), Color(0xFF6A2C91), Color(0xFFFF5E62)), 20f, PosterGradientMotion.FLOW),
+    OCEAN(Res.string.share_gradient_anim_ocean, PosterGradientPattern.RADIAL, listOf(Color(0xFF6FD3FF), Color(0xFF0D47A1), Color(0xFF020B24)), 0f, PosterGradientMotion.PULSE),
+    NEON(Res.string.share_gradient_anim_neon, PosterGradientPattern.LINEAR, listOf(Color(0xFFFF2E93), Color(0xFF7A2BFF), Color(0xFF14E1FF)), 0f, PosterGradientMotion.ROTATE),
+    ROSE(Res.string.share_gradient_anim_rose, PosterGradientPattern.GLOW, listOf(Color(0xFFF48FB1), Color(0xFF9C27B0), Color(0xFF12081F)), 60f, PosterGradientMotion.FLOW),
+}
+
+/** Motion choices and ready-made animated gradients for the video; the colours stay editable in the gradient editor. */
+@Composable
+internal fun AnimatedGradientControls(
+    gradient: PosterGradient,
+    enabled: Boolean,
+    onChange: (PosterGradient) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(Res.string.share_gradient_animated), style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PosterGradientMotion.entries.forEach { option ->
+                LiquidGlassChip(
+                    selected = gradient.motion == option,
+                    enabled = enabled,
+                    onClick = { onChange(gradient.copy(motion = option)) },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (option) {
+                                    PosterGradientMotion.NONE -> Res.string.share_gradient_motion_off
+                                    PosterGradientMotion.FLOW -> Res.string.share_gradient_motion_flow
+                                    PosterGradientMotion.PULSE -> Res.string.share_gradient_motion_pulse
+                                    PosterGradientMotion.ROTATE -> Res.string.share_gradient_motion_rotate
+                                },
+                            ),
+                            maxLines = 1,
+                        )
+                    },
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            AnimatedGradientTemplate.entries.forEach { template ->
+                val value = PosterGradient(template.pattern, template.colors, template.angle, template.motion)
+                PresetSwatch(stringResource(template.label), value, enabled) { onChange(value) }
+            }
+        }
     }
 }
 
@@ -320,12 +387,18 @@ private fun PresetSwatch(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    var time by remember { mutableLongStateOf(0L) }
+    if (gradient.motion != PosterGradientMotion.NONE) {
+        LaunchedEffect(gradient.motion) {
+            while (true) withFrameMillis { time = it }
+        }
+    }
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(68.dp)) {
         Box(
             Modifier
                 .size(width = 68.dp, height = 44.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .drawBehind { drawPosterGradient(gradient) }
+                .drawBehind { drawPosterGradient(gradient, time) }
                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                 .clickable(enabled = enabled, onClick = onClick),
         )

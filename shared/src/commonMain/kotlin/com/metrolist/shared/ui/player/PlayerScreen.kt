@@ -545,7 +545,16 @@ fun PlayerScreen(
     val toggleDisplayedLike = { if (displaysPlayingSong) viewModel.toggleLike() }
     val shareScope = rememberCoroutineScope()
     var sharingPlayerImage by remember { mutableStateOf(false) }
-    val shareDisplayedSong = { if (displaysPlayingSong) viewModel.shareSong() }
+    var showShareChoice by remember { mutableStateOf(false) }
+    val shareDisplayedSong = {
+        if (displaysPlayingSong) {
+            if (onSharePlayerImage != null && currentSong != null) {
+                showShareChoice = true
+            } else {
+                viewModel.shareSong()
+            }
+        }
+    }
     val sharePlayerView = {
         if (displaysPlayingSong && !sharingPlayerImage && onSharePlayerImage != null && currentSong != null) {
             sharingPlayerImage = true
@@ -1079,11 +1088,17 @@ fun PlayerScreen(
                 platform.rememberPlayerGlassMaterial(
                     enabled =
                         contentActive && bottomSheetState.isSettledExpanded && !isFullscreen && !isInPipMode &&
-                            playerType == PlayerType.GLASS_CARD && Settings.shared.glassNavigation && Settings.shared.glassPlayer &&
-                            !uiState.isLyricsVisible && !Settings.shared.glassLightMode && LocalPlayerEffectsAllowed.current,
+                            (
+                                (
+                                    playerType == PlayerType.GLASS_CARD && Settings.shared.glassNavigation &&
+                                        Settings.shared.glassPlayer && !uiState.isLyricsVisible
+                                ) ||
+                                    (uiState.isLyricsVisible && Settings.shared.lyricsPanelStyle == "GLASS")
+                            ) &&
+                            !Settings.shared.glassLightMode && LocalPlayerEffectsAllowed.current,
                     // The native overlay has not yet been proven under scroll clipping.
                     preferCompose =
-                        useLandscapeLayout ||
+                        useLandscapeLayout || uiState.isLyricsVisible ||
                             maxHeight < MinPortraitPlayerHeight + if (playerType == PlayerType.GLASS_CARD) 96.dp else 0.dp,
                 )
             val hasVisibleVideoTransitionIndicator =
@@ -2997,6 +3012,14 @@ fun PlayerScreen(
                                             },
                                         ).takeIf { onSharePlayerImage != null && currentSong != null },
                                     ),
+                        )
+                    }
+
+                    if (showShareChoice) {
+                        PlayerShareChoice(
+                            onShareSong = { if (displaysPlayingSong) viewModel.shareSong() },
+                            onSharePlayerView = { sharePlayerView() },
+                            onDismiss = { showShareChoice = false },
                         )
                     }
 

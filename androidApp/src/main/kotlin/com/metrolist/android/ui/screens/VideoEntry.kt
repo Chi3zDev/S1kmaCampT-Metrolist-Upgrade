@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,16 +26,19 @@ import com.metrolist.shared.ui.components.glassCardColor
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import org.jetbrains.compose.resources.stringResource
 
+private val VideoEntryRadius = 24.dp
+
 @Composable
 fun VideoEntry(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxWidth()) {
-        LocalThemeGlassBackdrop.current?.Background(radius = 12.dp, modifier = Modifier.matchParentSize())
+        LocalThemeGlassBackdrop.current?.Background(radius = VideoEntryRadius, modifier = Modifier.matchParentSize())
         Card(
             onClick = onClick,
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(VideoEntryRadius),
             colors = CardDefaults.cardColors(containerColor = glassCardColor(MaterialTheme.colorScheme.secondaryContainer)),
             border = glassCardBorder(),
         ) {

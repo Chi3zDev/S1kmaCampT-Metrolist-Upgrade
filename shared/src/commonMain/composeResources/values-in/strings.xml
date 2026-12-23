@@ -2811,4 +2811,26 @@
     <string name="lyrics_panel_none">Otomatis</string>
     <string name="lyrics_panel_flat">Datar</string>
     <string name="lyrics_panel_glass">Liquid Glass</string>
+    <string name="share_tab_music">Musik</string>
+    <string name="share_music_add">Tambah musik</string>
+    <string name="share_music_limit">Maksimal 6 lagu dalam satu poster. Pilih dari antrean.</string>
+    <string name="share_music_empty">Tidak ada lagu lain di antrean.</string>
+    <string name="share_collage_layout">Tata letak</string>
+    <string name="share_collage_list">Daftar</string>
+    <string name="share_collage_grid">Kotak</string>
+    <string name="share_collage_stack">Tumpukan</string>
+    <string name="share_collage_feature">Utama</string>
+    <string name="share_gradient_animated">Gradasi animasi</string>
+    <string name="share_gradient_motion_off">Diam</string>
+    <string name="share_gradient_motion_flow">Mengalir</string>
+    <string name="share_gradient_motion_pulse">Berdenyut</string>
+    <string name="share_gradient_motion_rotate">Berputar</string>
+    <string name="share_gradient_anim_aurora">Aurora mengalir</string>
+    <string name="share_gradient_anim_sunset">Senja melayang</string>
+    <string name="share_gradient_anim_ocean">Laut berdenyut</string>
+    <string name="share_gradient_anim_neon">Neon berputar</string>
+    <string name="share_gradient_anim_rose">Asap mawar</string>
+    <string name="share_video_segment">Bagian lagu</string>
+    <string name="share_video_segment_range">%1$s – %2$s (%3$s)</string>
+    <string name="share_video_hint">Video menampilkan pemutar dengan suara lagu. Pilih bagian yang dibagikan, 3 sampai 30 detik.</string>
 </resources>

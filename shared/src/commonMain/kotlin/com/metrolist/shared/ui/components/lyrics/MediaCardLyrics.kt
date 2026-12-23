@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -266,7 +267,7 @@ internal fun DrawScope.drawMediaCardBackdrop(
             drawRect(style.backgroundColor)
             val custom = style.customGradient
             if (custom != null) {
-                drawPosterGradient(custom)
+                drawPosterGradient(custom, style.motionTimeMs)
             } else {
                 val colors = palette.firstOrNull()?.let(::getGradientColors) ?: listOf(style.backgroundColor, style.backgroundColor)
                 drawRect(Brush.linearGradient(colors))
@@ -275,27 +276,14 @@ internal fun DrawScope.drawMediaCardBackdrop(
     }
     when (style.background) {
         LyricsImageBackground.GLASS -> {
-            // The card is the brightest thing on the canvas: the rest is dimmed, most of all towards the corners.
-            drawRect(Color.Black.copy(alpha = 0.3f))
-            drawRect(
-                Brush.radialGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)),
-                    center = Offset(size.width / 2f, size.height / 2f),
-                    radius = max(size.width, size.height) * 0.78f,
-                ),
-            )
+            // A light, even dim keeps the artwork colours rich behind the card; a vignette here read as dirty corners.
+            drawRect(Color.Black.copy(alpha = 0.14f))
         }
 
         LyricsImageBackground.BLUR -> {
-            // Darker corners keep the frosted card the brightest thing on the canvas, and a soft sheen lies across the top.
-            drawRect(
-                Brush.radialGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.55f)),
-                    center = Offset(size.width / 2f, size.height / 2f),
-                    radius = max(size.width, size.height) * 0.78f,
-                ),
-            )
-            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.1f), Color.Transparent), endY = size.height * 0.4f))
+            // Only a soft sheen across the top: the cover colour fills the canvas without darkened corners.
+            drawRect(Color.Black.copy(alpha = 0.1f))
+            drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.08f), Color.Transparent), endY = size.height * 0.4f))
         }
 
         LyricsImageBackground.GRADIENT -> {
@@ -317,7 +305,10 @@ internal fun DrawScope.drawMediaCardBackdrop(
 }
 
 /** Paints one of the user's gradient patterns over the whole canvas. */
-internal fun DrawScope.drawPosterGradient(gradient: PosterGradient) {
+internal fun DrawScope.drawPosterGradient(
+    gradient: PosterGradient,
+    timeMs: Long = 0L,
+) {
     val colors = gradient.colors
     if (colors.isEmpty()) return
     if (colors.size == 1) {
@@ -327,7 +318,12 @@ internal fun DrawScope.drawPosterGradient(gradient: PosterGradient) {
     val w = size.width
     val h = size.height
     val reach = max(w, h)
-    val radians = gradient.angle * PI.toFloat() / 180f
+    val seconds = if (gradient.motion == PosterGradientMotion.NONE) 0f else timeMs / 1000f
+    val turn = if (gradient.motion == PosterGradientMotion.ROTATE) seconds * 28f else 0f
+    // Flow drifts the colours and the light across the poster; pulse makes the light swell and shrink.
+    val orbit = if (gradient.motion == PosterGradientMotion.FLOW) seconds * 0.6f else 0f
+    val breathe = if (gradient.motion == PosterGradientMotion.PULSE) 1f + 0.16f * sin(seconds * 1.7f) else 1f
+    val radians = (gradient.angle + turn) * PI.toFloat() / 180f
     val dx = sin(radians)
     val dy = cos(radians)
     val half = (abs(w * dx) + abs(h * dy)) / 2f
@@ -344,11 +340,20 @@ internal fun DrawScope.drawPosterGradient(gradient: PosterGradient) {
 
     when (gradient.pattern) {
         PosterGradientPattern.LINEAR -> {
-            drawRect(Brush.linearGradient(colors, start = start, end = end))
+            if (gradient.motion == PosterGradientMotion.FLOW) {
+                // A mirrored gradient slid along its direction never shows an edge.
+                val slide = (seconds * 0.14f) * half
+                val shift = Offset(dx * slide, dy * slide)
+                val span = Offset(dx * half * 0.9f, dy * half * 0.9f)
+                drawRect(Brush.linearGradient(colors, start = start + shift, end = start + shift + span * 2f, tileMode = TileMode.Mirror))
+            } else {
+                drawRect(Brush.linearGradient(colors, start = start, end = end))
+            }
         }
 
         PosterGradientPattern.RADIAL -> {
-            drawRect(Brush.radialGradient(colors, center = centre, radius = reach * 0.75f))
+            val moved = Offset(centre.x + sin(orbit) * w * 0.16f, centre.y - cos(orbit) * h * 0.1f)
+            drawRect(Brush.radialGradient(colors, center = moved, radius = reach * 0.75f * breathe))
         }
 
         PosterGradientPattern.GLOW -> {
@@ -356,17 +361,18 @@ internal fun DrawScope.drawPosterGradient(gradient: PosterGradient) {
             drawRect(colors.last())
             val clouds = colors.dropLast(1)
             clouds.forEachIndexed { index, color ->
-                val angle = radians + index * 2.4f
+                val angle = radians + index * 2.4f + orbit
                 val at = Offset(centre.x + sin(angle) * w * 0.32f, centre.y - cos(angle) * h * 0.3f)
-                glow(color, at, reach * (0.85f - 0.1f * index.coerceAtMost(3)), 0.95f)
+                glow(color, at, reach * (0.85f - 0.1f * index.coerceAtMost(3)) * breathe, 0.95f)
             }
         }
 
         PosterGradientPattern.AURORA -> {
             drawRect(Brush.linearGradient(colors, start = start, end = end))
             val middle = colors[colors.size / 2]
-            glow(middle, Offset(centre.x + dx * half * 0.45f, centre.y + dy * half * 0.45f), reach * 0.7f, 0.55f)
-            glow(colors.last(), Offset(centre.x + dx * half * 0.95f, centre.y + dy * half * 0.95f), reach * 0.45f, 0.4f)
+            val sway = sin(orbit) * 0.3f
+            glow(middle, Offset(centre.x + dx * half * (0.45f + sway), centre.y + dy * half * (0.45f + sway)), reach * 0.7f * breathe, 0.55f)
+            glow(colors.last(), Offset(centre.x + dx * half * (0.95f - sway), centre.y + dy * half * (0.95f - sway)), reach * 0.45f * breathe, 0.4f)
         }
     }
 }
@@ -402,7 +408,7 @@ internal fun DrawScope.drawMediaCard(
     val cardPath = Path().apply { addRoundRect(RoundRect(card.left * scale, card.top * scale, card.right * scale, card.bottom * scale, CornerRadius(radius * scale))) }
     when (style.background) {
         LyricsImageBackground.SOLID -> drawDarkCard(card, cardPath, scale)
-        LyricsImageBackground.GLASS -> drawClearGlassCard(card, cardPath, scale, backdrop, style.backgroundColor)
+        LyricsImageBackground.GLASS -> drawClearGlassCard(card, cardPath, scale, backdrop, style.backgroundColor, darkText)
         // Light text needs the dark smoked card; dark text keeps the white frosted card so it stays readable.
         LyricsImageBackground.BLUR -> if (darkText) drawFrostedCard(layout, cardPath, scale, true) else drawSmokedGlassCard(card, cardPath, scale, backdrop, style.backgroundColor)
         else -> drawFrostedCard(layout, cardPath, scale, darkText)
@@ -512,6 +518,7 @@ private fun DrawScope.drawClearGlassCard(
     scale: Float,
     backdrop: ImageBitmap?,
     fallback: Color,
+    darkText: Boolean,
 ) {
     clipPath(cardPath) {
         if (backdrop != null) {
@@ -519,14 +526,20 @@ private fun DrawScope.drawClearGlassCard(
         } else {
             drawRect(fallback.copy(alpha = 0.7f))
         }
-        drawRect(
-            Brush.verticalGradient(
-                listOf(Color.White.copy(alpha = 0.3f), Color.White.copy(alpha = 0.2f), Color.White.copy(alpha = 0.27f)),
-                startY = card.top * scale,
-                endY = card.bottom * scale,
-            ),
-        )
-        drawEdgeFalloff(cardPath, scale, Color.White, totalAlpha = 0.22f, depth = 18f)
+        // Light text sits on a slightly deepened glass (like the iOS card, never milky white); dark text keeps a brighter veil.
+        if (darkText) {
+            drawRect(Color.White.copy(alpha = 0.3f))
+        } else {
+            drawRect(Color.Black.copy(alpha = 0.2f))
+            drawRect(
+                Brush.verticalGradient(
+                    listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.03f)),
+                    startY = card.top * scale,
+                    endY = card.bottom * scale,
+                ),
+            )
+        }
+        drawEdgeFalloff(cardPath, scale, Color.White, totalAlpha = 0.1f, depth = 14f)
     }
     val topLeft = Offset(card.left * scale, card.top * scale)
     val bottomRight = Offset(card.right * scale, card.bottom * scale)
@@ -534,10 +547,10 @@ private fun DrawScope.drawClearGlassCard(
     drawPath(
         cardPath,
         Brush.linearGradient(
-            0f to Color.White.copy(alpha = 0.95f),
-            0.35f to Color.White.copy(alpha = 0.45f),
-            0.65f to Color.White.copy(alpha = 0.45f),
-            1f to Color.White.copy(alpha = 0.9f),
+            0f to Color.White.copy(alpha = 0.7f),
+            0.35f to Color.White.copy(alpha = 0.22f),
+            0.65f to Color.White.copy(alpha = 0.22f),
+            1f to Color.White.copy(alpha = 0.6f),
             start = topLeft,
             end = bottomRight,
         ),
@@ -581,7 +594,7 @@ private fun DrawScope.drawSmokedGlassCard(
         } else {
             drawRect(fallback)
         }
-        drawRect(Color.Black.copy(alpha = 0.34f))
+        drawRect(Color.Black.copy(alpha = 0.26f))
         drawRect(
             Brush.verticalGradient(
                 listOf(Color.White.copy(alpha = 0.13f), Color.Transparent),
@@ -589,7 +602,7 @@ private fun DrawScope.drawSmokedGlassCard(
                 endY = (card.top + card.height * 0.45f) * scale,
             ),
         )
-        drawEdgeFalloff(cardPath, scale, Color.Black, totalAlpha = 0.34f, depth = 16f)
+        drawEdgeFalloff(cardPath, scale, Color.Black, totalAlpha = 0.12f, depth = 16f)
     }
     drawPath(
         cardPath,

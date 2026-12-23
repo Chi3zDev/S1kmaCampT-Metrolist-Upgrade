@@ -36,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -222,6 +223,8 @@ fun HomeScreen(
                 ).coerceIn(0.22f, 0.9f),
         )
     val glassActionBorder = BorderStroke(1.dp, glassEdgeBrush(Settings.shared.glassStyle == "CLEAR"))
+    // The default FAB shadow draws a second outline around the glass.
+    val glassActionElevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp)
     var showFloatingActions by remember { mutableStateOf(true) }
     val fabNestedScrollConnection =
         remember {
@@ -473,6 +476,7 @@ fun HomeScreen(
                             onClick = onNavigateToRecognition,
                             modifier = if (glassActions) Modifier.border(glassActionBorder, RoundedCornerShape(16.dp)) else Modifier,
                             shape = RoundedCornerShape(if (glassActions) 16.dp else 8.dp),
+                            elevation = if (glassActions) glassActionElevation else FloatingActionButtonDefaults.elevation(),
                             containerColor = if (glassActions) glassActionColor else MaterialTheme.colorScheme.primaryContainer,
                             contentColor =
                                 if (glassActions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
@@ -488,6 +492,7 @@ fun HomeScreen(
                             onClick = ::shuffleHomeContent,
                             modifier = if (glassActions) Modifier.border(glassActionBorder, RoundedCornerShape(16.dp)) else Modifier,
                             shape = RoundedCornerShape(if (glassActions) 16.dp else 12.dp),
+                            elevation = if (glassActions) glassActionElevation else FloatingActionButtonDefaults.elevation(),
                             containerColor = if (glassActions) glassActionColor else MaterialTheme.colorScheme.primaryContainer,
                             contentColor =
                                 if (glassActions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimaryContainer,
