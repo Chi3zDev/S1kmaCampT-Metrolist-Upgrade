@@ -13,6 +13,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -29,15 +30,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import kotlin.math.ceil
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** How the posters of several songs sit on the player poster. */
-internal enum class PosterCollageTemplate { LIST, GRID, STACK, FEATURE }
+/** The two looks of the music poster: tilted iOS media cards, or a Spotify-style carousel with a mini player. */
+internal enum class PosterCollageTemplate { IOS_CARDS, CAROUSEL }
+
+/** Ready-made places for the song posters of a [template]; the user can still move every poster afterwards. */
+internal enum class PosterArrangement(
+    val template: PosterCollageTemplate,
+) {
+    FAN(PosterCollageTemplate.IOS_CARDS),
+    CASCADE(PosterCollageTemplate.IOS_CARDS),
+    ZIGZAG(PosterCollageTemplate.IOS_CARDS),
+    GRID(PosterCollageTemplate.IOS_CARDS),
+    CENTERED(PosterCollageTemplate.CAROUSEL),
+    RAISED(PosterCollageTemplate.CAROUSEL),
+    TILTED(PosterCollageTemplate.CAROUSEL),
+}
 
 /** One song of the player poster, with its cover when it has been loaded. */
 internal data class PosterCollageTrack(
@@ -46,12 +61,137 @@ internal data class PosterCollageTrack(
     val artwork: ImageBitmap?,
 )
 
-private const val POSTER_WIDTH = 340f
+/** Where one song poster sits, in poster units (340 wide): its centre, size and turn, and how far from the centre it is in a carousel. */
+internal data class CollageSlot(
+    val centerX: Float,
+    val centerY: Float,
+    val width: Float,
+    val height: Float,
+    val rotation: Float,
+    val depth: Int = 0,
+    val side: Int = 0,
+    val perspective: Boolean = false,
+) {
+    val rect: Rect get() = Rect(centerX - width / 2f, centerY - height / 2f, centerX + width / 2f, centerY + height / 2f)
+}
 
-/** The player poster of two to six songs, laid out by [template] over the same backdrops as the one-song poster. */
+private const val POSTER_WIDTH = 340f
+private const val IOS_RATIO = 1.42f
+private const val CAROUSEL_TOP = 190f
+private val CarouselSizes = floatArrayOf(196f, 150f, 112f, 84f)
+private val CarouselDistance = floatArrayOf(0f, 118f, 172f, 205f)
+
+/** The posters' places for [arrangement], moved, turned and resized by what the user changed in [adjustments]. */
+internal fun collageSlots(
+    arrangement: PosterArrangement,
+    count: Int,
+    posterHeight: Float,
+    adjustments: List<PosterCardTransform>,
+): List<CollageSlot> {
+    val base = if (arrangement.template == PosterCollageTemplate.IOS_CARDS) iosSlots(arrangement, count, posterHeight) else carouselSlots(arrangement, count)
+    return base.mapIndexed { index, slot ->
+        val change = adjustments.getOrNull(index) ?: PosterCardTransform()
+        slot.copy(
+            centerX = slot.centerX + change.offsetX * POSTER_WIDTH,
+            centerY = slot.centerY + change.offsetY * posterHeight,
+            width = slot.width * change.scale,
+            height = slot.height * change.scale,
+            rotation = slot.rotation + change.rotation,
+        )
+    }
+}
+
+/** Which poster is painted first; the picked one of the iOS cards ends on top, a carousel keeps its depth. */
+internal fun collageDrawOrder(
+    template: PosterCollageTemplate,
+    slots: List<CollageSlot>,
+    selected: Int,
+): List<Int> =
+    if (template == PosterCollageTemplate.IOS_CARDS) {
+        slots.indices.filter { it != selected } + slots.indices.filter { it == selected }
+    } else {
+        slots.indices.sortedWith(compareByDescending<Int> { slots[it].depth }.thenBy { it })
+    }
+
+private fun iosSlots(
+    arrangement: PosterArrangement,
+    count: Int,
+    height: Float,
+): List<CollageSlot> {
+    val width =
+        when {
+            count <= 2 -> 188f
+            count == 3 -> 170f
+            count == 4 -> 152f
+            count == 5 -> 140f
+            else -> 130f
+        }
+    val cardHeight = width * IOS_RATIO
+    val gaps = (count - 1).coerceAtLeast(1)
+    val middle = (count - 1) / 2f
+    val centreY = height / 2f
+    val reachX = POSTER_WIDTH - 28f - width
+    val reachY = height - 60f - cardHeight
+    return when (arrangement) {
+        PosterArrangement.FAN -> {
+            val step = minOf(reachX / gaps, 74f)
+            List(count) { i ->
+                val t = i - middle
+                CollageSlot(POSTER_WIDTH / 2f + t * step, centreY + t * t * 9f - 10f, width, cardHeight, t * 30f / gaps)
+            }
+        }
+
+        PosterArrangement.CASCADE ->
+            List(count) { i ->
+                val u = i / gaps.toFloat() - 0.5f
+                CollageSlot(POSTER_WIDTH / 2f + u * reachX, centreY + u * reachY, width, cardHeight, if (i % 2 == 0) -8f else 6f)
+            }
+
+        PosterArrangement.ZIGZAG ->
+            List(count) { i ->
+                val u = i / gaps.toFloat() - 0.5f
+                CollageSlot(POSTER_WIDTH / 2f + (if (i % 2 == 0) -1f else 1f) * width * 0.3f, centreY + u * reachY, width, cardHeight, if (i % 2 == 0) -5f else 5f)
+            }
+
+        else -> {
+            val rows = ceil(count / 2f).toInt()
+            val cell = min(width, min((POSTER_WIDTH - 38f) / 2f, ((height - 60f - 8f * (rows - 1)) / rows) / IOS_RATIO))
+            val cellHeight = cell * IOS_RATIO
+            List(count) { i ->
+                val row = i / 2
+                val alone = count % 2 == 1 && i == count - 1
+                val x = if (alone) POSTER_WIDTH / 2f else POSTER_WIDTH / 2f + (if (i % 2 == 0) -1f else 1f) * (cell / 2f + 5f)
+                CollageSlot(x, centreY + (row - (rows - 1) / 2f) * (cellHeight + 8f), cell, cellHeight, if (i % 2 == 0) -3f else 3f)
+            }
+        }
+    }
+}
+
+private fun carouselSlots(
+    arrangement: PosterArrangement,
+    count: Int,
+): List<CollageSlot> =
+    List(count) { i ->
+        val depth = ((i + 1) / 2).coerceAtMost(CarouselSizes.lastIndex)
+        val side = if (i == 0) 0 else if (i % 2 == 1) 1 else -1
+        val size = CarouselSizes[depth]
+        val centreY =
+            when (arrangement) {
+                PosterArrangement.RAISED -> CAROUSEL_TOP - depth * 24f
+                PosterArrangement.TILTED -> CAROUSEL_TOP + depth * 12f
+                else -> CAROUSEL_TOP
+            }
+        val rotation = if (arrangement == PosterArrangement.TILTED) side * depth * 8f else 0f
+        val perspective = arrangement != PosterArrangement.TILTED && depth > 0
+        CollageSlot(POSTER_WIDTH / 2f + side * CarouselDistance[depth], centreY, if (perspective) size * 0.88f else size, size, rotation, depth, side, perspective)
+    }
+
+/** The music poster of two to six songs, laid out by [template] over the same backdrops as the one-song poster. */
 internal fun renderPlayerCollagePoster(
     tracks: List<PosterCollageTrack>,
-    template: PosterCollageTemplate,
+    arrangement: PosterArrangement,
+    adjustments: List<PosterCardTransform>,
+    selected: Int,
     blurredArtwork: ImageBitmap?,
     palette: List<Color>,
     style: LyricsImageStyle,
@@ -64,6 +204,7 @@ internal fun renderPlayerCollagePoster(
     val unit = sizePx / POSTER_WIDTH
     val density = Density(unit, fontScale = 1f)
     val height = POSTER_WIDTH * aspect
+    val slots = collageSlots(arrangement, tracks.size, height, adjustments)
     CanvasDrawScope().draw(density, layoutDirection, Canvas(bitmap), Size(bitmap.width.toFloat(), bitmap.height.toFloat())) {
         drawMediaCardBackdrop(style, blurredArtwork, palette)
         val placement = style.cardTransform?.takeUnless { it.isIdentity }
@@ -76,12 +217,17 @@ internal fun renderPlayerCollagePoster(
             }
         }) {
             val painter = CollagePainter(this, unit, style, textMeasurer, density, layoutDirection)
-            val area = Rect(16f, 40f, POSTER_WIDTH - 16f, height - 40f)
-            when (template) {
-                PosterCollageTemplate.LIST -> painter.list(tracks, area)
-                PosterCollageTemplate.GRID -> painter.grid(tracks, area)
-                PosterCollageTemplate.STACK -> painter.stack(tracks, area)
-                PosterCollageTemplate.FEATURE -> painter.feature(tracks, area)
+            val progress =
+                style.songDurationMs
+                    ?.takeIf { it > 0L }
+                    ?.let { total -> (style.songPositionMs ?: 0L).toFloat() / total }
+                    ?.coerceIn(0f, 1f)
+            val order = collageDrawOrder(arrangement.template, slots, selected)
+            if (arrangement.template == PosterCollageTemplate.IOS_CARDS) {
+                order.forEach { painter.iosCard(tracks[it], slots[it], progress.takeIf { _ -> it == 0 }) }
+            } else {
+                order.forEach { painter.carouselCover(tracks[it], slots[it]) }
+                painter.carouselControls(tracks.first(), progress ?: 0f, height)
             }
         }
     }
@@ -162,6 +308,7 @@ private class CollagePainter(
         font: Float,
         color: Color,
         weight: FontWeight,
+        centered: Boolean = false,
     ) = with(scope) {
         val measured =
             measurer.measure(
@@ -173,116 +320,168 @@ private class CollagePainter(
                 density = textDensity,
                 layoutDirection = direction,
             )
-        drawText(measured, topLeft = Offset(left * unit, top * unit))
+        val x = if (centered) left * unit + (width * unit - measured.size.width) / 2f else left * unit
+        drawText(measured, topLeft = Offset(x, top * unit))
     }
 
-    fun list(
-        tracks: List<PosterCollageTrack>,
-        area: Rect,
+    private fun triangle(
+        centreX: Float,
+        centreY: Float,
+        size: Float,
+        forward: Boolean,
+        color: Color,
+    ) = with(scope) {
+        val dir = if (forward) 1f else -1f
+        val path =
+            Path().apply {
+                moveTo((centreX - dir * size * 0.5f) * unit, (centreY - size * 0.6f) * unit)
+                lineTo((centreX + dir * size * 0.55f) * unit, centreY * unit)
+                lineTo((centreX - dir * size * 0.5f) * unit, (centreY + size * 0.6f) * unit)
+                close()
+            }
+        drawPath(path, color)
+    }
+
+    private fun skip(
+        centreX: Float,
+        centreY: Float,
+        size: Float,
+        forward: Boolean,
+        color: Color,
     ) {
-        val rowHeight = min(76f, (area.height - 12f) / tracks.size)
-        val panelHeight = rowHeight * tracks.size + 12f
-        val top = area.top + (area.height - panelHeight) / 2f
-        panel(Rect(area.left, top, area.right, top + panelHeight), 22f)
-        tracks.forEachIndexed { index, track ->
-            val rowTop = top + 6f + index * rowHeight
-            val side = rowHeight - 14f
-            cover(track, Rect(area.left + 10f, rowTop + 7f, area.left + 10f + side, rowTop + 7f + side), 9f)
-            val textLeft = area.left + 10f + side + 11f
-            val textWidth = area.right - 12f - textLeft
-            val font = (side * 0.27f).coerceIn(10f, 15f)
-            text(track.title, textLeft, rowTop + rowHeight / 2f - font * 1.25f, textWidth, font, ink, FontWeight.Bold)
-            text(track.artist, textLeft, rowTop + rowHeight / 2f + font * 0.15f, textWidth, font * 0.86f, dim, FontWeight.Medium)
-            if (index < tracks.lastIndex) {
-                scope.drawLine(
-                    ink.copy(alpha = 0.12f),
-                    Offset(textLeft * unit, (rowTop + rowHeight) * unit),
-                    Offset((area.right - 10f) * unit, (rowTop + rowHeight) * unit),
-                    strokeWidth = 0.7f * unit,
-                )
+        val dir = if (forward) 1f else -1f
+        triangle(centreX - dir * size * 0.2f, centreY, size, forward, color)
+        scope.drawRoundRect(
+            color,
+            Offset((centreX + dir * size * 0.5f - size * 0.09f) * unit, (centreY - size * 0.6f) * unit),
+            Size(size * 0.18f * unit, size * 1.2f * unit),
+            CornerRadius(size * 0.05f * unit),
+        )
+    }
+
+    private fun bar(
+        left: Float,
+        top: Float,
+        width: Float,
+        thickness: Float,
+        progress: Float,
+    ) = with(scope) {
+        drawRoundRect(ink.copy(alpha = 0.22f), Offset(left * unit, top * unit), Size(width * unit, thickness * unit), CornerRadius(thickness * unit / 2f))
+        val filled = width * progress.coerceIn(0f, 1f)
+        if (filled > 0f) drawRoundRect(ink, Offset(left * unit, top * unit), Size(filled * unit, thickness * unit), CornerRadius(thickness * unit / 2f))
+    }
+
+    /** A song as a media card in the iOS style: cover, title, artist, progress and the three transport controls. */
+    fun iosCard(
+        track: PosterCollageTrack,
+        slot: CollageSlot,
+        progress: Float?,
+    ) {
+        val r = slot.rect
+        scope.withTransform({ rotate(slot.rotation, Offset(slot.centerX * unit, slot.centerY * unit)) }) {
+            panel(r, slot.width * 0.13f)
+            val pad = slot.width * 0.075f
+            val art = slot.width - pad * 2f
+            cover(track, Rect(r.left + pad, r.top + pad, r.left + pad + art, r.top + pad + art), slot.width * 0.075f)
+            val font = slot.width * 0.092f
+            val textTop = r.top + pad + art + slot.width * 0.035f
+            text(track.title, r.left + pad, textTop, art, font, ink, FontWeight.Bold)
+            text(track.artist, r.left + pad, textTop + font * 1.3f, art, font * 0.86f, dim, FontWeight.Medium)
+            bar(r.left + pad, r.top + slot.width * 1.2f, art, slot.width * 0.018f, progress ?: 0f)
+            val controlsY = r.top + slot.width * 1.32f
+            val glyph = slot.width * 0.055f
+            skip(r.center.x - slot.width * 0.22f, controlsY, glyph, false, ink)
+            triangle(r.center.x, controlsY, glyph * 1.5f, true, ink)
+            skip(r.center.x + slot.width * 0.22f, controlsY, glyph, true, ink)
+        }
+    }
+
+    /** A cover of the carousel; the ones beside the middle are narrower and lower at the far edge, so they look turned away. */
+    fun carouselCover(
+        track: PosterCollageTrack,
+        slot: CollageSlot,
+    ) = with(scope) {
+        val r = slot.rect
+        val px = rect(r)
+        if (slot.perspective && slot.rotation == 0f) {
+            val far = 0.8f
+            val strips = 28
+            val image = track.artwork
+            if (image != null) {
+                val crop = minOf(image.width, image.height)
+                val left = (image.width - crop) / 2
+                val top = (image.height - crop) / 2
+                for (k in 0 until strips) {
+                    val t0 = k / strips.toFloat()
+                    val t1 = (k + 1) / strips.toFloat()
+                    // The edge towards the middle of the poster is the near one and keeps its full height.
+                    val nearLeft = slot.side > 0
+                    val dstX = if (nearLeft) px.left + t0 * px.width else px.right - t1 * px.width
+                    val srcX = if (nearLeft) left + t0 * crop else left + (1f - t1) * crop
+                    val stripHeight = px.height * (1f - (1f - far) * (t0 + t1) / 2f)
+                    val srcWidth = (crop / strips + 1).coerceAtMost(image.width - srcX.toInt()).coerceAtLeast(1)
+                    drawImage(
+                        image,
+                        srcOffset = IntOffset(srcX.toInt(), top),
+                        srcSize = IntSize(srcWidth, crop),
+                        dstOffset = IntOffset(dstX.toInt(), (px.center.y - stripHeight / 2f).toInt()),
+                        dstSize = IntSize(ceil(px.width / strips).toInt() + 1, stripHeight.toInt()),
+                        filterQuality = FilterQuality.Low,
+                    )
+                }
+            }
+            val nearX = if (slot.side > 0) px.left else px.right
+            val farX = if (slot.side > 0) px.right else px.left
+            val shape =
+                Path().apply {
+                    moveTo(nearX, px.top)
+                    lineTo(farX, px.center.y - px.height * far / 2f)
+                    lineTo(farX, px.center.y + px.height * far / 2f)
+                    lineTo(nearX, px.bottom)
+                    close()
+                }
+            if (image == null) drawPath(shape, ink.copy(alpha = 0.15f))
+            // The further a cover is from the middle, the darker it is.
+            drawPath(shape, Color.Black.copy(alpha = 0.16f * slot.depth))
+        } else {
+            withTransform({ rotate(slot.rotation, Offset(slot.centerX * unit, slot.centerY * unit)) }) {
+                repeat(3) { i ->
+                    val grow = (i + 1) * 2.5f * unit
+                    drawRoundRect(
+                        Color.Black.copy(alpha = 0.06f),
+                        Offset(px.left - grow, px.top - grow + 4f * unit),
+                        Size(px.width + grow * 2f, px.height + grow * 2f),
+                        CornerRadius(slot.width * 0.06f * unit + grow),
+                    )
+                }
+                cover(track, r, slot.width * 0.06f)
+                if (slot.depth > 0) drawPath(roundPath(r, slot.width * 0.06f), Color.Black.copy(alpha = 0.16f * slot.depth))
             }
         }
     }
 
-    fun grid(
-        tracks: List<PosterCollageTrack>,
-        area: Rect,
+    /** Under the carousel: the song in the middle, its progress, the transport controls and a mini player bar. */
+    fun carouselControls(
+        track: PosterCollageTrack,
+        progress: Float,
+        height: Float,
     ) {
-        val columns = if (tracks.size == 2) 1 else 2
-        val rows = ceil(tracks.size / columns.toFloat()).toInt()
-        val gap = 12f
-        val textHeight = 30f
-        val cellWidth = (area.width - gap * (columns - 1)) / columns
-        val cellHeight = min(cellWidth + textHeight, (area.height - gap * (rows - 1)) / rows)
-        val art = min(cellWidth - 14f, cellHeight - textHeight - 4f)
-        val blockHeight = cellHeight * rows + gap * (rows - 1)
-        val top = area.top + (area.height - blockHeight) / 2f
-        tracks.forEachIndexed { index, track ->
-            val row = index / columns
-            val inRow = min(columns, tracks.size - row * columns)
-            val rowWidth = cellWidth * inRow + gap * (inRow - 1)
-            val left = area.left + (area.width - rowWidth) / 2f + (index % columns) * (cellWidth + gap)
-            val cellTop = top + row * (cellHeight + gap)
-            panel(Rect(left, cellTop, left + cellWidth, cellTop + cellHeight), 16f)
-            val artLeft = left + (cellWidth - art) / 2f
-            cover(track, Rect(artLeft, cellTop + 7f, artLeft + art, cellTop + 7f + art), 10f)
-            val font = (cellWidth * 0.085f).coerceIn(8f, 13f)
-            text(track.title, left + 9f, cellTop + 7f + art + 4f, cellWidth - 18f, font, ink, FontWeight.Bold)
-            text(track.artist, left + 9f, cellTop + 7f + art + 4f + font * 1.3f, cellWidth - 18f, font * 0.85f, dim, FontWeight.Medium)
-        }
-    }
-
-    fun stack(
-        tracks: List<PosterCollageTrack>,
-        area: Rect,
-    ) {
-        val listHeight = tracks.size * 17f + 16f
-        val stackArea = Rect(area.left, area.top, area.right, area.bottom - listHeight - 14f)
-        val side = min(stackArea.width * 0.6f, stackArea.height * 0.7f)
-        val angles = floatArrayOf(-9f, 7f, -4f, 10f, -7f, 5f)
-        val centre = Offset(stackArea.center.x, stackArea.center.y)
-        val spread = (stackArea.width - side) / 2f / max(1, tracks.size - 1) * 1.6f
-        // The first song is on top; the others fan out behind it.
-        for (index in tracks.indices.reversed()) {
-            val shift = (index - (tracks.size - 1) / 2f) * spread
-            val cardCentre = Offset((centre.x + shift) * unit, (centre.y + (index % 2) * 8f - 4f) * unit)
-            scope.withTransform({ rotate(angles[index % angles.size], cardCentre) }) {
-                val r = Rect(centre.x + shift - side / 2f, centre.y - side / 2f + (index % 2) * 8f - 4f, centre.x + shift + side / 2f, centre.y + side / 2f + (index % 2) * 8f - 4f)
-                panel(Rect(r.left - 6f, r.top - 6f, r.right + 6f, r.bottom + 6f), 18f)
-                cover(tracks[index], r, 12f)
-            }
-        }
-        val listTop = area.bottom - listHeight
-        panel(Rect(area.left, listTop, area.right, area.bottom), 18f)
-        tracks.forEachIndexed { index, track ->
-            val lineTop = listTop + 8f + index * 17f
-            text(track.title, area.left + 14f, lineTop, (area.width - 28f) * 0.58f, 10.5f, ink, FontWeight.Bold)
-            text(track.artist, area.left + 14f + (area.width - 28f) * 0.6f, lineTop + 0.5f, (area.width - 28f) * 0.4f, 9.5f, dim, FontWeight.Medium)
-        }
-    }
-
-    fun feature(
-        tracks: List<PosterCollageTrack>,
-        area: Rect,
-    ) {
-        val others = tracks.drop(1)
-        val strip = (area.width - 16f - 8f * (others.size - 1)) / others.size
-        val stripSide = min(strip, 62f)
-        val heroSide = min(area.width - 28f, area.height - stripSide - 150f)
-        val heroPanel = Rect(area.left, area.top, area.right, area.top + heroSide + 74f)
-        panel(heroPanel, 24f)
-        val heroLeft = area.left + (area.width - heroSide) / 2f
-        cover(tracks.first(), Rect(heroLeft, heroPanel.top + 14f, heroLeft + heroSide, heroPanel.top + 14f + heroSide), 16f)
-        text(tracks.first().title, area.left + 18f, heroPanel.top + heroSide + 24f, area.width - 36f, 17f, ink, FontWeight.Bold)
-        text(tracks.first().artist, area.left + 18f, heroPanel.top + heroSide + 47f, area.width - 36f, 13f, dim, FontWeight.Medium)
-        val stripTop = heroPanel.bottom + 14f
-        val rowWidth = stripSide * others.size + 8f * (others.size - 1)
-        val stripLeft = area.left + (area.width - rowWidth) / 2f
-        val stripPanel = Rect(stripLeft - 8f, stripTop - 8f, stripLeft + rowWidth + 8f, stripTop + stripSide + 8f)
-        panel(stripPanel, 18f)
-        others.forEachIndexed { index, track ->
-            val left = stripLeft + index * (stripSide + 8f)
-            cover(track, Rect(left, stripTop, left + stripSide, stripTop + stripSide), 10f)
-        }
+        val left = 30f
+        val width = POSTER_WIDTH - 60f
+        text(track.title, left, 318f, width, 17f, ink, FontWeight.Bold, centered = true)
+        text(track.artist, left, 341f, width, 13f, dim, FontWeight.Medium, centered = true)
+        bar(left, 378f, width, 3.5f, progress)
+        val controlsY = 428f
+        val centreX = POSTER_WIDTH / 2f
+        scope.drawCircle(ink, 25f * unit, Offset(centreX * unit, controlsY * unit))
+        triangle(centreX + 1.5f, controlsY, 18f, true, if (darkText) Color.White else Color.Black)
+        skip(centreX - 62f, controlsY, 15f, false, ink)
+        skip(centreX + 62f, controlsY, 15f, true, ink)
+        val mini = Rect(18f, height - 124f, POSTER_WIDTH - 18f, height - 66f)
+        panel(mini, 16f)
+        cover(track, Rect(mini.left + 8f, mini.top + 8f, mini.left + 50f, mini.top + 50f), 8f)
+        text(track.title, mini.left + 60f, mini.top + 12f, mini.width - 120f, 12f, ink, FontWeight.Bold)
+        text(track.artist, mini.left + 60f, mini.top + 29f, mini.width - 120f, 10.5f, dim, FontWeight.Medium)
+        triangle(mini.right - 26f, mini.center.y, 14f, true, ink)
     }
 }

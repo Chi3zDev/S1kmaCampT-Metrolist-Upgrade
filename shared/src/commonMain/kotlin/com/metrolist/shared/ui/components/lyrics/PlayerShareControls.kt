@@ -94,6 +94,7 @@ import com.metrolist.shared.generated.resources.share_gradient_preset_sunset
 import com.metrolist.shared.generated.resources.share_gradient_presets
 import com.metrolist.shared.generated.resources.share_gradient_radial
 import com.metrolist.shared.generated.resources.share_gradient_slot
+import com.metrolist.shared.generated.resources.share_song_hint
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -159,6 +160,31 @@ internal fun PosterCardControls(
 internal const val MIN_CARD_SCALE = 0.5f
 internal const val MAX_CARD_SCALE = 1.6f
 internal const val MAX_CARD_OFFSET = 0.6f
+/** Sliders for one song poster of the music poster: how far it is turned, how big it is and where it sits. */
+@Composable
+internal fun SongPlacementControls(
+    transform: PosterCardTransform,
+    enabled: Boolean,
+    onChange: (PosterCardTransform) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(Res.string.share_song_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LabeledSlider(stringResource(Res.string.share_card_horizontal), transform.offsetX, -1f..1f, "${(transform.offsetX * 100f).roundToInt()}", enabled) {
+            onChange(transform.copy(offsetX = it))
+        }
+        LabeledSlider(stringResource(Res.string.share_card_vertical), transform.offsetY, -1f..1f, "${(transform.offsetY * 100f).roundToInt()}", enabled) {
+            onChange(transform.copy(offsetY = it))
+        }
+        LabeledSlider(stringResource(Res.string.share_card_rotation), transform.rotation, -180f..180f, "${transform.rotation.roundToInt()}°", enabled) {
+            onChange(transform.copy(rotation = it))
+        }
+        LabeledSlider(stringResource(Res.string.share_card_size), transform.scale, MIN_CARD_SCALE..MAX_CARD_SCALE, "${(transform.scale * 100f).roundToInt()}%", enabled) {
+            onChange(transform.copy(scale = it))
+        }
+        TextButton(onClick = { onChange(PosterCardTransform()) }, enabled = enabled && !transform.isIdentity) { Text(stringResource(Res.string.reset)) }
+    }
+}
+
 internal const val MAX_CARD_TILT = 60f
 
 @Composable
