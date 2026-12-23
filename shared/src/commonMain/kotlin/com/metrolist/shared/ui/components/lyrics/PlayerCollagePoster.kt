@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextMeasurer
@@ -93,7 +94,7 @@ private class CollagePainter(
     private val unit: Float,
     private val style: LyricsImageStyle,
     private val measurer: TextMeasurer,
-    private val density: Density,
+    private val textDensity: Density,
     private val direction: LayoutDirection,
 ) {
     private val ink = style.textColor
@@ -169,7 +170,7 @@ private class CollagePainter(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 constraints = Constraints(maxWidth = (width * unit).toInt().coerceAtLeast(1)),
-                density = density,
+                density = textDensity,
                 layoutDirection = direction,
             )
         drawText(measured, topLeft = Offset(left * unit, top * unit))
