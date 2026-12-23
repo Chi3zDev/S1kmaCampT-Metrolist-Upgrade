@@ -22,6 +22,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -178,7 +179,7 @@ internal fun HomeHelpTopBarButton(
                                 dismissBubble()
                                 onClick()
                             },
-                            modifier = Modifier.padding(top = (-5).dp).widthIn(max = 260.dp),
+                            modifier = Modifier.offset(y = (-5).dp).widthIn(max = 260.dp),
                             shape = RoundedCornerShape(18.dp),
                             color = bubbleColor,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
