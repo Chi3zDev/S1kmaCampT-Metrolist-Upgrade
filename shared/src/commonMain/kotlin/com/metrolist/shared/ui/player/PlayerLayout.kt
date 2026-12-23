@@ -1003,6 +1003,47 @@ internal fun LandscapePlayerContent(
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
     val volume by playerConnection?.volume?.collectWhilePlayerActive() ?: remember { mutableFloatStateOf(1f) }
 
+    if (playerType == PlayerType.GLASS_CARD && !isTv && !uiState.isLyricsVisible && !showVideoSurface && currentSong != null) {
+        IosLandscapePlayerCard(
+            viewModel = viewModel,
+            currentSong = currentSong,
+            crossfadeNextArtworkUrl = crossfadeNextArtworkUrl,
+            artworkCrossfadeProgress = artworkCrossfadeProgress,
+            isPlaying = isPlaying,
+            isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+            duration = duration,
+            isLiked = isLiked,
+            queueTitle = uiState.queueTitle,
+            color = textBackgroundColor,
+            canSeek = !isListenTogetherGuest,
+            volume = volume,
+            onVolumeChange = { newVolume -> playerConnection?.setVolume(newVolume) },
+            onSkipPrevious = {
+                hapticManager.perform(HapticEvent.PRESS)
+                viewModel.previous()
+            },
+            onTogglePlay = viewModel::togglePlayPause,
+            onSkipNext = {
+                hapticManager.perform(HapticEvent.PRESS)
+                viewModel.next()
+            },
+            onOpenQueue = onOpenQueue,
+            onToggleLyrics = {
+                hapticManager.perform(HapticEvent.PRESS)
+                onIsLyricsVisibleChange(true)
+            },
+            onToggleLike = onToggleLike,
+            onShareSong = onShareSong,
+            onShowPlayerMenu = {
+                hapticManager.perform(HapticEvent.PRESS)
+                onShowPlayerMenu()
+            },
+            modifier = Modifier.landscapePlayerInsets(),
+            playPauseFocusRequester = playPauseFocusRequester,
+        )
+        return
+    }
+
     BoxWithConstraints(
         modifier =
             Modifier
