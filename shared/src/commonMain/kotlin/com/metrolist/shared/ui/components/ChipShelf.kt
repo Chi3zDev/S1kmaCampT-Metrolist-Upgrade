@@ -17,12 +17,14 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -183,7 +185,13 @@ fun LiquidGlassChip(
             checked = selected,
             onCheckedChange = { onClick() },
             enabled = enabled,
-            shapes = ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight),
+            shapes =
+                if (themeGlass) {
+                    // The glass renderer is a fixed pill, so the button must not morph its corners when checked or pressed.
+                    ToggleButtonShapes(CircleShape, CircleShape, CircleShape)
+                } else {
+                    ToggleButtonDefaults.shapesFor(ButtonDefaults.ExtraSmallContainerHeight)
+                },
             colors =
                 ToggleButtonDefaults.colors(
                     containerColor = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
@@ -207,7 +215,7 @@ fun LiquidGlassChip(
             modifier =
                 modifier
                     .heightIn(min = ButtonDefaults.ExtraSmallContainerHeight)
-                    .then(if (glassBorder != null) Modifier.border(glassBorder, ToggleButtonDefaults.shape) else Modifier)
+                    .then(if (glassBorder != null) Modifier.border(glassBorder, if (themeGlass) CircleShape else ToggleButtonDefaults.shape) else Modifier)
                     .tvFocusHighlight(ToggleButtonDefaults.shape)
                     .semantics { this.selected = selected },
         ) {

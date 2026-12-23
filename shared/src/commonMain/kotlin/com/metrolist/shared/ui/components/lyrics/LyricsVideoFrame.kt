@@ -47,12 +47,13 @@ internal fun renderLyricsVideoFrame(
     artwork: ImageBitmap?,
     blurredArtwork: ImageBitmap?,
     palette: List<Color>,
-    style: LyricsImageStyle,
+    baseStyle: LyricsImageStyle,
     textMeasurer: TextMeasurer,
     layoutDirection: LayoutDirection,
     widthPx: Int,
     heightPx: Int,
 ): ImageBitmap {
+    val style = baseStyle.copy(motionTimeMs = elapsedMs)
     val bitmap = ImageBitmap(widthPx, heightPx)
     val scale = widthPx / 340f
     val density = Density(scale, fontScale = 1f)

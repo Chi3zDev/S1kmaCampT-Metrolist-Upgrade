@@ -123,16 +123,22 @@ internal data class LyricsImageStyle(
     val customGradient: PosterGradient? = null,
     /** Where, how big and how turned the media card sits on the Player poster. */
     val cardTransform: PosterCardTransform? = null,
+    /** Time into the video, which moves an animated gradient; 0 for pictures. */
+    val motionTimeMs: Long = 0L,
 )
 
 /** The shapes the gradient background of the Player poster can take. */
 internal enum class PosterGradientPattern { LINEAR, RADIAL, GLOW, AURORA }
+
+/** How a gradient moves in a video: not at all, drifting, breathing or turning. */
+internal enum class PosterGradientMotion { NONE, FLOW, PULSE, ROTATE }
 
 /** [angle] is in degrees, 0 running top to bottom and 90 running left to right; the first colour is where the pattern begins. */
 internal data class PosterGradient(
     val pattern: PosterGradientPattern,
     val colors: List<Color>,
     val angle: Float = 35f,
+    val motion: PosterGradientMotion = PosterGradientMotion.NONE,
 )
 
 /**

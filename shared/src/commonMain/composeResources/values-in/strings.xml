@@ -2776,7 +2776,7 @@
     <string name="help_player_title">Ganti gaya pemutar</string>
     <string name="help_player_body">1. Buka Pemutar, lalu Gaya pemutar.\n2. Pilih Tipe pemutar: Modern, Vintage, Klasik, Piringan Hitam, Gaya iOS, atau Carousel.\nPiringan Hitam: geser piringan ke samping untuk menariknya keluar dari dek.\nCarousel: geser sampul ke kiri atau kanan untuk mengganti lagu di antrean.\nGaya iOS: sampul besar dengan kontrol sederhana, volume, dan tombol cepat di bawahnya.\nArtwork dan Pemutar mini di tempat yang sama mengubah sampul dan pemutar kecil.</string>
     <string name="help_share_player_title">Bagikan tampilan pemutar</string>
-    <string name="help_share_player_body">1. Buka pemutar, ketuk Opsi lainnya lalu pilih Bagikan tampilan pemutar.\n2. Di Latar pilih Kaca, Padat, Blur Artwork, atau Gradasi. Padat adalah kartu gelap di atas abu-abu, Kaca adalah kartu bening di atas sampul yang digelapkan.\n3. Dengan Gradasi kamu bisa memilih pola (Lurus, Melingkar, Cahaya, atau Aurora), pilihan siap pakai, warna sendiri lewat Rona, Saturasi, dan Kecerahan, serta sudutnya.\n4. Geser kartu di pratinjau untuk memindahkannya, cubit untuk mengubah ukuran, dan putar dengan dua jari untuk memutarnya. Tab Kartu punya penggeser yang sama dan tombol Atur ulang.\n5. Ketuk Bagikan jika sudah sesuai.</string>
+    <string name="help_share_player_body">1. Buka pemutar, ketuk Bagikan lalu pilih Bagikan tampilan pemutar.\n2. Di Latar pilih Kaca, Padat, Blur Artwork, atau Gradasi. Padat adalah kartu gelap di atas abu-abu, Kaca adalah kartu bening di atas sampul yang digelapkan.\n3. Dengan Gradasi kamu bisa memilih pola (Lurus, Melingkar, Cahaya, atau Aurora), pilihan siap pakai, warna sendiri lewat Rona, Saturasi, dan Kecerahan, serta sudutnya.\n4. Geser kartu di pratinjau untuk memindahkannya, cubit untuk mengubah ukuran, dan putar dengan dua jari untuk memutarnya. Tab Kartu punya penggeser yang sama dan tombol Atur ulang.\n5. Tab Musik menambah hingga 5 lagu lagi dari antrean (total 6) dan memilih tata letak poster mereka.\n6. Tab Video membagikan bagian lagu mana pun, 3 sampai 30 detik, sebagai video dengan suaranya, termasuk lagu tanpa lirik.\n7. Ketuk Bagikan jika sudah sesuai.</string>
     <string name="help_share_lyrics_title">Bagikan lirik sebagai gambar</string>
     <string name="help_share_lyrics_body">1. Buka lirik di pemutar, pilih baris yang diinginkan (maksimal enam baris berurutan) lalu pilih Bagikan lirik.\n2. Gaya: Klasik, Kartu Kaca, Fokus, atau Pemutar.\n3. Latar: Kaca, Padat, Blur Artwork, atau Gradasi. Teks mengatur warna dan ketebalan, Format mengatur ukuran: cerita, persegi, potret, atau lanskap.\n4. Pilih Simpan PNG atau langsung bagikan ke aplikasi lain.</string>
     <string name="help_lyrics_video_title">Buat video lirik</string>
@@ -2811,4 +2811,26 @@
     <string name="lyrics_panel_none">Otomatis</string>
     <string name="lyrics_panel_flat">Datar</string>
     <string name="lyrics_panel_glass">Liquid Glass</string>
+    <string name="share_tab_music">Musik</string>
+    <string name="share_music_add">Tambah musik</string>
+    <string name="share_music_limit">Maksimal 6 lagu dalam satu poster. Pilih dari antrean.</string>
+    <string name="share_music_empty">Tidak ada lagu lain di antrean.</string>
+    <string name="share_collage_layout">Tata letak</string>
+    <string name="share_collage_list">Daftar</string>
+    <string name="share_collage_grid">Kotak</string>
+    <string name="share_collage_stack">Tumpukan</string>
+    <string name="share_collage_feature">Utama</string>
+    <string name="share_gradient_animated">Gradasi animasi</string>
+    <string name="share_gradient_motion_off">Diam</string>
+    <string name="share_gradient_motion_flow">Mengalir</string>
+    <string name="share_gradient_motion_pulse">Berdenyut</string>
+    <string name="share_gradient_motion_rotate">Berputar</string>
+    <string name="share_gradient_anim_aurora">Aurora mengalir</string>
+    <string name="share_gradient_anim_sunset">Senja melayang</string>
+    <string name="share_gradient_anim_ocean">Laut berdenyut</string>
+    <string name="share_gradient_anim_neon">Neon berputar</string>
+    <string name="share_gradient_anim_rose">Asap mawar</string>
+    <string name="share_video_segment">Bagian lagu</string>
+    <string name="share_video_segment_range">%1$s – %2$s (%3$s)</string>
+    <string name="share_video_hint">Video menampilkan pemutar dengan suara lagu. Pilih bagian yang dibagikan, 3 sampai 30 detik.</string>
 </resources>
