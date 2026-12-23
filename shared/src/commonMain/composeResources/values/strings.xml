@@ -5858,7 +5858,7 @@
     <string name="help_player_title">Change the player style</string>
     <string name="help_player_body">1. Open Player, then Player style.\n2. Pick a Player type: Modern, Vintage, Classic, Vinyl Record, iOS Style or Carousel.\nVinyl Record: swipe the record sideways to pull it out of the deck.\nCarousel: swipe the cover left or right to change song in the queue.\niOS Style: a large cover with simple glyph controls, volume and quick buttons below.\nArtwork and Mini player in the same place change the cover and the small player.</string>
     <string name="help_share_player_title">Share the player view</string>
-    <string name="help_share_player_body">1. Open the player, tap More options and choose Share player view.\n2. In Background choose Glass, Solid, Blurred artwork or Gradient. Solid is a dark card on grey, Glass is a clear card over the dimmed cover.\n3. With Gradient you can pick a pattern (Linear, Radial, Glow or Aurora), a ready-made preset, your own colors with Hue, Saturation and Brightness, and the angle.\n4. Drag the card on the preview to move it, pinch to resize it and twist two fingers to rotate it. The Card tab has sliders for the same and a Reset button.\n5. Tap Share when it looks right.</string>
+    <string name="help_share_player_body">1. Open the player, tap Share and choose Share player view.\n2. In Background choose Glass, Solid, Blurred artwork or Gradient. Solid is a dark card on grey, Glass is a clear card over the dimmed cover.\n3. With Gradient you can pick a pattern (Linear, Radial, Glow or Aurora), a ready-made preset, your own colors with Hue, Saturation and Brightness, and the angle.\n4. Drag the card on the preview to move it, pinch to resize it and twist two fingers to rotate it. The Card tab has sliders for the same and a Reset button.\n5. The Music tab adds up to 5 more songs from the queue (6 in all) and lets you pick how their posters are laid out.\n6. The Video tab shares any part of the song, 3 to 30 seconds, as a video with its sound, even when the song has no lyrics.\n7. Tap Share when it looks right.</string>
     <string name="help_share_lyrics_title">Share lyrics as an image</string>
     <string name="help_share_lyrics_body">1. Open the lyrics in the player, select the lines you want (up to six in a row) and choose Share lyrics.\n2. Style: Classic, Glass Card, Focus or Player.\n3. Background: Glass, Solid, Blurred artwork or Gradient. Text sets the color and weight, Format sets the size: story, square, portrait or landscape.\n4. Choose Save PNG or share it straight to another app.</string>
     <string name="help_lyrics_video_title">Make a lyrics video</string>
@@ -5893,4 +5893,26 @@
     <string name="lyrics_panel_none">Automatic</string>
     <string name="lyrics_panel_flat">Flat</string>
     <string name="lyrics_panel_glass">Liquid Glass</string>
+    <string name="share_tab_music">Music</string>
+    <string name="share_music_add">Add music</string>
+    <string name="share_music_limit">Up to 6 songs on one poster. Pick them from the queue.</string>
+    <string name="share_music_empty">There are no other songs in the queue.</string>
+    <string name="share_collage_layout">Layout</string>
+    <string name="share_collage_list">List</string>
+    <string name="share_collage_grid">Grid</string>
+    <string name="share_collage_stack">Stack</string>
+    <string name="share_collage_feature">Feature</string>
+    <string name="share_gradient_animated">Animated gradient</string>
+    <string name="share_gradient_motion_off">Still</string>
+    <string name="share_gradient_motion_flow">Flow</string>
+    <string name="share_gradient_motion_pulse">Pulse</string>
+    <string name="share_gradient_motion_rotate">Rotate</string>
+    <string name="share_gradient_anim_aurora">Aurora flow</string>
+    <string name="share_gradient_anim_sunset">Sunset drift</string>
+    <string name="share_gradient_anim_ocean">Ocean pulse</string>
+    <string name="share_gradient_anim_neon">Neon spin</string>
+    <string name="share_gradient_anim_rose">Rose smoke</string>
+    <string name="share_video_segment">Part of the song</string>
+    <string name="share_video_segment_range">%1$s – %2$s (%3$s)</string>
+    <string name="share_video_hint">The video shows the player with the song\'s sound. Pick the part to share, 3 to 30 seconds.</string>
 </resources>

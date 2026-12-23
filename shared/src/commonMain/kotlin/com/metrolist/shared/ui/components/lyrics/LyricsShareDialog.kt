@@ -805,6 +805,11 @@ fun LyricsShareDialog(
                                                 palette.firstOrNull()?.let(::getGradientColors)
                                                     ?: listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surface),
                                             )
+                                        if (videoMode) {
+                                            AnimatedGradientControls(style.customGradient ?: coverGradient, !busy) {
+                                                style = style.copy(customGradient = it)
+                                            }
+                                        }
                                         PosterGradientEditor(style.customGradient ?: coverGradient, palette, !busy) {
                                             style = style.copy(customGradient = it)
                                         }

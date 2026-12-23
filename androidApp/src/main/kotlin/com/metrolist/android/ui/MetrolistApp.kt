@@ -2302,7 +2302,7 @@ fun MetrolistApp(
                                 } else {
                                     PlayerScreen(
                                         onSharePlayerImage = { song, position, duration, playing ->
-                                            pendingPlayerShare = MusicShareRequest(song, position, duration, playing)
+                                            pendingPlayerShare = MusicShareRequest(song, position, duration, playing, playerViewModel.uiState.value.queueItems.take(60))
                                         },
                                         onSharePlayerImageError = { Toast.makeText(context, sharePlayerError, Toast.LENGTH_SHORT).show() },
                                         isScreenVisible = playerLifecycleState.isAtLeast(Lifecycle.State.STARTED),

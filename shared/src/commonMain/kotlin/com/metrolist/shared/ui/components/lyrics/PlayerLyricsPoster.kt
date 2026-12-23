@@ -50,6 +50,7 @@ internal fun renderPlayerLyricsPoster(
     sizePx: Int,
     aspect: Float,
     square: Boolean,
+    equalizerPhase: Float? = null,
 ): ImageBitmap {
     val bitmap = ImageBitmap(sizePx, (sizePx * aspect).roundToInt())
     val scale = sizePx / 340f
@@ -116,7 +117,7 @@ internal fun renderPlayerLyricsPoster(
                     progress = if (duration != null) position.toFloat() / duration else 0.35f,
                     elapsedLabel = duration?.let { clockLabel(position) },
                     remainingLabel = duration?.let { "-" + clockLabel(it - position) },
-                    equalizerPhase = null,
+                    equalizerPhase = equalizerPhase,
                     backdrop = blurredArtwork,
                 )
                 if (lyrics.isNotBlank()) {

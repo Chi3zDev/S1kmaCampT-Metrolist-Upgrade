@@ -7,12 +7,14 @@ package com.metrolist.shared.ui.components.lyrics
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,14 +24,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +60,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -68,21 +77,44 @@ import com.metrolist.shared.generated.resources.gradient
 import com.metrolist.shared.generated.resources.logo
 import com.metrolist.shared.generated.resources.lyrics_poster_glass
 import com.metrolist.shared.generated.resources.lyrics_share_failed
+import com.metrolist.shared.generated.resources.lyrics_video_no_audio
+import com.metrolist.shared.generated.resources.lyrics_video_preparing
+import com.metrolist.shared.generated.resources.lyrics_video_save_gallery
+import com.metrolist.shared.generated.resources.lyrics_video_saved
+import com.metrolist.shared.generated.resources.lyrics_video_share
+import com.metrolist.shared.generated.resources.lyrics_video_stop
 import com.metrolist.shared.generated.resources.player_background_style
 import com.metrolist.shared.generated.resources.preview
+import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_card_size
+import com.metrolist.shared.generated.resources.share_collage_feature
+import com.metrolist.shared.generated.resources.share_collage_grid
+import com.metrolist.shared.generated.resources.share_collage_layout
+import com.metrolist.shared.generated.resources.share_collage_list
+import com.metrolist.shared.generated.resources.share_collage_stack
+import com.metrolist.shared.generated.resources.share_music_add
+import com.metrolist.shared.generated.resources.share_music_empty
+import com.metrolist.shared.generated.resources.share_music_limit
 import com.metrolist.shared.generated.resources.share_tab_background
 import com.metrolist.shared.generated.resources.share_tab_card
+import com.metrolist.shared.generated.resources.share_tab_music
+import com.metrolist.shared.generated.resources.share_video_hint
+import com.metrolist.shared.generated.resources.share_video_segment
+import com.metrolist.shared.generated.resources.share_video_segment_range
+import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LiquidButton
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import com.metrolist.shared.ui.components.LiquidGlassIconButton
+import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.utils.toImageBitmap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -90,6 +122,24 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
+
+/** A song that can be put on the player poster. */
+data class PlayerShareTrack(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val artworkUrl: String?,
+)
+
+private const val MAX_POSTER_SONGS = 6
+private const val VIDEO_MIN_MS = 3_000L
+private const val VIDEO_MAX_MS = 30_000L
+private const val VIDEO_DEFAULT_MS = 15_000L
+
+// H.264 encoders want sizes that are multiples of 16; 720 by 1280 is the 9:16 poster.
+private const val VIDEO_WIDTH = 720
+private const val VIDEO_HEIGHT = 1280
 
 /**
  * The page that shares the player as an image. It looks and works like the lyrics share page and draws the same media card,
@@ -102,6 +152,9 @@ fun PlayerShareDialog(
     artworkUrl: String?,
     positionMs: Long,
     durationMs: Long,
+    queue: List<PlayerShareTrack> = emptyList(),
+    currentId: String? = null,
+    onExportVideo: (suspend (LyricsVideoRequest, LyricsVideoDestination) -> LyricsVideoOutcome)? = null,
     onExport: suspend (ImageBitmap) -> Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -117,6 +170,18 @@ fun PlayerShareDialog(
     var customGradient by remember { mutableStateOf<PosterGradient?>(null) }
     var cardTransform by remember { mutableStateOf(PosterCardTransform()) }
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
+    var extraTracks by remember { mutableStateOf(emptyList<PlayerShareTrack>()) }
+    var extraArtwork by remember { mutableStateOf(emptyMap<String, ImageBitmap>()) }
+    var collageTemplate by remember { mutableStateOf(PosterCollageTemplate.LIST) }
+    var picking by remember { mutableStateOf(false) }
+    val videoAvailable = onExportVideo != null && durationMs >= VIDEO_MIN_MS
+    var segmentLength by remember { mutableStateOf(minOf(durationMs, VIDEO_DEFAULT_MS)) }
+    var segmentStart by remember { mutableStateOf(positionMs.coerceIn(0L, (durationMs - segmentLength).coerceAtLeast(0L))) }
+    var videoChoice by remember { mutableStateOf(false) }
+    var exportProgress by remember { mutableStateOf(0f) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
+    var savedNotice by remember { mutableStateOf(false) }
+    var silentNotice by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
     val blurRadius = 12
@@ -139,6 +204,19 @@ fun PlayerShareDialog(
             // The card is drawn without the cover.
         } finally {
             loadingArtwork = false
+        }
+    }
+    LaunchedEffect(extraTracks) {
+        val missing = extraTracks.filter { it.artworkUrl != null && it.id !in extraArtwork }
+        for (track in missing) {
+            try {
+                val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(track.artworkUrl).size(512).build())
+                result.image?.toImageBitmap()?.let { extraArtwork = extraArtwork + (track.id to it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The song is drawn without its cover.
+            }
         }
     }
     val measurer = rememberTextMeasurer(cacheSize = 0)
@@ -175,13 +253,46 @@ fun PlayerShareDialog(
             palette.firstOrNull()?.let(::getGradientColors) ?: listOf(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.surface),
         )
 
-    suspend fun render(sizePx: Int) =
-        withContext(Dispatchers.Default) {
+    suspend fun render(
+        sizePx: Int,
+        videoElapsedMs: Long? = null,
+    ): ImageBitmap {
+        // A video frame moves the progress bar, the equalizer and an animated gradient with the song.
+        val frameStyle =
+            if (videoElapsedMs == null) {
+                style
+            } else {
+                style.copy(songPositionMs = segmentStart + videoElapsedMs, motionTimeMs = videoElapsedMs, flatFrame = true)
+            }
+        return withContext(Dispatchers.Default) {
             renderMutex.withLock {
-                renderPlayerLyricsPoster("", title, artist, artwork, blurredArtwork, palette, style, measurer, direction, sizePx, 16f / 9f, square = false)
+                if (extraTracks.isEmpty()) {
+                    renderPlayerLyricsPoster(
+                        "",
+                        title,
+                        artist,
+                        artwork,
+                        blurredArtwork,
+                        palette,
+                        frameStyle,
+                        measurer,
+                        direction,
+                        sizePx,
+                        16f / 9f,
+                        square = false,
+                        equalizerPhase = videoElapsedMs?.let { it / 1000f * 0.9f },
+                    )
+                } else {
+                    val tracks =
+                        listOf(PosterCollageTrack(title, artist, artwork)) +
+                            extraTracks.map { PosterCollageTrack(it.title, it.artist, extraArtwork[it.id]) }
+                    renderPlayerCollagePoster(tracks, collageTemplate, blurredArtwork, palette, frameStyle, measurer, direction, sizePx, 16f / 9f)
+                }
             }
         }
-    LaunchedEffect(style, artwork, blurredArtwork, palette, loadingArtwork, direction, title, artist) {
+    }
+
+    LaunchedEffect(style, artwork, blurredArtwork, palette, loadingArtwork, direction, title, artist, extraTracks, extraArtwork, collageTemplate) {
         if (!loadingArtwork) {
             // The last picture stays up while the next one is drawn, so dragging the card does not flicker.
             delay(30)
@@ -261,7 +372,13 @@ fun PlayerShareDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     LyricsSegmented(
-                        labels = listOf(stringResource(Res.string.share_tab_background), stringResource(Res.string.share_tab_card)),
+                        labels =
+                            listOfNotNull(
+                                stringResource(Res.string.share_tab_background),
+                                stringResource(Res.string.share_tab_card),
+                                stringResource(Res.string.share_tab_music),
+                                stringResource(Res.string.video).takeIf { videoAvailable },
+                            ),
                         selected = tab,
                         enabled = !busy,
                         onSelect = { tab = it },
@@ -291,34 +408,212 @@ fun PlayerShareDialog(
                             }
                         }
                         if (background == LyricsImageBackground.GRADIENT) {
+                            if (videoAvailable) AnimatedGradientControls(customGradient ?: coverGradient, !busy) { customGradient = it }
                             PosterGradientEditor(customGradient ?: coverGradient, palette, !busy) { customGradient = it }
                         }
-                    } else {
+                    } else if (tab == 1) {
                         PosterCardControls(cardTransform, !busy) { cardTransform = it }
+                    } else if (tab == 3 && videoAvailable) {
+                        Text(stringResource(Res.string.share_video_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            stringResource(
+                                Res.string.share_video_segment_range,
+                                clockLabel(segmentStart),
+                                clockLabel(segmentStart + segmentLength),
+                                "${segmentLength / 1000L}s",
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        LabeledSlider(
+                            stringResource(Res.string.share_video_segment),
+                            segmentStart.toFloat(),
+                            0f..(durationMs - segmentLength).coerceAtLeast(1L).toFloat(),
+                            clockLabel(segmentStart),
+                            !busy && durationMs > segmentLength,
+                        ) { segmentStart = it.toLong() }
+                        LabeledSlider(
+                            stringResource(Res.string.share_card_size),
+                            segmentLength.toFloat(),
+                            VIDEO_MIN_MS.toFloat()..minOf(durationMs, VIDEO_MAX_MS).toFloat().coerceAtLeast(VIDEO_MIN_MS + 1f),
+                            "${segmentLength / 1000L}s",
+                            !busy && durationMs > VIDEO_MIN_MS,
+                        ) {
+                            segmentLength = it.toLong().coerceAtLeast(VIDEO_MIN_MS)
+                            segmentStart = segmentStart.coerceAtMost((durationMs - segmentLength).coerceAtLeast(0L))
+                        }
+                    } else {
+                        val candidates = queue.filter { candidate -> candidate.id != currentId && extraTracks.none { it.id == candidate.id } }
+                        Text(stringResource(Res.string.share_music_limit), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        extraTracks.forEach { track ->
+                            ShareTrackRow(track, !busy) { extraTracks = extraTracks - track }
+                        }
+                        if (extraTracks.isNotEmpty()) {
+                            Text(stringResource(Res.string.share_collage_layout))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PosterCollageTemplate.entries.forEach { option ->
+                                    LiquidGlassChip(
+                                        selected = collageTemplate == option,
+                                        enabled = !busy,
+                                        onClick = { collageTemplate = option },
+                                        label = {
+                                            Text(
+                                                stringResource(
+                                                    when (option) {
+                                                        PosterCollageTemplate.LIST -> Res.string.share_collage_list
+                                                        PosterCollageTemplate.GRID -> Res.string.share_collage_grid
+                                                        PosterCollageTemplate.STACK -> Res.string.share_collage_stack
+                                                        PosterCollageTemplate.FEATURE -> Res.string.share_collage_feature
+                                                    },
+                                                ),
+                                                maxLines = 1,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        if (extraTracks.size + 1 < MAX_POSTER_SONGS) {
+                            LiquidGlassChip(
+                                selected = picking,
+                                enabled = !busy,
+                                onClick = { picking = !picking },
+                                label = { Text(stringResource(Res.string.share_music_add), maxLines = 1) },
+                            )
+                            if (picking) {
+                                if (candidates.isEmpty()) {
+                                    Text(stringResource(Res.string.share_music_empty), style = MaterialTheme.typography.bodySmall)
+                                }
+                                candidates.forEach { track ->
+                                    ShareTrackRow(track, !busy, add = true) {
+                                        extraTracks = extraTracks + track
+                                        if (extraTracks.size + 1 >= MAX_POSTER_SONGS) picking = false
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 if (failed) Text(stringResource(Res.string.lyrics_share_failed), color = MaterialTheme.colorScheme.error)
-                LiquidButton(
-                    enabled = bitmap != null && !busy,
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
-                    tint = MaterialTheme.colorScheme.primaryContainer,
-                    onClick = {
+                if (savedNotice) Text(stringResource(Res.string.lyrics_video_saved))
+                if (silentNotice) Text(stringResource(Res.string.lyrics_video_no_audio))
+                if (tab == 3 && videoAvailable) {
+                    fun startVideo(destination: LyricsVideoDestination) {
+                        val exportVideo = onExportVideo ?: return
                         busy = true
+                        videoChoice = false
+                        savedNotice = false
+                        silentNotice = false
                         failed = false
-                        scope.launch {
-                            try {
-                                if (onExport(render(1080))) onDismiss()
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (_: Exception) {
-                                failed = true
-                            } finally {
-                                busy = false
+                        exportProgress = 0f
+                        exportJob =
+                            scope.launch {
+                                try {
+                                    val total = segmentLength
+                                    val request =
+                                        LyricsVideoRequest(VIDEO_WIDTH, VIDEO_HEIGHT, total, 24, segmentStart) { timeMs ->
+                                            exportProgress = (timeMs.toFloat() / total).coerceIn(0f, 1f) * 0.95f
+                                            render(VIDEO_WIDTH, timeMs)
+                                        }
+                                    when (exportVideo(request, destination)) {
+                                        LyricsVideoOutcome.SHARED -> onDismiss()
+                                        LyricsVideoOutcome.SHARED_WITHOUT_AUDIO -> silentNotice = true
+                                        LyricsVideoOutcome.SAVED -> savedNotice = true
+                                        LyricsVideoOutcome.SAVED_WITHOUT_AUDIO -> {
+                                            savedNotice = true
+                                            silentNotice = true
+                                        }
+                                    }
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    failed = true
+                                } finally {
+                                    busy = false
+                                    exportJob = null
+                                }
                             }
+                    }
+                    if (busy) {
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(Res.string.lyrics_video_preparing, "${(exportProgress * 100).roundToInt()}%"),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { exportJob?.cancel() }) { Text(stringResource(Res.string.lyrics_video_stop)) }
+                            }
+                            LinearProgressIndicator(progress = { exportProgress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)))
                         }
-                    },
-                ) { Text(stringResource(Res.string.share), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(
+                                enabled = bitmap != null,
+                                onClick = { startVideo(LyricsVideoDestination.GALLERY) },
+                                modifier = Modifier.weight(1f).height(52.dp),
+                                shape = RoundedCornerShape(16.dp),
+                            ) { Text(stringResource(Res.string.lyrics_video_save_gallery), maxLines = 1) }
+                            Button(
+                                enabled = bitmap != null,
+                                onClick = { startVideo(LyricsVideoDestination.SHARE) },
+                                modifier = Modifier.weight(1f).height(52.dp),
+                                shape = RoundedCornerShape(16.dp),
+                            ) { Text(stringResource(Res.string.lyrics_video_share), maxLines = 1) }
+                        }
+                    }
+                } else {
+                    LiquidButton(
+                        enabled = bitmap != null && !busy,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        tint = MaterialTheme.colorScheme.primaryContainer,
+                        onClick = {
+                            busy = true
+                            failed = false
+                            scope.launch {
+                                try {
+                                    if (onExport(render(1080))) onDismiss()
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (_: Exception) {
+                                    failed = true
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                    ) { Text(stringResource(Res.string.share), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer) }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ShareTrackRow(
+    track: PlayerShareTrack,
+    enabled: Boolean,
+    add: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(url = track.artworkUrl, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(8.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(track.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Icon(
+            if (add) MetrolistIcons.Filled.Add else MetrolistIcons.Filled.Close,
+            contentDescription = if (add) stringResource(Res.string.share_music_add) else stringResource(Res.string.remove),
+            modifier = Modifier.size(20.dp),
+        )
     }
 }
