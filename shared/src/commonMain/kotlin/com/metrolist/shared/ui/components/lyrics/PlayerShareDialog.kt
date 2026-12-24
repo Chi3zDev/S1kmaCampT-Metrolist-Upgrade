@@ -39,6 +39,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -99,6 +100,13 @@ import com.metrolist.shared.generated.resources.preview
 import com.metrolist.shared.generated.resources.remove
 import com.metrolist.shared.generated.resources.settings_solid
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.generated.resources.share_anim_bob
+import com.metrolist.shared.generated.resources.share_anim_entrance
+import com.metrolist.shared.generated.resources.share_anim_float
+import com.metrolist.shared.generated.resources.share_anim_hint
+import com.metrolist.shared.generated.resources.share_anim_none
+import com.metrolist.shared.generated.resources.share_anim_pulse
+import com.metrolist.shared.generated.resources.share_anim_sway
 import com.metrolist.shared.generated.resources.share_arrange_cascade
 import com.metrolist.shared.generated.resources.share_arrange_centered
 import com.metrolist.shared.generated.resources.share_arrange_fan
@@ -106,6 +114,11 @@ import com.metrolist.shared.generated.resources.share_arrange_raised
 import com.metrolist.shared.generated.resources.share_arrange_tilted
 import com.metrolist.shared.generated.resources.share_arrange_zigzag
 import com.metrolist.shared.generated.resources.share_arrangement
+import com.metrolist.shared.generated.resources.share_aspect
+import com.metrolist.shared.generated.resources.share_aspect_post
+import com.metrolist.shared.generated.resources.share_aspect_square
+import com.metrolist.shared.generated.resources.share_aspect_story
+import com.metrolist.shared.generated.resources.share_card_animation
 import com.metrolist.shared.generated.resources.share_card_size
 import com.metrolist.shared.generated.resources.share_collage_carousel
 import com.metrolist.shared.generated.resources.share_collage_grid
@@ -114,6 +127,8 @@ import com.metrolist.shared.generated.resources.share_collage_layout
 import com.metrolist.shared.generated.resources.share_music_add
 import com.metrolist.shared.generated.resources.share_music_empty
 import com.metrolist.shared.generated.resources.share_music_limit
+import com.metrolist.shared.generated.resources.share_reset_all
+import com.metrolist.shared.generated.resources.share_shuffle
 import com.metrolist.shared.generated.resources.share_song_pick
 import com.metrolist.shared.generated.resources.share_tab_background
 import com.metrolist.shared.generated.resources.share_tab_card
@@ -125,11 +140,14 @@ import com.metrolist.shared.generated.resources.share_video_segment
 import com.metrolist.shared.generated.resources.share_video_segment_range
 import com.metrolist.shared.generated.resources.share_video_timeline_hint
 import com.metrolist.shared.generated.resources.video
+import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LiquidButton
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import com.metrolist.shared.ui.components.LiquidGlassIconButton
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.haptics.HapticEvent
+import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.theme.getGradientColors
 import com.metrolist.shared.ui.utils.toImageBitmap
@@ -143,7 +161,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.random.Random
 import kotlin.time.TimeSource
 
 /** A song that can be put on the player poster. */
@@ -152,9 +172,12 @@ data class PlayerShareTrack(
     val title: String,
     val artist: String,
     val artworkUrl: String?,
+    val durationMs: Long = 0L,
 )
 
 private const val MAX_POSTER_SONGS = 6
+private const val SNAP_RANGE = 4f
+private const val SNAP_RELEASE = 7f
 private const val POSTER_UNITS_WIDTH = 340f
 private const val VIDEO_MIN_MS = 3_000L
 private const val VIDEO_MAX_MS = 30_000L
@@ -163,6 +186,59 @@ private const val VIDEO_DEFAULT_MS = 15_000L
 // H.264 encoders want sizes that are multiples of 16; 720 by 1280 is the 9:16 poster.
 private const val VIDEO_WIDTH = 720
 private const val VIDEO_HEIGHT = 1280
+
+/** The shapes the poster can be exported in; the video is always the story shape. */
+private enum class PosterAspect(
+    val ratio: Float,
+) {
+    STORY(16f / 9f),
+    POST(5f / 4f),
+    SQUARE(1f),
+}
+
+/** Holds a dragged poster on a guide line until the finger has moved a little further, so the line can be felt. */
+private class AxisSnap {
+    private var held: Float? = null
+    private var slack = 0f
+    var locked = false
+        private set
+
+    fun reset() {
+        held = null
+        slack = 0f
+    }
+
+    /** Where the centre ends up when it is at [current] and the finger moves it by [delta]; [targets] are the guide lines. */
+    fun move(
+        current: Float,
+        delta: Float,
+        targets: List<Float>,
+    ): Float {
+        locked = false
+        var line = held
+        if (line != null && abs(current - line) > 0.5f) {
+            // Something else moved the poster since, so the hold no longer applies.
+            held = null
+            slack = 0f
+            line = null
+        }
+        if (line != null) {
+            slack += delta
+            if (abs(slack) <= SNAP_RELEASE) return line
+            held = null
+            return (line + slack).also { slack = 0f }
+        }
+        val next = current + delta
+        val target = targets.minByOrNull { abs(it - next) }
+        if (target != null && abs(target - next) <= SNAP_RANGE) {
+            held = target
+            slack = 0f
+            locked = true
+            return target
+        }
+        return next
+    }
+}
 
 /**
  * The page that shares the player as an image. It looks and works like the lyrics share page and draws the same media card,
@@ -182,7 +258,8 @@ fun PlayerShareDialog(
     onExport: suspend (ImageBitmap) -> Boolean,
     onDismiss: () -> Unit,
 ) {
-    var background by remember { mutableStateOf(LyricsImageBackground.GLASS) }
+    val settings = Settings.shared
+    var background by remember { mutableStateOf(LyricsImageBackground.entries.firstOrNull { it.name == settings.posterBackground } ?: LyricsImageBackground.GLASS) }
     var artwork by remember { mutableStateOf<ImageBitmap?>(null) }
     var blurredArtwork by remember { mutableStateOf<ImageBitmap?>(null) }
     var palette by remember { mutableStateOf(emptyList<Color>()) }
@@ -196,8 +273,26 @@ fun PlayerShareDialog(
     var previewSize by remember { mutableStateOf(IntSize.Zero) }
     var extraTracks by remember { mutableStateOf(emptyList<PlayerShareTrack>()) }
     var extraArtwork by remember { mutableStateOf(emptyMap<String, ImageBitmap>()) }
-    var collageTemplate by remember { mutableStateOf(PosterCollageTemplate.IOS_CARDS) }
-    var arrangement by remember { mutableStateOf(PosterArrangement.FAN) }
+    var extraBlurred by remember { mutableStateOf(emptyMap<String, ImageBitmap>()) }
+    var collageTemplate by remember {
+        mutableStateOf(PosterCollageTemplate.entries.firstOrNull { it.name == settings.posterTemplate } ?: PosterCollageTemplate.IOS_CARDS)
+    }
+    var arrangement by remember {
+        mutableStateOf(
+            PosterArrangement.entries.firstOrNull { it.name == settings.posterArrangement && it.template == collageTemplate }
+                ?: PosterArrangement.entries.first { it.template == collageTemplate },
+        )
+    }
+    var cardAnimation by remember { mutableStateOf(PosterCardAnimation.entries.firstOrNull { it.name == settings.posterCardAnimation } ?: PosterCardAnimation.NONE) }
+    var chosenAspect by remember { mutableStateOf(PosterAspect.entries.firstOrNull { it.name == settings.posterAspect } ?: PosterAspect.STORY) }
+    var useQweGlass by remember { mutableStateOf(settings.posterQweGlass) }
+    var glassMode by remember { mutableStateOf<PosterGlassMode?>(null) }
+    val snapX = remember { AxisSnap() }
+    val snapY = remember { AxisSnap() }
+    var guideX by remember { mutableStateOf<Float?>(null) }
+    var guideY by remember { mutableStateOf<Float?>(null) }
+    var guideStamp by remember { mutableIntStateOf(0) }
+    val haptics = rememberMetrolistHaptics()
     // How far the user has moved, turned or resized each song poster from its preset place; index 0 is the playing song.
     var songAdjust by remember { mutableStateOf(emptyList<PosterCardTransform>()) }
     var selectedSong by remember { mutableIntStateOf(0) }
@@ -224,6 +319,24 @@ fun PlayerShareDialog(
     var silentNotice by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
+    LaunchedEffect(background, collageTemplate, arrangement, cardAnimation, chosenAspect, useQweGlass) {
+        settings.posterBackground = background.name
+        settings.posterTemplate = collageTemplate.name
+        settings.posterArrangement = arrangement.name
+        settings.posterCardAnimation = cardAnimation.name
+        settings.posterAspect = chosenAspect.name
+        settings.posterQweGlass = useQweGlass
+    }
+    LaunchedEffect(selectedSong, arrangement, tab) {
+        snapX.reset()
+        snapY.reset()
+    }
+    // The guide lines fade a moment after the last move.
+    LaunchedEffect(guideStamp) {
+        delay(600)
+        guideX = null
+        guideY = null
+    }
     val blurRadius = 12
     LaunchedEffect(artworkUrl, blurRadius) {
         loadingArtwork = artworkUrl != null
@@ -251,7 +364,11 @@ fun PlayerShareDialog(
         for (track in missing) {
             try {
                 val result = SingletonImageLoader.get(context).execute(ImageRequest.Builder(context).data(track.artworkUrl).size(512).build())
-                result.image?.toImageBitmap()?.let { extraArtwork = extraArtwork + (track.id to it) }
+                result.image?.toImageBitmap()?.let { image ->
+                    extraArtwork = extraArtwork + (track.id to image)
+                    val blurred = withContext(Dispatchers.Default) { prepareLyricsArtwork(image, blurRadius).second }
+                    extraBlurred = extraBlurred + (track.id to blurred)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -259,6 +376,9 @@ fun PlayerShareDialog(
             }
         }
     }
+    val qweGlass = LocalPosterGlassMaterial.current
+    // A video is always the story shape; pictures follow the chosen shape.
+    val aspect = if (tab == 3) PosterAspect.STORY else chosenAspect
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val renderMutex = remember { Mutex() }
     val logo = painterResource(Res.drawable.logo)
@@ -286,7 +406,7 @@ fun PlayerShareDialog(
             deviceIcon = logo,
             customGradient = customGradient.takeIf { effectiveBackground == LyricsImageBackground.GRADIENT },
             cardTransform = cardTransform.takeUnless { it.isIdentity },
-            glassMaterial = LocalPosterGlassMaterial.current,
+            glassMaterial = qweGlass.takeIf { useQweGlass },
         )
     val coverGradient =
         PosterGradient(
@@ -319,27 +439,67 @@ fun PlayerShareDialog(
                         measurer,
                         direction,
                         sizePx,
-                        16f / 9f,
-                        square = false,
+                        aspect.ratio,
+                        square = aspect == PosterAspect.SQUARE,
                         equalizerPhase = videoElapsedMs?.let { it / 1000f * 0.9f },
                     )
                 } else {
+                    // Each card carries its own cover, blurred cover and times, so it is the same media card as the one-song poster.
                     val tracks =
-                        listOf(PosterCollageTrack(title, artist, artwork)) +
-                            extraTracks.map { PosterCollageTrack(it.title, it.artist, extraArtwork[it.id]) }
-                    renderPlayerCollagePoster(tracks, arrangement, songAdjust, selectedSong, blurredArtwork, palette, frameStyle, measurer, direction, sizePx, 16f / 9f)
+                        listOf(PosterCollageTrack(title, artist, artwork, blurredArtwork, durationMs, frameStyle.songPositionMs ?: 0L)) +
+                            extraTracks.map { PosterCollageTrack(it.title, it.artist, extraArtwork[it.id], extraBlurred[it.id], it.durationMs) }
+                    renderPlayerCollagePoster(
+                        tracks,
+                        arrangement,
+                        songAdjust,
+                        selectedSong,
+                        blurredArtwork,
+                        palette,
+                        frameStyle,
+                        measurer,
+                        direction,
+                        sizePx,
+                        aspect.ratio,
+                        animation = cardAnimation.takeIf { collageTemplate == PosterCollageTemplate.IOS_CARDS } ?: PosterCardAnimation.NONE,
+                        motionMs = videoElapsedMs ?: 0L,
+                    )
                 }
             }
         }
     }
 
-    LaunchedEffect(style, artwork, blurredArtwork, palette, loadingArtwork, direction, title, artist, extraTracks, extraArtwork, arrangement, songAdjust, selectedSong, tab, segmentStart) {
+    LaunchedEffect(
+        style,
+        artwork,
+        blurredArtwork,
+        palette,
+        loadingArtwork,
+        direction,
+        title,
+        artist,
+        extraTracks,
+        extraArtwork,
+        extraBlurred,
+        arrangement,
+        collageTemplate,
+        cardAnimation,
+        aspect,
+        songAdjust,
+        selectedSong,
+        tab,
+        segmentStart,
+    ) {
         if (!loadingArtwork) {
             // The last picture stays up while the next one is drawn, so dragging the card does not flicker.
             delay(30)
             failed = false
             try {
-                bitmap = render(540, if (tab == 3 && videoAvailable) 0L else null)
+                bitmap = render(
+                        540,
+                        // The rising-in animation is shown settled in the still picture.
+                        if (tab == 3 && videoAvailable) (if (cardAnimation == PosterCardAnimation.ENTRANCE) 1500L else 0L) else null,
+                    )
+                glassMode = qweGlass?.lastMode()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -404,14 +564,14 @@ fun PlayerShareDialog(
                     Box(
                         Modifier
                             .fillMaxHeight()
-                            .aspectRatio(9f / 16f)
+                            .aspectRatio(1f / aspect.ratio)
                             .shadow(18.dp, RoundedCornerShape(18.dp))
                             .clip(RoundedCornerShape(18.dp))
                             .onSizeChanged { previewSize = it }
                             .pointerInput(Unit) {
                                 detectTapGestures { tap ->
                                     if (busy || tab != 2 || extraTracks.isEmpty() || previewSize.width == 0) return@detectTapGestures
-                                    val posterHeight = POSTER_UNITS_WIDTH * 16f / 9f
+                                    val posterHeight = POSTER_UNITS_WIDTH * aspect.ratio
                                     val point = Offset(tap.x / previewSize.width * POSTER_UNITS_WIDTH, tap.y / previewSize.height * posterHeight)
                                     val slots = collageSlots(arrangement, extraTracks.size + 1, posterHeight, songAdjust)
                                     // The poster on top wins when several are under the finger; otherwise the nearest one is picked.
@@ -424,10 +584,31 @@ fun PlayerShareDialog(
                                 detectTransformGestures { _, pan, zoom, rotation ->
                                     if (busy || previewSize.width == 0 || previewSize.height == 0) return@detectTransformGestures
                                     if (tab == 2 && extraTracks.isNotEmpty()) {
-                                        adjustSong(selectedSong.coerceIn(0, extraTracks.size)) { current ->
+                                        val index = selectedSong.coerceIn(0, extraTracks.size)
+                                        val posterHeight = POSTER_UNITS_WIDTH * aspect.ratio
+                                        val slots = collageSlots(arrangement, extraTracks.size + 1, posterHeight, songAdjust)
+                                        val centre = slots[index]
+                                        val others = slots.filterIndexed { other, _ -> other != index }
+                                        val newX =
+                                            snapX.move(
+                                                centre.centerX,
+                                                pan.x / previewSize.width * POSTER_UNITS_WIDTH,
+                                                listOf(POSTER_UNITS_WIDTH / 2f) + others.map { it.centerX },
+                                            )
+                                        val newY =
+                                            snapY.move(
+                                                centre.centerY,
+                                                pan.y / previewSize.height * posterHeight,
+                                                listOf(posterHeight / 2f) + others.map { it.centerY },
+                                            )
+                                        if (snapX.locked || snapY.locked) haptics.perform(HapticEvent.DRAG_SNAP)
+                                        guideX = newX.takeIf { snapX.locked || abs(it - POSTER_UNITS_WIDTH / 2f) < 0.01f || others.any { slot -> abs(slot.centerX - it) < 0.01f } }
+                                        guideY = newY.takeIf { snapY.locked || abs(it - posterHeight / 2f) < 0.01f || others.any { slot -> abs(slot.centerY - it) < 0.01f } }
+                                        guideStamp++
+                                        adjustSong(index) { current ->
                                             current.copy(
-                                                offsetX = (current.offsetX + pan.x / previewSize.width).coerceIn(-1f, 1f),
-                                                offsetY = (current.offsetY + pan.y / previewSize.height).coerceIn(-1f, 1f),
+                                                offsetX = (current.offsetX + (newX - centre.centerX) / POSTER_UNITS_WIDTH).coerceIn(-1f, 1f),
+                                                offsetY = (current.offsetY + (newY - centre.centerY) / posterHeight).coerceIn(-1f, 1f),
                                                 rotation = (current.rotation + rotation + 540f) % 360f - 180f,
                                                 scale = (current.scale * zoom).coerceIn(MIN_CARD_SCALE, MAX_CARD_SCALE),
                                             )
@@ -452,7 +633,9 @@ fun PlayerShareDialog(
                             val accent = MaterialTheme.colorScheme.primary
                             Canvas(Modifier.fillMaxSize()) {
                                 val unitPx = size.width / POSTER_UNITS_WIDTH
-                                val slots = collageSlots(arrangement, extraTracks.size + 1, POSTER_UNITS_WIDTH * 16f / 9f, songAdjust)
+                                val slots = collageSlots(arrangement, extraTracks.size + 1, POSTER_UNITS_WIDTH * aspect.ratio, songAdjust)
+                                guideX?.let { x -> drawLine(accent, Offset(x * unitPx, 0f), Offset(x * unitPx, size.height), 1.5.dp.toPx()) }
+                                guideY?.let { y -> drawLine(accent, Offset(0f, y * unitPx), Offset(size.width, y * unitPx), 1.5.dp.toPx()) }
                                 slots.getOrNull(selectedSong)?.let { slot ->
                                     rotate(slot.rotation, Offset(slot.centerX * unitPx, slot.centerY * unitPx)) {
                                         drawRoundRect(
@@ -515,6 +698,31 @@ fun PlayerShareDialog(
                                 )
                             }
                         }
+                        if (background == LyricsImageBackground.GLASS) {
+                            PosterGlassStatus(qweGlass != null, useQweGlass, glassMode, !busy) { useQweGlass = it }
+                        }
+                        Text(stringResource(Res.string.share_aspect))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PosterAspect.entries.forEach { option ->
+                                LiquidGlassChip(
+                                    selected = chosenAspect == option,
+                                    enabled = !busy,
+                                    onClick = { chosenAspect = option },
+                                    label = {
+                                        Text(
+                                            stringResource(
+                                                when (option) {
+                                                    PosterAspect.STORY -> Res.string.share_aspect_story
+                                                    PosterAspect.POST -> Res.string.share_aspect_post
+                                                    PosterAspect.SQUARE -> Res.string.share_aspect_square
+                                                },
+                                            ),
+                                            maxLines = 1,
+                                        )
+                                    },
+                                )
+                            }
+                        }
                         if (background == LyricsImageBackground.GRADIENT) {
                             if (videoAvailable) AnimatedGradientControls(customGradient ?: coverGradient, !busy) { customGradient = it }
                             PosterGradientEditor(customGradient ?: coverGradient, palette, !busy) { customGradient = it }
@@ -523,6 +731,34 @@ fun PlayerShareDialog(
                         PosterCardControls(cardTransform, !busy) { cardTransform = it }
                     } else if (tab == 3 && videoAvailable) {
                         Text(stringResource(Res.string.share_video_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (extraTracks.isNotEmpty() && collageTemplate == PosterCollageTemplate.IOS_CARDS) {
+                            Text(stringResource(Res.string.share_card_animation))
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                PosterCardAnimation.entries.forEach { option ->
+                                    LiquidGlassChip(
+                                        selected = cardAnimation == option,
+                                        enabled = !busy,
+                                        onClick = { cardAnimation = option },
+                                        label = {
+                                            Text(
+                                                stringResource(
+                                                    when (option) {
+                                                        PosterCardAnimation.NONE -> Res.string.share_anim_none
+                                                        PosterCardAnimation.BOB -> Res.string.share_anim_bob
+                                                        PosterCardAnimation.SWAY -> Res.string.share_anim_sway
+                                                        PosterCardAnimation.FLOAT -> Res.string.share_anim_float
+                                                        PosterCardAnimation.PULSE -> Res.string.share_anim_pulse
+                                                        PosterCardAnimation.ENTRANCE -> Res.string.share_anim_entrance
+                                                    },
+                                                ),
+                                                maxLines = 1,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                            Text(stringResource(Res.string.share_anim_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                         Text(
                             stringResource(
                                 Res.string.share_video_segment_range,
@@ -649,6 +885,28 @@ fun PlayerShareDialog(
                             }
                             SongPlacementControls(songAdjust.getOrNull(selectedSong) ?: PosterCardTransform(), !busy) { moved ->
                                 adjustSong(selectedSong) { moved }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        songAdjust =
+                                            List(extraTracks.size + 1) {
+                                                PosterCardTransform(
+                                                    offsetX = Random.nextFloat() * 0.24f - 0.12f,
+                                                    offsetY = Random.nextFloat() * 0.16f - 0.08f,
+                                                    rotation = Random.nextFloat() * 24f - 12f,
+                                                    scale = 0.9f + Random.nextFloat() * 0.2f,
+                                                )
+                                            }
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier.weight(1f),
+                                ) { Text(stringResource(Res.string.share_shuffle), maxLines = 1) }
+                                OutlinedButton(
+                                    onClick = { songAdjust = emptyList() },
+                                    enabled = !busy && songAdjust.any { !it.isIdentity },
+                                    modifier = Modifier.weight(1f),
+                                ) { Text(stringResource(Res.string.share_reset_all), maxLines = 1) }
                             }
                         }
                         if (extraTracks.size + 1 < MAX_POSTER_SONGS) {

@@ -23,6 +23,9 @@ data class PosterGlassShape(
     val radius: Float,
 )
 
+/** How the last glass was made: with the lens (refraction and rim light), as a blurred tint only, or not at all. */
+enum class PosterGlassMode { LENS, BLUR, UNAVAILABLE }
+
 /** Glass made by the platform's own glass material, so shared and exported pictures can use it too. */
 interface PosterGlassMaterial {
     /**
@@ -33,6 +36,9 @@ interface PosterGlassMaterial {
         backdrop: ImageBitmap,
         shape: PosterGlassShape,
     ): ImageBitmap?
+
+    /** How the most recent [render] ended, or null before the first one. */
+    fun lastMode(): PosterGlassMode?
 }
 
 /** The platform's glass material for the share pictures and videos; null where there is none. */

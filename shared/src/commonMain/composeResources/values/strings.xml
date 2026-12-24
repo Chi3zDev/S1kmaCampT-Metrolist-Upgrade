@@ -5935,4 +5935,24 @@
     <string name="share_video_timeline_hint">Drag the highlighted window to move the part, drag its edges to change the length, or tap the bar to jump there.</string>
     <string name="share_video_preview_play">Listen to this part</string>
     <string name="share_video_preview_stop">Stop preview</string>
+    <string name="share_aspect">Poster size</string>
+    <string name="share_aspect_story">Story 9:16</string>
+    <string name="share_aspect_post">Post 4:5</string>
+    <string name="share_aspect_square">Square 1:1</string>
+    <string name="share_card_animation">Card animation</string>
+    <string name="share_anim_none">None</string>
+    <string name="share_anim_bob">Up and down</string>
+    <string name="share_anim_sway">Sway</string>
+    <string name="share_anim_float">Float</string>
+    <string name="share_anim_pulse">Pulse</string>
+    <string name="share_anim_entrance">Rise in</string>
+    <string name="share_anim_hint">The iOS cards move like this in the video.</string>
+    <string name="share_shuffle">Shuffle placement</string>
+    <string name="share_reset_all">Reset all</string>
+    <string name="share_glass_qwe">Use QWEA0 glass</string>
+    <string name="share_glass_lens">Glass: QWEA0 liquid glass (GPU)</string>
+    <string name="share_glass_blur">Glass: QWEA0 blur only, refraction is not available on this device</string>
+    <string name="share_glass_builtin">Glass: built-in (QWEA0 is off)</string>
+    <string name="share_glass_failed">Glass: QWEA0 could not draw here, the built-in glass is used</string>
+    <string name="share_glass_unsupported">Glass: built-in (QWEA0 glass needs Android 12 or newer, normal mode and enough memory)</string>
 </resources>
