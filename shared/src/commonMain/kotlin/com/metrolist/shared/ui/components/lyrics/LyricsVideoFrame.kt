@@ -56,7 +56,7 @@ internal fun renderLyricsVideoFrame(
     widthPx: Int,
     heightPx: Int,
 ): ImageBitmap {
-    val style = baseStyle.copy(motionTimeMs = elapsedMs)
+    var style = baseStyle.copy(motionTimeMs = elapsedMs)
     val bitmap = ImageBitmap(widthPx, heightPx)
     val scale = widthPx / 340f
     val density = Density(scale, fontScale = 1f)
@@ -74,7 +74,7 @@ internal fun renderLyricsVideoFrame(
             val font = minOf(natural * textScale, maxHeight / 2.6f)
             MediaCardLyricsFit(font, font * 1.25f * 2f + font * 0.3f)
         }
-    val style = style.copy(glassLayer = mediaCardGlassLayer(style, blurredArtwork, palette, layout, scale, widthPx, heightPx, layoutDirection))
+    style = style.copy(glassLayer = mediaCardGlassLayer(style, blurredArtwork, palette, layout, scale, widthPx, heightPx, layoutDirection))
     val window = layout.lyrics
     val slot = window.height / 2f
     val fontFamily = style.fontFamilyOverride ?: style.font.family
