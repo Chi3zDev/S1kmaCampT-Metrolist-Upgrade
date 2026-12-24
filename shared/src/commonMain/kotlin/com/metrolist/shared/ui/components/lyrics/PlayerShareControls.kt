@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -68,6 +69,12 @@ import com.metrolist.shared.generated.resources.share_card_tilt_y
 import com.metrolist.shared.generated.resources.share_card_vertical
 import com.metrolist.shared.generated.resources.share_color_hue
 import com.metrolist.shared.generated.resources.share_color_palette
+import com.metrolist.shared.generated.resources.share_glass_blur
+import com.metrolist.shared.generated.resources.share_glass_builtin
+import com.metrolist.shared.generated.resources.share_glass_failed
+import com.metrolist.shared.generated.resources.share_glass_lens
+import com.metrolist.shared.generated.resources.share_glass_qwe
+import com.metrolist.shared.generated.resources.share_glass_unsupported
 import com.metrolist.shared.generated.resources.share_gradient_angle
 import com.metrolist.shared.generated.resources.share_gradient_anim_aurora
 import com.metrolist.shared.generated.resources.share_gradient_anim_emerald
@@ -655,4 +662,35 @@ private fun Color.toHsv(): Triple<Float, Float, Float> {
             else -> 60f * ((red - green) / delta + 4f)
         }
     return Triple(if (hue < 0f) hue + 360f else hue, if (max == 0f) 0f else delta / max, max)
+}
+
+/** Tells which glass the poster is drawn with, and lets the user switch the QWEA0 glass off to compare it with the built-in one. */
+@Composable
+internal fun PosterGlassStatus(
+    available: Boolean,
+    useQwe: Boolean,
+    mode: PosterGlassMode?,
+    enabled: Boolean,
+    onUseQweChange: (Boolean) -> Unit,
+) {
+    val status =
+        when {
+            !available -> Res.string.share_glass_unsupported
+            !useQwe -> Res.string.share_glass_builtin
+            mode == PosterGlassMode.LENS -> Res.string.share_glass_lens
+            mode == PosterGlassMode.BLUR -> Res.string.share_glass_blur
+            mode == PosterGlassMode.UNAVAILABLE -> Res.string.share_glass_failed
+            else -> null
+        }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (available) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(Res.string.share_glass_qwe), modifier = Modifier.weight(1f))
+                Switch(checked = useQwe, onCheckedChange = onUseQweChange, enabled = enabled)
+            }
+        }
+        if (status != null) {
+            Text(stringResource(status), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }

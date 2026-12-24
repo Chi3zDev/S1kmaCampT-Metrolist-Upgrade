@@ -31,7 +31,7 @@ internal fun PlayerSharePage(
     val artists = remember(request) { request.song.artists.joinToString(", ") { it.name } }
     val queue =
         remember(request) {
-            request.queue.map { PlayerShareTrack(it.id, it.title, it.artists, it.thumbnail) }
+            request.queue.map { PlayerShareTrack(it.id, it.title, it.artists, it.thumbnail, it.duration ?: 0L) }
         }
     val previewPlayer =
         remember(request.song.id) {

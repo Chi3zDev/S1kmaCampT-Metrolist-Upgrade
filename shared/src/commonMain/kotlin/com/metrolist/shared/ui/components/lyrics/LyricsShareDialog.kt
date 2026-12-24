@@ -252,6 +252,10 @@ fun LyricsShareDialog(
                 else -> textLines.filterIndexed { index, _ -> index !in hiddenLines }.ifEmpty { textLines }.joinToString("\n")
             }
         }
+    val qweGlass = LocalPosterGlassMaterial.current
+    var useQweGlass by remember { mutableStateOf(Settings.shared.posterQweGlass) }
+    var glassMode by remember { mutableStateOf<PosterGlassMode?>(null) }
+    LaunchedEffect(useQweGlass) { Settings.shared.posterQweGlass = useQweGlass }
     var wordAnimation by remember { mutableStateOf(LyricsAnimationStyle.fromString(Settings.shared.lyricsAnimationStyle)) }
     var style by remember {
         mutableStateOf(
@@ -372,7 +376,7 @@ fun LyricsShareDialog(
             deviceIcon = logo,
             glow = currentLyricGlowStrength(),
             wordAnimation = wordAnimation,
-            glassMaterial = LocalPosterGlassMaterial.current,
+            glassMaterial = qweGlass.takeIf { useQweGlass },
         )
     val storyBackgroundColor = MaterialTheme.colorScheme.surface
     val storyCardColor = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -466,6 +470,7 @@ fun LyricsShareDialog(
                             )
                         }
                     }
+                glassMode = qweGlass?.lastMode()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -837,6 +842,9 @@ fun LyricsShareDialog(
                                                     },
                                                 )
                                             }
+                                    }
+                                    if (style.background == LyricsImageBackground.GLASS) {
+                                        PosterGlassStatus(qweGlass != null, useQweGlass, glassMode, !busy) { useQweGlass = it }
                                     }
                                     if (style.background == LyricsImageBackground.GRADIENT && artwork != null) {
                                         val coverGradient =

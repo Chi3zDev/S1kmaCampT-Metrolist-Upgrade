@@ -2853,4 +2853,24 @@
     <string name="share_video_timeline_hint">Geser jendela yang disorot untuk memindahkan bagian lagu, geser tepinya untuk mengubah panjang, atau ketuk bar untuk melompat ke sana.</string>
     <string name="share_video_preview_play">Dengarkan bagian ini</string>
     <string name="share_video_preview_stop">Hentikan pratinjau</string>
+    <string name="share_aspect">Ukuran poster</string>
+    <string name="share_aspect_story">Story 9:16</string>
+    <string name="share_aspect_post">Post 4:5</string>
+    <string name="share_aspect_square">Persegi 1:1</string>
+    <string name="share_card_animation">Animasi kartu</string>
+    <string name="share_anim_none">Tanpa animasi</string>
+    <string name="share_anim_bob">Naik turun</string>
+    <string name="share_anim_sway">Bergoyang</string>
+    <string name="share_anim_float">Melayang</string>
+    <string name="share_anim_pulse">Berdenyut</string>
+    <string name="share_anim_entrance">Muncul naik</string>
+    <string name="share_anim_hint">Kartu iOS bergerak seperti ini di video.</string>
+    <string name="share_shuffle">Acak penempatan</string>
+    <string name="share_reset_all">Atur ulang semua</string>
+    <string name="share_glass_qwe">Pakai kaca QWEA0</string>
+    <string name="share_glass_lens">Kaca: QWEA0 liquid glass (GPU)</string>
+    <string name="share_glass_blur">Kaca: QWEA0 hanya blur, refraksi tidak tersedia di perangkat ini</string>
+    <string name="share_glass_builtin">Kaca: bawaan (QWEA0 dimatikan)</string>
+    <string name="share_glass_failed">Kaca: QWEA0 gagal menggambar di sini, memakai kaca bawaan</string>
+    <string name="share_glass_unsupported">Kaca: bawaan (kaca QWEA0 butuh Android 12+, mode normal, dan RAM cukup)</string>
 </resources>
