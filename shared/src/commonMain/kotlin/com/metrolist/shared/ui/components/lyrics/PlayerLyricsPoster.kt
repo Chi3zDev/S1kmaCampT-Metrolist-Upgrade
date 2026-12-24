@@ -84,6 +84,7 @@ internal fun renderPlayerLyricsPoster(
             fitted = fit
             MediaCardLyricsFit(fit.fontSize, measureLyrics(fit.fontSize, widthPx).size.height * fit.drawScale / scale)
         }
+    val style = style.copy(glassLayer = mediaCardGlassLayer(style, blurredArtwork, palette, layout, scale, bitmap.width, bitmap.height, layoutDirection))
     val lyricsLayout = measureLyrics(fitted.fontSize, (layout.lyrics.width * scale).toInt().coerceAtLeast(1))
     val duration = style.songDurationMs?.takeIf { it > 0L }
     val position = (style.songPositionMs ?: 0L).coerceIn(0L, duration ?: 0L)

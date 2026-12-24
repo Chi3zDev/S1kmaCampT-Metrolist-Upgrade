@@ -286,6 +286,7 @@ fun PlayerShareDialog(
             deviceIcon = logo,
             customGradient = customGradient.takeIf { effectiveBackground == LyricsImageBackground.GRADIENT },
             cardTransform = cardTransform.takeUnless { it.isIdentity },
+            glassMaterial = LocalPosterGlassMaterial.current,
         )
     val coverGradient =
         PosterGradient(

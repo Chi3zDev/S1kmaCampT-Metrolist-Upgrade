@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -47,8 +48,14 @@ import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
+import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
 import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.glass.rememberQweGlassAvailable
+import com.metrolist.android.ui.glass.rememberQwePosterGlass
+import com.metrolist.android.ui.menu.LyricsMenu as AndroidLyricsMenu
+import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
+import com.metrolist.android.ui.menu.QueueMenu as AndroidQueueMenu
+import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
 import com.metrolist.android.utils.LyricsPreviewPlayer
@@ -74,8 +81,10 @@ import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.PlayerMenuAction
 import com.metrolist.shared.ui.components.PopupContent
+import com.metrolist.shared.ui.components.lyrics.LocalPosterGlassMaterial
 import com.metrolist.shared.ui.components.lyrics.LyricsShareDialog
 import com.metrolist.shared.ui.components.lyrics.LyricsShareSelection
+import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 import com.metrolist.shared.ui.player.PlayerArtworkCrossfade
 import com.metrolist.shared.ui.player.PlayerGlassMaterial
 import com.metrolist.shared.ui.player.PlayerPlatform
@@ -86,12 +95,6 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
-import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
-import com.metrolist.android.ui.menu.LyricsMenu as AndroidLyricsMenu
-import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
-import com.metrolist.android.ui.menu.QueueMenu as AndroidQueueMenu
-import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
-import com.metrolist.shared.ui.components.rememberModalSheetState as rememberBottomSheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
 class AndroidPlayerPlatform(
@@ -388,36 +391,39 @@ class AndroidPlayerPlatform(
                     { if (!playerConnection.isPlaying.value) playerConnection.togglePlayPause() },
                 )
             }
+        val posterGlass = rememberQwePosterGlass()
         PopupContent(selection) { shared ->
-            LyricsShareDialog(
-                text = shared.text,
-                clip = shared.clip,
-                songId = song.id,
-                title = song.title,
-                artist = song.artists.joinToString { it.name },
-                artworkUrl = song.displayThumbnail,
-                exportLabel = storyTitle,
-                storyMode = true,
-                isLocal = song.isLocal,
-                songDurationMs = song.duration?.takeIf { it > 0L },
-                onExport = { shareImage(context, it, storyTitle) },
-                previewAudio = previewPlayer,
-                onExportVideo = { request, destination ->
-                    exportLyricsVideo(context, request, destination, storyTitle, audioCacheManager.lyricsAudioUri(song.id, playerConnection.getCurrentPlaybackResource(), playerConnection.currentSong.value?.takeIf { it.id == song.id }))
-                },
-                onShareText = { content ->
-                    context.startActivity(
-                        Intent.createChooser(
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, content)
-                            },
-                            shareTitle,
-                        ),
-                    )
-                },
-                onDismiss = { selection = null },
-            )
+            CompositionLocalProvider(LocalPosterGlassMaterial provides posterGlass) {
+                LyricsShareDialog(
+                    text = shared.text,
+                    clip = shared.clip,
+                    songId = song.id,
+                    title = song.title,
+                    artist = song.artists.joinToString { it.name },
+                    artworkUrl = song.displayThumbnail,
+                    exportLabel = storyTitle,
+                    storyMode = true,
+                    isLocal = song.isLocal,
+                    songDurationMs = song.duration?.takeIf { it > 0L },
+                    onExport = { shareImage(context, it, storyTitle) },
+                    previewAudio = previewPlayer,
+                    onExportVideo = { request, destination ->
+                        exportLyricsVideo(context, request, destination, storyTitle, audioCacheManager.lyricsAudioUri(song.id, playerConnection.getCurrentPlaybackResource(), playerConnection.currentSong.value?.takeIf { it.id == song.id }))
+                    },
+                    onShareText = { content ->
+                        context.startActivity(
+                            Intent.createChooser(
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, content)
+                                },
+                                shareTitle,
+                            ),
+                        )
+                    },
+                    onDismiss = { selection = null },
+                )
+            }
         }
         return { selection = it }
     }

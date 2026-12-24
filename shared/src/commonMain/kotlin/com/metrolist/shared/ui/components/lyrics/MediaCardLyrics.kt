@@ -408,7 +408,7 @@ internal fun DrawScope.drawMediaCard(
     val cardPath = Path().apply { addRoundRect(RoundRect(card.left * scale, card.top * scale, card.right * scale, card.bottom * scale, CornerRadius(radius * scale))) }
     when (style.background) {
         LyricsImageBackground.SOLID -> drawDarkCard(card, cardPath, scale)
-        LyricsImageBackground.GLASS -> drawClearGlassCard(card, cardPath, scale, backdrop, style.backgroundColor, darkText)
+        LyricsImageBackground.GLASS -> drawClearGlassCard(card, cardPath, scale, backdrop, style.backgroundColor, darkText, style.glassLayer)
         // Light text needs the dark smoked card; dark text keeps the white frosted card so it stays readable.
         LyricsImageBackground.BLUR -> if (darkText) drawFrostedCard(layout, cardPath, scale, true) else drawSmokedGlassCard(card, cardPath, scale, backdrop, style.backgroundColor)
         else -> drawFrostedCard(layout, cardPath, scale, darkText)
@@ -519,9 +519,12 @@ private fun DrawScope.drawClearGlassCard(
     backdrop: ImageBitmap?,
     fallback: Color,
     darkText: Boolean,
+    layer: ImageBitmap? = null,
 ) {
     clipPath(cardPath) {
-        if (backdrop != null) {
+        if (layer != null) {
+            drawImage(layer, Offset(card.left * scale, card.top * scale))
+        } else if (backdrop != null) {
             drawImage(backdrop, dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.High, colorFilter = FrostedGlassFilter)
         } else {
             drawRect(fallback.copy(alpha = 0.7f))
@@ -783,4 +786,20 @@ private fun DrawScope.drawMediaPill(
         drawCircle(ink, icon * 0.16f, center)
     }
     drawText(measured, topLeft = Offset(left + padding + icon + gap, top + (height - measured.size.height) / 2f))
+}
+
+/** The glass material's layer for the media card [layout] on a picture of this size, or null to keep the drawn glass. */
+internal fun mediaCardGlassLayer(
+    style: LyricsImageStyle,
+    blurredArtwork: ImageBitmap?,
+    palette: List<Color>,
+    layout: MediaCardLayout,
+    scale: Float,
+    widthPx: Int,
+    heightPx: Int,
+    layoutDirection: LayoutDirection,
+): ImageBitmap? {
+    val card = layout.card
+    val shape = PosterGlassShape(card.left * scale, card.top * scale, card.right * scale, card.bottom * scale, layout.radius * 1.5f * scale)
+    return posterGlassLayer(style, blurredArtwork, palette, widthPx, heightPx, layoutDirection, shape)
 }

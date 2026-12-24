@@ -128,6 +128,9 @@ internal data class LyricsImageStyle(
     val motionTimeMs: Long = 0L,
     /** How the words of the sung line light up in the video; the share dialog starts from the app's lyric animation setting. */
     val wordAnimation: LyricsAnimationStyle = LyricsAnimationStyle.APPLE,
+    /** The platform's glass material for the Glass background, and the glass it made for this picture's card. */
+    val glassMaterial: PosterGlassMaterial? = null,
+    val glassLayer: ImageBitmap? = null,
 )
 
 /** The shapes the gradient background of the Player poster can take. */

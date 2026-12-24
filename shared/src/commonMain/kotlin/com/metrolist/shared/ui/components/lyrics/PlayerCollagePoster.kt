@@ -216,7 +216,12 @@ internal fun renderPlayerCollagePoster(
                 this.scale(placement.scale, centre)
             }
         }) {
-            val painter = CollagePainter(this, unit, style, textMeasurer, density, layoutDirection)
+            val glassBackdrop by lazy { posterBackdropBitmap(style, blurredArtwork, palette, bitmap.width, bitmap.height, layoutDirection) }
+            val glassLayer: (Rect, Float) -> ImageBitmap? = { r, radius ->
+                val shape = PosterGlassShape(r.left * unit, r.top * unit, r.right * unit, r.bottom * unit, radius * unit)
+                posterGlassLayer(style, blurredArtwork, palette, bitmap.width, bitmap.height, layoutDirection, shape) { glassBackdrop }
+            }
+            val painter = CollagePainter(this, unit, style, textMeasurer, density, layoutDirection, glassLayer)
             val progress =
                 style.songDurationMs
                     ?.takeIf { it > 0L }
@@ -242,6 +247,7 @@ private class CollagePainter(
     private val measurer: TextMeasurer,
     private val textDensity: Density,
     private val direction: LayoutDirection,
+    private val glassLayer: (Rect, Float) -> ImageBitmap?,
 ) {
     private val ink = style.textColor
     private val dim = style.textColor.copy(alpha = style.textColor.alpha * 0.6f)
@@ -273,7 +279,10 @@ private class CollagePainter(
         }
         when (style.background) {
             LyricsImageBackground.SOLID -> drawPath(path, Color(0xFF1E1E1E).copy(alpha = 0.97f))
-            LyricsImageBackground.GLASS -> drawPath(path, if (darkText) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.2f))
+            LyricsImageBackground.GLASS -> {
+                glassLayer(r, radius)?.let { drawImage(it, Offset(px.left, px.top)) }
+                drawPath(path, if (darkText) Color.White.copy(alpha = 0.3f) else Color.Black.copy(alpha = 0.2f))
+            }
             LyricsImageBackground.BLUR -> drawPath(path, if (darkText) Color.White.copy(alpha = 0.5f) else Color.Black.copy(alpha = 0.34f))
             LyricsImageBackground.GRADIENT -> drawPath(path, if (darkText) Color.White.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.14f))
         }

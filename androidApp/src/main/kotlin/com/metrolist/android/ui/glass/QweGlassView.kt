@@ -1,6 +1,7 @@
 package com.metrolist.android.ui.glass
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.os.Build
 import android.view.MotionEvent
 import android.view.View
@@ -62,6 +63,29 @@ internal class QweGlassView(
         dynamicRequested = dynamic
         updateDynamicState()
         invalidate()
+    }
+
+    /**
+     * Draws the same QWEA0 glass over a picture instead of a live View, for pictures and videos that are made offscreen.
+     * The custom capture uses the library's CPU pipeline, which can be drawn into an ordinary bitmap.
+     */
+    fun configureOffscreen(
+        backdrop: Bitmap,
+        style: QweGlassStyle,
+        radiusPx: Float,
+        tintArgb: Int,
+        blurStrength: Float,
+    ) {
+        dynamicRequested = false
+        enableDynamicBackground = false
+        material = if (style == QweGlassStyle.CLEAR) GlassMaterial.CLEAR else GlassMaterial.REGULAR
+        useShaderPipeline = false
+        val requestedBlur = qweBlurAmount(style, blurStrength)
+        enableBackdropBlur = requestedBlur > 0f
+        blurAmount = requestedBlur
+        cornerRadius = radiusPx.coerceAtLeast(0f)
+        glassTint = tintArgb
+        setCustomBackdropCapture { backdrop }
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean = false

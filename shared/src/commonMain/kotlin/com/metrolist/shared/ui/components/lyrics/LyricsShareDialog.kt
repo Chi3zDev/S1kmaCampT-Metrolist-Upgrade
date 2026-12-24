@@ -372,6 +372,7 @@ fun LyricsShareDialog(
             deviceIcon = logo,
             glow = currentLyricGlowStrength(),
             wordAnimation = wordAnimation,
+            glassMaterial = LocalPosterGlassMaterial.current,
         )
     val storyBackgroundColor = MaterialTheme.colorScheme.surface
     val storyCardColor = MaterialTheme.colorScheme.surfaceContainerHigh
