@@ -43,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -118,8 +119,11 @@ import com.metrolist.shared.generated.resources.share_tab_background
 import com.metrolist.shared.generated.resources.share_tab_card
 import com.metrolist.shared.generated.resources.share_tab_music
 import com.metrolist.shared.generated.resources.share_video_hint
+import com.metrolist.shared.generated.resources.share_video_preview_play
+import com.metrolist.shared.generated.resources.share_video_preview_stop
 import com.metrolist.shared.generated.resources.share_video_segment
 import com.metrolist.shared.generated.resources.share_video_segment_range
+import com.metrolist.shared.generated.resources.share_video_timeline_hint
 import com.metrolist.shared.generated.resources.video
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
 import com.metrolist.shared.ui.components.LiquidButton
@@ -140,6 +144,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
+import kotlin.time.TimeSource
 
 /** A song that can be put on the player poster. */
 data class PlayerShareTrack(
@@ -173,6 +178,7 @@ fun PlayerShareDialog(
     queue: List<PlayerShareTrack> = emptyList(),
     currentId: String? = null,
     onExportVideo: (suspend (LyricsVideoRequest, LyricsVideoDestination) -> LyricsVideoOutcome)? = null,
+    previewAudio: LyricsPreviewAudio? = null,
     onExport: suspend (ImageBitmap) -> Boolean,
     onDismiss: () -> Unit,
 ) {
@@ -212,6 +218,9 @@ fun PlayerShareDialog(
     var exportProgress by remember { mutableStateOf(0f) }
     var exportJob by remember { mutableStateOf<Job?>(null) }
     var savedNotice by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf(false) }
+    var previewElapsed by remember { mutableStateOf(0L) }
+    var previewFrame by remember { mutableStateOf<ImageBitmap?>(null) }
     var silentNotice by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalPlatformContext.current
@@ -323,18 +332,43 @@ fun PlayerShareDialog(
         }
     }
 
-    LaunchedEffect(style, artwork, blurredArtwork, palette, loadingArtwork, direction, title, artist, extraTracks, extraArtwork, arrangement, songAdjust, selectedSong) {
+    LaunchedEffect(style, artwork, blurredArtwork, palette, loadingArtwork, direction, title, artist, extraTracks, extraArtwork, arrangement, songAdjust, selectedSong, tab, segmentStart) {
         if (!loadingArtwork) {
             // The last picture stays up while the next one is drawn, so dragging the card does not flicker.
             delay(30)
             failed = false
             try {
-                bitmap = render(540)
+                bitmap = render(540, if (tab == 3 && videoAvailable) 0L else null)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 failed = true
             }
+        }
+    }
+    LaunchedEffect(tab) { if (tab != 3) previewing = false }
+    DisposableEffect(Unit) { onDispose { previewAudio?.stop() } }
+    // Plays the chosen part with its sound, again and again. Moving the window restarts it from the new place.
+    LaunchedEffect(previewing, segmentStart, segmentLength) {
+        if (!previewing) return@LaunchedEffect
+        // A short wait so dragging the window does not restart the audio on every pixel.
+        delay(250)
+        try {
+            while (true) {
+                val audible = previewAudio?.start(segmentStart) ?: false
+                silentNotice = !audible
+                val mark = TimeSource.Monotonic.markNow()
+                while (true) {
+                    val elapsed = mark.elapsedNow().inWholeMilliseconds
+                    if (elapsed >= segmentLength) break
+                    previewElapsed = elapsed
+                    previewFrame = render(540, elapsed)
+                }
+                previewAudio?.stop()
+            }
+        } finally {
+            previewAudio?.stop()
+            previewFrame = null
         }
     }
     Dialog(
@@ -411,7 +445,7 @@ fun PlayerShareDialog(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        bitmap?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
+                        (previewFrame.takeIf { previewing } ?: bitmap)?.let { Image(it, stringResource(Res.string.preview), Modifier.fillMaxSize()) }
                         if (tab == 2 && extraTracks.isNotEmpty()) {
                             // Shows which song poster the next drag moves; it is not part of the exported picture.
                             val accent = MaterialTheme.colorScheme.primary
@@ -497,6 +531,26 @@ fun PlayerShareDialog(
                             ),
                             style = MaterialTheme.typography.titleSmall,
                         )
+                        SegmentTimeline(
+                            durationMs,
+                            segmentStart,
+                            segmentLength,
+                            previewElapsed.takeIf { previewing },
+                            VIDEO_MIN_MS,
+                            minOf(durationMs, VIDEO_MAX_MS),
+                            !busy,
+                        ) { start, length ->
+                            segmentStart = start
+                            segmentLength = length
+                        }
+                        Text(stringResource(Res.string.share_video_timeline_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FilledTonalButton(
+                            onClick = { previewing = !previewing },
+                            enabled = !busy && bitmap != null,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(if (previewing) Res.string.share_video_preview_stop else Res.string.share_video_preview_play), maxLines = 1)
+                        }
                         LabeledSlider(
                             stringResource(Res.string.share_video_segment),
                             segmentStart.toFloat(),
@@ -623,6 +677,7 @@ fun PlayerShareDialog(
                 if (tab == 3 && videoAvailable) {
                     fun startVideo(destination: LyricsVideoDestination) {
                         val exportVideo = onExportVideo ?: return
+                        previewing = false
                         busy = true
                         videoChoice = false
                         savedNotice = false

@@ -5932,4 +5932,7 @@
     <string name="share_arrange_tilted">Tilted</string>
     <string name="share_song_pick">Song poster to move</string>
     <string name="share_song_hint">Tap a poster on the preview to pick it, then drag, pinch or twist two fingers to move it.</string>
+    <string name="share_video_timeline_hint">Drag the highlighted window to move the part, drag its edges to change the length, or tap the bar to jump there.</string>
+    <string name="share_video_preview_play">Listen to this part</string>
+    <string name="share_video_preview_stop">Stop preview</string>
 </resources>

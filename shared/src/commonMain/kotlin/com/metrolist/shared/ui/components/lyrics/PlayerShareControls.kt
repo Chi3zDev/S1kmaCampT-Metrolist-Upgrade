@@ -36,13 +36,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -98,6 +101,7 @@ import com.metrolist.shared.generated.resources.share_song_hint
 import com.metrolist.shared.ui.components.LiquidGlassChip
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Sliders that place the card on the poster; dragging, pinching and twisting the preview changes the same values. */
@@ -519,6 +523,97 @@ private fun HueBar(
                 drawCircle(Color.White, radius = 11.dp.toPx(), center = at, style = Stroke(3.dp.toPx()))
                 drawCircle(outline, radius = 12.5.dp.toPx(), center = at, style = Stroke(1.dp.toPx()))
             }.dragPoint(enabled) { point, box -> onChange((point.x / box.width).coerceIn(0f, 1f) * 360f) },
+    )
+}
+
+private enum class TimelineGrab { MOVE, START, END }
+
+/**
+ * The whole song as a bar with the shared part as a window on it. Dragging the window moves it, dragging an edge changes
+ * the length, and touching outside it jumps it there. [playheadMs] is the preview's position inside the window.
+ */
+@Composable
+internal fun SegmentTimeline(
+    durationMs: Long,
+    startMs: Long,
+    lengthMs: Long,
+    playheadMs: Long?,
+    minLengthMs: Long,
+    maxLengthMs: Long,
+    enabled: Boolean,
+    onChange: (startMs: Long, lengthMs: Long) -> Unit,
+) {
+    val track = MaterialTheme.colorScheme.surfaceContainerHighest
+    val accent = MaterialTheme.colorScheme.primary
+    val currentStart by rememberUpdatedState(startMs)
+    val currentLength by rememberUpdatedState(lengthMs)
+    val currentChange by rememberUpdatedState(onChange)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .drawBehind {
+                drawRect(track)
+                val left = startMs.toFloat() / durationMs * size.width
+                val right = (startMs + lengthMs).toFloat() / durationMs * size.width
+                drawRect(accent.copy(alpha = 0.3f), Offset(left, 0f), Size(right - left, size.height))
+                drawRect(accent, Offset(left, 0f), Size(right - left, size.height), style = Stroke(2.dp.toPx()))
+                val handle = Size(6.dp.toPx(), size.height * 0.55f)
+                val corner = CornerRadius(3.dp.toPx())
+                drawRoundRect(accent, Offset(left - handle.width / 2f, (size.height - handle.height) / 2f), handle, corner)
+                drawRoundRect(accent, Offset(right - handle.width / 2f, (size.height - handle.height) / 2f), handle, corner)
+                if (playheadMs != null) {
+                    val x = (startMs + playheadMs).toFloat() / durationMs * size.width
+                    drawRect(Color.White, Offset(x - 1.5.dp.toPx(), 0f), Size(3.dp.toPx(), size.height))
+                }
+            }.pointerInput(enabled, durationMs) {
+                if (!enabled) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    val width = size.width.toFloat()
+                    var start = currentStart
+                    var length = currentLength
+                    val grab = 28.dp.toPx()
+                    val leftX = start.toFloat() / durationMs * width
+                    val rightX = (start + length).toFloat() / durationMs * width
+                    val nearLeft = abs(down.position.x - leftX)
+                    val nearRight = abs(down.position.x - rightX)
+                    val mode =
+                        when {
+                            nearLeft < grab && nearLeft <= nearRight -> TimelineGrab.START
+                            nearRight < grab -> TimelineGrab.END
+                            else -> TimelineGrab.MOVE
+                        }
+                    if (mode == TimelineGrab.MOVE && down.position.x !in leftX..rightX) {
+                        // A touch beside the window brings it there, centred on the finger.
+                        start = (down.position.x / width * durationMs - length / 2f).toLong().coerceIn(0L, (durationMs - length).coerceAtLeast(0L))
+                        currentChange(start, length)
+                    }
+                    down.consume()
+                    var last = down.position.x
+                    do {
+                        val event = awaitPointerEvent()
+                        event.changes.forEach { change ->
+                            if (change.pressed) {
+                                val delta = ((change.position.x - last) / width * durationMs).toLong()
+                                last = change.position.x
+                                val end = start + length
+                                when (mode) {
+                                    TimelineGrab.MOVE -> start = (start + delta).coerceIn(0L, (durationMs - length).coerceAtLeast(0L))
+                                    TimelineGrab.START -> {
+                                        start = (start + delta).coerceIn((end - maxLengthMs).coerceAtLeast(0L), end - minLengthMs)
+                                        length = end - start
+                                    }
+                                    TimelineGrab.END -> length = (length + delta).coerceIn(minLengthMs, minOf(maxLengthMs, durationMs - start))
+                                }
+                                currentChange(start, length)
+                            }
+                            change.consume()
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            },
     )
 }
 

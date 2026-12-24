@@ -5,6 +5,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.utils.LyricsPreviewPlayer
 import com.metrolist.android.utils.exportLyricsVideo
 import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.generated.resources.Res
@@ -29,6 +30,27 @@ internal fun PlayerSharePage(
         remember(request) {
             request.queue.map { PlayerShareTrack(it.id, it.title, it.artists, it.thumbnail) }
         }
+    val previewPlayer =
+        remember(request.song.id) {
+            LyricsPreviewPlayer(
+                context,
+                {
+                    playerConnection?.let { connection ->
+                        audioCacheManager.lyricsAudioUri(
+                            request.song.id,
+                            connection.getCurrentPlaybackResource(),
+                            connection.currentSong.value?.takeIf { it.id == request.song.id },
+                        )
+                    }
+                },
+                {
+                    val playing = playerConnection?.isPlaying?.value == true
+                    if (playing) playerConnection?.togglePlayPause()
+                    playing
+                },
+                { if (playerConnection?.isPlaying?.value == false) playerConnection?.togglePlayPause() },
+            )
+        }
     PlayerShareDialog(
         title = request.song.title,
         artist = artists,
@@ -37,6 +59,7 @@ internal fun PlayerSharePage(
         durationMs = request.durationMs,
         queue = queue,
         currentId = request.song.id,
+        previewAudio = previewPlayer,
         onExport = { image -> shareImage(context, image, shareLabel) },
         onExportVideo = { video, destination ->
             val audio =

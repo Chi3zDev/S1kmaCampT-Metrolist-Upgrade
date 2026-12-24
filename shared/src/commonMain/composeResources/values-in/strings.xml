@@ -2850,4 +2850,7 @@
     <string name="share_arrange_tilted">Miring</string>
     <string name="share_song_pick">Poster lagu yang digeser</string>
     <string name="share_song_hint">Ketuk poster di pratinjau untuk memilihnya, lalu geser, cubit, atau putar dengan dua jari untuk memindahkannya.</string>
+    <string name="share_video_timeline_hint">Geser jendela yang disorot untuk memindahkan bagian lagu, geser tepinya untuk mengubah panjang, atau ketuk bar untuk melompat ke sana.</string>
+    <string name="share_video_preview_play">Dengarkan bagian ini</string>
+    <string name="share_video_preview_stop">Hentikan pratinjau</string>
 </resources>
