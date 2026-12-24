@@ -13,8 +13,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import com.metrolist.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import com.metrolist.shared.ui.theme.getGradientColors
 import kotlin.math.roundToInt
 
@@ -125,6 +126,11 @@ internal data class LyricsImageStyle(
     val cardTransform: PosterCardTransform? = null,
     /** Time into the video, which moves an animated gradient; 0 for pictures. */
     val motionTimeMs: Long = 0L,
+    /** How the words of the sung line light up in the video; the share dialog starts from the app's lyric animation setting. */
+    val wordAnimation: LyricsAnimationStyle = LyricsAnimationStyle.APPLE,
+    /** The platform's glass material for the Glass background, and the glass it made for this picture's card. */
+    val glassMaterial: PosterGlassMaterial? = null,
+    val glassLayer: ImageBitmap? = null,
 )
 
 /** The shapes the gradient background of the Player poster can take. */

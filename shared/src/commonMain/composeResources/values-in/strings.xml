@@ -2691,7 +2691,7 @@
     <string name="experimental_video_not_ready">Pemutar belum siap.</string>
     <string name="video_home_title">Video</string>
     <string name="video_home_description">Jelajahi video, siaran langsung, dan channel</string>
-    <string name="player_share_view">Bagikan tampilan pemutar</string>
+    <string name="player_share_view">Poster Musik</string>
     <string name="player_share_style_title">Pilih tampilan bagikan pemutar</string>
     <string name="player_share_style_blur">Blur</string>
     <string name="player_share_style_clear">Jernih</string>
@@ -2775,8 +2775,8 @@
     <string name="help_glass_body">1. Buka Kaca cair lalu aktifkan Tema Liquid Glass. Peringatan singkat muncul lebih dulu; tunggu beberapa detik, lalu lanjutkan.\n2. Gaya kaca memilih Frosted, Clear, atau Regular (Blur).\n3. Kekuatan buram, Kekuatan tint, dan Kebulatan sudut menyetel efeknya.\n4. Pilih area yang memakai kaca: Bilah navigasi, Pemutar mini, Bilah atas, Kartu dan tombol, Pemutar, Profil, dan Poster lirik.\n5. Di ponsel lama, aktifkan Mode ringan: warna tetap ada tetapi blur berat dilewati.</string>
     <string name="help_player_title">Ganti gaya pemutar</string>
     <string name="help_player_body">1. Buka Pemutar, lalu Gaya pemutar.\n2. Pilih Tipe pemutar: Modern, Vintage, Klasik, Piringan Hitam, Gaya iOS, atau Carousel.\nPiringan Hitam: geser piringan ke samping untuk menariknya keluar dari dek.\nCarousel: geser sampul ke kiri atau kanan untuk mengganti lagu di antrean.\nGaya iOS: sampul besar dengan kontrol sederhana, volume, dan tombol cepat di bawahnya.\nArtwork dan Pemutar mini di tempat yang sama mengubah sampul dan pemutar kecil.</string>
-    <string name="help_share_player_title">Bagikan tampilan pemutar</string>
-    <string name="help_share_player_body">1. Buka pemutar, ketuk Bagikan lalu pilih Bagikan tampilan pemutar.\n2. Di Latar pilih Kaca, Padat, Blur Artwork, atau Gradasi. Padat adalah kartu gelap di atas abu-abu, Kaca adalah kartu bening di atas sampul yang digelapkan.\n3. Dengan Gradasi kamu bisa memilih pola (Lurus, Melingkar, Cahaya, atau Aurora), pilihan siap pakai, warna sendiri lewat Rona, Saturasi, dan Kecerahan, serta sudutnya.\n4. Geser kartu di pratinjau untuk memindahkannya, cubit untuk mengubah ukuran, dan putar dengan dua jari untuk memutarnya. Tab Kartu punya penggeser yang sama dan tombol Atur ulang.\n5. Tab Musik menambah hingga 5 lagu lagi dari antrean (total 6) dan memilih tata letak poster mereka.\n6. Tab Video membagikan bagian lagu mana pun, 3 sampai 30 detik, sebagai video dengan suaranya, termasuk lagu tanpa lirik.\n7. Ketuk Bagikan jika sudah sesuai.</string>
+    <string name="help_share_player_title">Poster Musik</string>
+    <string name="help_share_player_body">1. Buka pemutar, ketuk Bagikan lalu pilih Poster Musik.\n2. Di Latar pilih Kaca, Padat, Blur Artwork, atau Gradasi. Padat adalah kartu gelap di atas abu-abu, Kaca adalah kartu bening di atas sampul yang digelapkan.\n3. Dengan Gradasi kamu bisa memilih pola (Lurus, Melingkar, Cahaya, atau Aurora), pilihan siap pakai, warna sendiri dari palet warna lengkap, persegi saturasi, dan bar rona, serta sudutnya. Pada video gradasi bisa bergerak, dengan sembilan gradasi animasi siap pakai.\n4. Geser kartu di pratinjau untuk memindahkannya, cubit untuk mengubah ukuran, dan putar dengan dua jari untuk memutarnya. Tab Kartu punya penggeser yang sama dan tombol Atur ulang.\n5. Tab Musik menambah hingga 5 lagu lagi dari antrean (total 6). Pilih Kartu iOS atau Carousel beserta penempatannya, lalu ketuk poster di pratinjau dan geser, cubit, atau putar untuk meletakkannya sesuai keinginan.\n6. Tab Video membagikan bagian lagu mana pun, 3 sampai 30 detik, sebagai video dengan suaranya, termasuk lagu tanpa lirik. Geser jendela di lini masa dan tekan putar untuk mendengar bagiannya sebelum dibagikan.\n7. Ketuk Bagikan jika sudah sesuai.</string>
     <string name="help_share_lyrics_title">Bagikan lirik sebagai gambar</string>
     <string name="help_share_lyrics_body">1. Buka lirik di pemutar, pilih baris yang diinginkan (maksimal enam baris berurutan) lalu pilih Bagikan lirik.\n2. Gaya: Klasik, Kartu Kaca, Fokus, atau Pemutar.\n3. Latar: Kaca, Padat, Blur Artwork, atau Gradasi. Teks mengatur warna dan ketebalan, Format mengatur ukuran: cerita, persegi, potret, atau lanskap.\n4. Pilih Simpan PNG atau langsung bagikan ke aplikasi lain.</string>
     <string name="help_lyrics_video_title">Buat video lirik</string>
@@ -2833,4 +2833,24 @@
     <string name="share_video_segment">Bagian lagu</string>
     <string name="share_video_segment_range">%1$s – %2$s (%3$s)</string>
     <string name="share_video_hint">Video menampilkan pemutar dengan suara lagu. Pilih bagian yang dibagikan, 3 sampai 30 detik.</string>
+    <string name="lyrics_share_animation">Animasi lirik</string>
+    <string name="share_color_palette">Palet warna</string>
+    <string name="share_gradient_anim_golden">Jam emas</string>
+    <string name="share_gradient_anim_emerald">Kabut zamrud</string>
+    <string name="share_gradient_anim_velvet">Beludru malam</string>
+    <string name="share_gradient_anim_silver">Bulan perak</string>
+    <string name="share_collage_ios">Kartu iOS</string>
+    <string name="share_collage_carousel">Carousel</string>
+    <string name="share_arrangement">Penempatan</string>
+    <string name="share_arrange_fan">Kipas</string>
+    <string name="share_arrange_cascade">Berundak</string>
+    <string name="share_arrange_zigzag">Zigzag</string>
+    <string name="share_arrange_centered">Di tengah</string>
+    <string name="share_arrange_raised">Melengkung</string>
+    <string name="share_arrange_tilted">Miring</string>
+    <string name="share_song_pick">Poster lagu yang digeser</string>
+    <string name="share_song_hint">Ketuk poster di pratinjau untuk memilihnya, lalu geser, cubit, atau putar dengan dua jari untuk memindahkannya.</string>
+    <string name="share_video_timeline_hint">Geser jendela yang disorot untuk memindahkan bagian lagu, geser tepinya untuk mengubah panjang, atau ketuk bar untuk melompat ke sana.</string>
+    <string name="share_video_preview_play">Dengarkan bagian ini</string>
+    <string name="share_video_preview_stop">Hentikan pratinjau</string>
 </resources>

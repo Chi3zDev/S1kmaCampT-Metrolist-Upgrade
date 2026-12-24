@@ -1,14 +1,18 @@
 package com.metrolist.android.ui.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.ui.glass.rememberQwePosterGlass
+import com.metrolist.android.utils.LyricsPreviewPlayer
 import com.metrolist.android.utils.exportLyricsVideo
 import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.share
+import com.metrolist.shared.ui.components.lyrics.LocalPosterGlassMaterial
 import com.metrolist.shared.ui.components.lyrics.PlayerShareDialog
 import com.metrolist.shared.ui.components.lyrics.PlayerShareTrack
 import org.jetbrains.compose.resources.stringResource
@@ -29,26 +33,51 @@ internal fun PlayerSharePage(
         remember(request) {
             request.queue.map { PlayerShareTrack(it.id, it.title, it.artists, it.thumbnail) }
         }
-    PlayerShareDialog(
-        title = request.song.title,
-        artist = artists,
-        artworkUrl = request.song.displayThumbnail,
-        positionMs = request.positionMs,
-        durationMs = request.durationMs,
-        queue = queue,
-        currentId = request.song.id,
-        onExport = { image -> shareImage(context, image, shareLabel) },
-        onExportVideo = { video, destination ->
-            val audio =
-                playerConnection?.let { connection ->
-                    audioCacheManager.lyricsAudioUri(
-                        request.song.id,
-                        connection.getCurrentPlaybackResource(),
-                        connection.currentSong.value?.takeIf { it.id == request.song.id },
-                    )
-                }
-            exportLyricsVideo(context, video, destination, shareLabel, audio)
-        },
-        onDismiss = onDismiss,
-    )
+    val previewPlayer =
+        remember(request.song.id) {
+            LyricsPreviewPlayer(
+                context,
+                {
+                    playerConnection?.let { connection ->
+                        audioCacheManager.lyricsAudioUri(
+                            request.song.id,
+                            connection.getCurrentPlaybackResource(),
+                            connection.currentSong.value?.takeIf { it.id == request.song.id },
+                        )
+                    }
+                },
+                {
+                    val playing = playerConnection?.isPlaying?.value == true
+                    if (playing) playerConnection?.togglePlayPause()
+                    playing
+                },
+                { if (playerConnection?.isPlaying?.value == false) playerConnection?.togglePlayPause() },
+            )
+        }
+    val posterGlass = rememberQwePosterGlass()
+    CompositionLocalProvider(LocalPosterGlassMaterial provides posterGlass) {
+        PlayerShareDialog(
+            title = request.song.title,
+            artist = artists,
+            artworkUrl = request.song.displayThumbnail,
+            positionMs = request.positionMs,
+            durationMs = request.durationMs,
+            queue = queue,
+            currentId = request.song.id,
+            previewAudio = previewPlayer,
+            onExport = { image -> shareImage(context, image, shareLabel) },
+            onExportVideo = { video, destination ->
+                val audio =
+                    playerConnection?.let { connection ->
+                        audioCacheManager.lyricsAudioUri(
+                            request.song.id,
+                            connection.getCurrentPlaybackResource(),
+                            connection.currentSong.value?.takeIf { it.id == request.song.id },
+                        )
+                    }
+                exportLyricsVideo(context, video, destination, shareLabel, audio)
+            },
+            onDismiss = onDismiss,
+        )
+    }
 }

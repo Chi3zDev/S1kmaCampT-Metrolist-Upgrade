@@ -25,21 +25,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.player_type_carousel
 import com.metrolist.shared.generated.resources.player_type_classic
 import com.metrolist.shared.generated.resources.player_type_glass_card
 import com.metrolist.shared.generated.resources.player_type_modern
-import com.metrolist.shared.generated.resources.player_type_vinyl
 import com.metrolist.shared.generated.resources.player_type_vintage
+import com.metrolist.shared.generated.resources.player_type_vinyl
 import com.metrolist.shared.settings.PlayerType
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.components.glassCardColor
@@ -98,7 +101,7 @@ private fun PlayerPhoneMock(
 ) {
     Box(
         Modifier
-            .size(width = 150.dp, height = 300.dp)
+            .size(width = 150.dp, height = 336.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(surface)
             .border(1.5.dp, ink.copy(alpha = 0.25f), RoundedCornerShape(22.dp)),
@@ -109,9 +112,9 @@ private fun PlayerPhoneMock(
             when (type) {
                 PlayerType.MODERN -> drawModern(accent, ink)
                 PlayerType.VINTAGE -> drawVintage(accent, ink)
-                PlayerType.CLASSIC -> drawClassic(accent, ink)
+                PlayerType.CLASSIC -> drawClassic(accent, ink, surface)
                 PlayerType.VINYL -> drawVinyl(accent, ink)
-                PlayerType.GLASS_CARD -> drawGlassCard(accent, ink)
+                PlayerType.GLASS_CARD -> drawIosStyle(accent, ink)
                 PlayerType.CAROUSEL -> drawCarousel(accent, ink)
             }
         }
@@ -273,127 +276,477 @@ private fun DrawScope.bottomActions(
     }
 }
 
+// The mock is laid out on the 720 by 1612 pixel screenshot of the real player, so every position below is a screenshot pixel.
+private fun DrawScope.u(v: Float) = v * size.width / 720f
+
+private fun DrawScope.at(
+    x: Float,
+    y: Float,
+) = Offset(u(x), u(y))
+
+private fun DrawScope.bar(
+    x1: Float,
+    x2: Float,
+    y: Float,
+    height: Float,
+    color: Color,
+) = drawRoundRect(color, at(x1, y - height / 2f), Size(u(x2 - x1), u(height)), CornerRadius(u(height / 2f)))
+
+private fun lighter(accent: Color) = lerp(accent, Color.White, 0.6f)
+
+private fun DrawScope.glyphStroke(width: Float = 4.5f) = Stroke(u(width), cap = StrokeCap.Round)
+
+private fun DrawScope.gChevron(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    val path =
+        Path().apply {
+            moveTo(o.x - s, o.y - s * 0.45f)
+            lineTo(o.x, o.y + s * 0.45f)
+            lineTo(o.x + s, o.y - s * 0.45f)
+        }
+    drawPath(path, c, style = glyphStroke(6f))
+}
+
+private fun DrawScope.gCast(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    drawRoundRect(c, Offset(o.x - s, o.y - s * 0.7f), Size(s * 2f, s * 1.5f), CornerRadius(u(5f)), style = glyphStroke())
+    for (i in 1..2) {
+        drawArc(c, 270f, 90f, false, Offset(o.x - s - s * i * 0.55f, o.y + s * 0.8f - s * i * 0.55f), Size(s * i * 1.1f, s * i * 1.1f), style = glyphStroke(4f))
+    }
+}
+
+private fun DrawScope.gHeadphones(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    drawArc(c, 180f, 180f, false, Offset(o.x - s, o.y - s), Size(s * 2f, s * 2f), style = glyphStroke(6f))
+    drawRoundRect(c, Offset(o.x - s - u(4f), o.y), Size(u(10f), s * 0.9f), CornerRadius(u(4f)))
+    drawRoundRect(c, Offset(o.x + s - u(6f), o.y), Size(u(10f), s * 0.9f), CornerRadius(u(4f)))
+}
+
+private fun DrawScope.gPlayBox(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    drawRoundRect(c, Offset(o.x - s, o.y - s * 0.8f), Size(s * 2f, s * 1.6f), CornerRadius(u(6f)), style = glyphStroke())
+    gTriangle(o, s * 0.55f, c)
+}
+
+private fun DrawScope.gTriangle(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    val path =
+        Path().apply {
+            moveTo(o.x - s * 0.6f, o.y - s)
+            lineTo(o.x + s * 0.8f, o.y)
+            lineTo(o.x - s * 0.6f, o.y + s)
+            close()
+        }
+    drawPath(path, c)
+}
+
+private fun DrawScope.gDouble(
+    o: Offset,
+    s: Float,
+    c: Color,
+    forward: Boolean,
+) {
+    val dir = if (forward) 1f else -1f
+    for (k in listOf(-0.5f, 0.5f)) {
+        val x = o.x + k * s * 1.1f
+        val path =
+            Path().apply {
+                moveTo(x - dir * s * 0.5f, o.y - s * 0.8f)
+                lineTo(x + dir * s * 0.5f, o.y)
+                lineTo(x - dir * s * 0.5f, o.y + s * 0.8f)
+                close()
+            }
+        drawPath(path, c)
+    }
+}
+
+private fun DrawScope.gSkip(
+    o: Offset,
+    s: Float,
+    c: Color,
+    forward: Boolean,
+) {
+    val dir = if (forward) 1f else -1f
+    val path =
+        Path().apply {
+            moveTo(o.x - dir * s * 0.55f, o.y - s)
+            lineTo(o.x + dir * s * 0.7f, o.y)
+            lineTo(o.x - dir * s * 0.55f, o.y + s)
+            close()
+        }
+    drawPath(path, c)
+    drawRoundRect(c, Offset(o.x + dir * s * 0.9f - u(5f), o.y - s), Size(u(10f), s * 2f), CornerRadius(u(3f)))
+}
+
+private fun DrawScope.gQueue(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    for (i in 0..2) drawLine(c, Offset(o.x - s, o.y - s * 0.7f + i * s * 0.65f), Offset(o.x + s * (if (i == 2) 0.1f else 0.7f), o.y - s * 0.7f + i * s * 0.65f), u(4.5f), StrokeCap.Round)
+    drawCircle(c, s * 0.28f, Offset(o.x + s * 0.5f, o.y + s * 0.65f))
+    drawLine(c, Offset(o.x + s * 0.7f, o.y + s * 0.65f), Offset(o.x + s * 0.7f, o.y - s * 0.3f), u(4f))
+}
+
+private fun DrawScope.gMoon(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    val moon =
+        Path.combine(
+            PathOperation.Difference,
+            Path().apply { addOval(Rect(o, s)) },
+            Path().apply { addOval(Rect(Offset(o.x + s * 0.55f, o.y - s * 0.45f), s * 0.85f)) },
+        )
+    drawPath(moon, c)
+}
+
+private fun DrawScope.gLyrics(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    drawRoundRect(c, Offset(o.x - s, o.y - s * 0.9f), Size(s * 2f, s * 1.6f), CornerRadius(u(8f)))
+    drawLine(Color.Black.copy(alpha = 0.55f), Offset(o.x - s * 0.55f, o.y - s * 0.35f), Offset(o.x + s * 0.5f, o.y - s * 0.35f), u(4f), StrokeCap.Round)
+    drawLine(Color.Black.copy(alpha = 0.55f), Offset(o.x - s * 0.55f, o.y + s * 0.1f), Offset(o.x + s * 0.1f, o.y + s * 0.1f), u(4f), StrokeCap.Round)
+}
+
+private fun DrawScope.gHeart(
+    o: Offset,
+    s: Float,
+    c: Color,
+    filled: Boolean = false,
+) {
+    val path =
+        Path().apply {
+            moveTo(o.x, o.y + s * 0.9f)
+            cubicTo(o.x - s * 1.6f, o.y - s * 0.2f, o.x - s * 0.7f, o.y - s * 1.3f, o.x, o.y - s * 0.4f)
+            cubicTo(o.x + s * 0.7f, o.y - s * 1.3f, o.x + s * 1.6f, o.y - s * 0.2f, o.x, o.y + s * 0.9f)
+            close()
+        }
+    if (filled) drawPath(path, c) else drawPath(path, c, style = glyphStroke())
+}
+
+private fun DrawScope.gShare(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    val a = Offset(o.x + s * 0.8f, o.y - s * 0.8f)
+    val b = Offset(o.x - s * 0.8f, o.y)
+    val d = Offset(o.x + s * 0.8f, o.y + s * 0.8f)
+    drawLine(c, a, b, u(4f))
+    drawLine(c, b, d, u(4f))
+    for (p in listOf(a, b, d)) drawCircle(c, s * 0.3f, p)
+}
+
+private fun DrawScope.gMore(
+    o: Offset,
+    s: Float,
+    c: Color,
+    horizontal: Boolean = false,
+) {
+    for (k in -1..1) drawCircle(c, u(5f), if (horizontal) Offset(o.x + k * s * 0.6f, o.y) else Offset(o.x, o.y + k * s * 0.6f))
+}
+
+private fun DrawScope.gRepeat(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    drawRoundRect(c, Offset(o.x - s, o.y - s * 0.6f), Size(s * 2f, s * 1.2f), CornerRadius(u(12f)), style = glyphStroke())
+}
+
+private fun DrawScope.gShuffle(
+    o: Offset,
+    s: Float,
+    c: Color,
+) {
+    drawLine(c, Offset(o.x - s, o.y - s * 0.6f), Offset(o.x + s, o.y + s * 0.6f), u(4.5f), StrokeCap.Round)
+    drawLine(c, Offset(o.x - s, o.y + s * 0.6f), Offset(o.x + s, o.y - s * 0.6f), u(4.5f), StrokeCap.Round)
+}
+
+private fun DrawScope.gSpeaker(
+    o: Offset,
+    s: Float,
+    c: Color,
+    waves: Boolean,
+) {
+    val body =
+        Path().apply {
+            moveTo(o.x - s, o.y - s * 0.35f)
+            lineTo(o.x - s * 0.4f, o.y - s * 0.35f)
+            lineTo(o.x + s * 0.2f, o.y - s * 0.9f)
+            lineTo(o.x + s * 0.2f, o.y + s * 0.9f)
+            lineTo(o.x - s * 0.4f, o.y + s * 0.35f)
+            lineTo(o.x - s, o.y + s * 0.35f)
+            close()
+        }
+    drawPath(body, c)
+    if (waves) {
+        for (i in 1..2) drawArc(c, -45f, 90f, false, Offset(o.x + s * 0.2f - s * 0.3f * i, o.y - s * 0.4f * i), Size(s * 0.6f * i, s * 0.8f * i), style = glyphStroke(4f))
+    }
+}
+
+private enum class MockSwitcher { TEXT, TONAL, WHITE }
+
+/** The close button, the song/video switch and the cast button above the artwork. */
+private fun DrawScope.topRow(
+    kind: MockSwitcher,
+    accent: Color,
+    ink: Color,
+    surface: Color,
+) {
+    val fill = ink.copy(alpha = 0.14f)
+    for ((x, glyph) in listOf(90f to 0, 630f to 1)) {
+        drawCircle(fill, u(44f), at(x, 127f))
+        drawCircle(ink.copy(alpha = 0.22f), u(44f), at(x, 127f), style = Stroke(u(1.5f)))
+        if (glyph == 0) gChevron(at(x, 127f), u(14f), ink) else gCast(at(x, 127f), u(17f), ink)
+    }
+    when (kind) {
+        MockSwitcher.TEXT -> {
+            drawRoundRect(ink.copy(alpha = 0.4f), at(242f, 91f), Size(u(236f), u(73f)), CornerRadius(u(36f)), style = Stroke(u(2f)))
+            bar(265f, 325f, 127f, 18f, ink.copy(alpha = 0.95f))
+            drawLine(ink.copy(alpha = 0.4f), at(355f, 112f), at(355f, 142f), u(2f))
+            bar(385f, 455f, 127f, 18f, ink.copy(alpha = 0.4f))
+        }
+        MockSwitcher.TONAL -> {
+            drawRoundRect(ink.copy(alpha = 0.22f), at(268f, 82f), Size(u(184f), u(90f)), CornerRadius(u(45f)))
+            drawRoundRect(lighter(accent), at(268f, 82f), Size(u(90f), u(90f)), CornerRadius(u(45f)))
+            gHeadphones(at(313f, 130f), u(17f), lerp(accent, Color.Black, 0.65f))
+            gPlayBox(at(406f, 127f), u(17f), ink)
+        }
+        MockSwitcher.WHITE -> {
+            drawRoundRect(ink.copy(alpha = 0.16f), at(270f, 82f), Size(u(179f), u(90f)), CornerRadius(u(45f)))
+            drawCircle(ink, u(45f), at(315f, 127f))
+            gHeadphones(at(315f, 130f), u(17f), surface)
+            gPlayBox(at(405f, 127f), u(17f), ink)
+        }
+    }
+}
+
+private fun DrawScope.seekRow(
+    y: Float,
+    accent: Color,
+    ink: Color,
+) {
+    bar(45f, 673f, y, 7f, ink.copy(alpha = 0.25f))
+    bar(45f, 62f, y, 7f, lighter(accent))
+    bar(53f, 95f, y + 64f, 14f, ink.copy(alpha = 0.55f))
+    bar(623f, 665f, y + 64f, 14f, ink.copy(alpha = 0.55f))
+}
+
+private fun DrawScope.coverArt(
+    left: Float,
+    top: Float,
+    right: Float,
+    bottom: Float,
+    radius: Float,
+    accent: Color,
+) = art(at(left, top), u(right - left), u(radius), accent)
+
+private fun DrawScope.bottomIcons(
+    y: Float,
+    ink: Color,
+    kinds: List<Int>,
+) {
+    val xs = listOf(72f, 189f, 303f, 418f, 534f, 648f)
+    val dim = ink.copy(alpha = 0.7f)
+    kinds.forEachIndexed { index, kind ->
+        val o = at(xs[index], y)
+        val s = u(19f)
+        when (kind) {
+            0 -> gQueue(o, s, dim)
+            1 -> gMoon(o, s, dim)
+            2 -> gLyrics(o, s, dim)
+            3 -> gHeart(o, s, dim)
+            4 -> gShare(o, s, dim)
+            5 -> gMore(o, s, dim)
+            6 -> gShuffle(o, s, dim)
+            else -> gRepeat(o, s, dim)
+        }
+    }
+}
+
+/** Modern: the artwork is a disc that sits in a rounded tray with a ring under it. */
 private fun DrawScope.drawModern(
     accent: Color,
     ink: Color,
 ) {
-    topBar(size.height * 0.085f, ink)
-    val side = size.width * 0.8f
-    val top = size.height * 0.15f
-    // The artwork sits in a soft shadow, the way the Modern player lifts it off the page.
-    drawRoundRect(Color.Black.copy(alpha = 0.12f), Offset((size.width - side) / 2, top + 4.dp.toPx()), Size(side, side), CornerRadius(22.dp.toPx()))
-    art(Offset((size.width - side) / 2, top), side, 22.dp.toPx(), accent)
-    titleLines(top + side + 14.dp.toPx(), ink, centered = false)
-    slider(size.height * 0.74f, accent, ink)
-    minimalTransport(size.height * 0.85f, accent, ink)
-    bottomActions(size.height * 0.94f, ink)
+    topRow(MockSwitcher.TEXT, accent, ink, Color.Black)
+    drawRoundRect(
+        Brush.verticalGradient(listOf(ink.copy(alpha = 0.03f), ink.copy(alpha = 0.3f)), startY = u(203f), endY = u(948f)),
+        at(159f, 203f),
+        Size(u(403f), u(745f)),
+        CornerRadius(u(90f)),
+    )
+    drawArc(ink.copy(alpha = 0.9f), 0f, 180f, false, at(118f, 506f), Size(u(484f), u(484f)), style = Stroke(u(3f)))
+    drawCircle(Color.Black.copy(alpha = 0.25f), u(165f), at(360f, 760f))
+    drawCircle(
+        Brush.radialGradient(listOf(lighter(accent), accent, MockArtDark), at(330f, 700f), u(190f)),
+        u(165f),
+        at(360f, 748f),
+    )
+    drawCircle(ink.copy(alpha = 0.35f), u(52f), at(360f, 748f))
+    drawCircle(MockArtDark, u(30f), at(360f, 748f))
+    bar(177f, 543f, 1077f, 30f, ink.copy(alpha = 0.95f))
+    bar(317f, 401f, 1134f, 20f, ink.copy(alpha = 0.55f))
+    seekRow(1220f, accent, ink)
+    gShuffle(at(114f, 1372f), u(17f), ink.copy(alpha = 0.6f))
+    gDouble(at(229f, 1372f), u(26f), ink, forward = false)
+    gTriangle(at(360f, 1372f), u(33f), ink)
+    gDouble(at(492f, 1372f), u(26f), ink, forward = true)
+    gRepeat(at(607f, 1372f), u(17f), ink.copy(alpha = 0.6f))
+    bottomIcons(1550f, ink, listOf(0, 1, 2, 3, 4, 5))
 }
 
+/** Vintage: a square cover, the share and like buttons joined in one pill, plain transport and joined bottom buttons. */
 private fun DrawScope.drawVintage(
     accent: Color,
     ink: Color,
 ) {
-    topBar(size.height * 0.085f, ink)
-    val side = size.width * 0.66f
-    val top = size.height * 0.15f
-    // A framed picture: the Vintage player keeps its artwork small and square-cornered.
-    drawRoundRect(ink.copy(alpha = 0.18f), Offset((size.width - side) / 2 - 4.dp.toPx(), top - 4.dp.toPx()), Size(side + 8.dp.toPx(), side + 8.dp.toPx()), CornerRadius(6.dp.toPx()))
-    art(Offset((size.width - side) / 2, top), side, 4.dp.toPx(), accent)
-    titleLines(top + side + 18.dp.toPx(), ink, centered = false)
-    slider(size.height * 0.72f, accent, ink)
-    val y = size.height * 0.85f
-    val cx = size.width / 2
-    val big = 17.dp.toPx()
-    for (dx in listOf(-size.width * 0.28f, 0f, size.width * 0.28f)) {
-        drawRoundRect(accent.copy(alpha = if (dx == 0f) 1f else 0.7f), Offset(cx + dx - big, y - big), Size(big * 2, big * 2), CornerRadius(8.dp.toPx()))
+    topRow(MockSwitcher.TONAL, accent, ink, Color.Black)
+    coverArt(45f, 270f, 675f, 900f, 28f, accent)
+    bar(45f, 411f, 1053f, 30f, ink.copy(alpha = 0.95f))
+    bar(45f, 130f, 1110f, 20f, ink.copy(alpha = 0.55f))
+    val joined = ink.copy(alpha = 0.2f)
+    drawRoundRect(joined, at(492f, 1037f), Size(u(89f), u(73f)), CornerRadius(u(36f)))
+    drawRoundRect(joined, at(585f, 1037f), Size(u(90f), u(73f)), CornerRadius(u(36f)))
+    gShare(at(536f, 1073f), u(15f), ink)
+    gHeart(at(630f, 1073f), u(14f), ink)
+    seekRow(1195f, accent, ink)
+    gSkip(at(163f, 1360f), u(28f), ink, forward = false)
+    gTriangle(at(363f, 1360f), u(32f), ink)
+    gSkip(at(557f, 1360f), u(28f), ink, forward = true)
+    var left = 32f
+    val cell = 93f
+    val icons = listOf(0, 1, 6, 2, 7)
+    icons.forEachIndexed { index, kind ->
+        drawRoundRect(joined, at(left, 1509f), Size(u(cell), u(94f)), CornerRadius(u(26f)))
+        val o = at(left + cell / 2f, 1556f)
+        when (kind) {
+            0 -> gQueue(o, u(19f), ink)
+            1 -> gMoon(o, u(19f), ink)
+            6 -> gShuffle(o, u(19f), ink)
+            2 -> gLyrics(o, u(19f), ink)
+            else -> gRepeat(o, u(19f), ink)
+        }
+        left += cell + 4f
     }
-    skip(Offset(cx - size.width * 0.28f, y), 5.dp.toPx(), Color.White, forward = false)
-    pauseGlyph(Offset(cx, y), 6.dp.toPx(), Color.White)
-    skip(Offset(cx + size.width * 0.28f, y), 5.dp.toPx(), Color.White, forward = true)
-    bottomActions(size.height * 0.95f, ink)
+    drawCircle(joined, u(45f), at(645f, 1553f))
+    gMore(at(645f, 1553f), u(19f), ink)
 }
 
+/** Classic: round white share and more buttons, a big white play button and the queue, sleep timer and lyrics as labelled buttons. */
 private fun DrawScope.drawClassic(
     accent: Color,
     ink: Color,
+    surface: Color,
 ) {
-    // The artwork fills the top and fades into the page; the song and controls sit on the colour it leaves.
-    art(Offset(0f, 0f), size.width, 0f, accent)
-    drawRect(
-        Brush.verticalGradient(listOf(Color.Transparent, accent.copy(alpha = 0.95f)), startY = size.height * 0.25f, endY = size.height * 0.62f),
-        size = Size(size.width, size.height * 0.62f),
-    )
-    drawRect(accent.copy(alpha = 0.95f), Offset(0f, size.height * 0.62f), Size(size.width, size.height * 0.38f))
-    topBar(size.height * 0.085f, Color.White)
-    titleLines(size.height * 0.56f, Color.White, centered = false)
-    slider(size.height * 0.72f, Color.White, Color.White)
-    val y = size.height * 0.86f
-    val cx = size.width / 2
-    dots(Offset(size.width * 0.14f, y), Color.White.copy(alpha = 0.6f))
-    skip(Offset(cx - size.width * 0.2f, y), 6.dp.toPx(), Color.White, forward = false)
-    drawRoundRect(Color.White, Offset(cx - 17.dp.toPx(), y - 17.dp.toPx()), Size(34.dp.toPx(), 34.dp.toPx()), CornerRadius(13.dp.toPx()))
-    pauseGlyph(Offset(cx, y), 6.dp.toPx(), accent)
-    skip(Offset(cx + size.width * 0.2f, y), 6.dp.toPx(), Color.White, forward = true)
-    drawCircle(Color.White.copy(alpha = 0.6f), 3.dp.toPx(), Offset(size.width * 0.86f, y))
+    topRow(MockSwitcher.WHITE, accent, ink, surface)
+    coverArt(45f, 270f, 675f, 900f, 28f, accent)
+    bar(45f, 411f, 1053f, 30f, ink.copy(alpha = 0.95f))
+    bar(45f, 130f, 1110f, 20f, ink.copy(alpha = 0.55f))
+    drawCircle(ink, u(37f), at(539f, 1073f))
+    gShare(at(539f, 1073f), u(15f), surface)
+    drawCircle(ink, u(37f), at(637f, 1073f))
+    gMore(at(637f, 1073f), u(19f), surface, horizontal = true)
+    seekRow(1195f, accent, ink)
+    gRepeat(at(102f, 1360f), u(17f), ink.copy(alpha = 0.6f))
+    gSkip(at(216f, 1360f), u(20f), ink, forward = false)
+    drawCircle(ink, u(72f), at(360f, 1360f))
+    gTriangle(at(363f, 1360f), u(26f), surface)
+    gSkip(at(504f, 1360f), u(20f), ink, forward = true)
+    gHeart(at(618f, 1360f), u(19f), ink)
+    gQueue(at(115f, 1532f), u(17f), ink)
+    bar(145f, 230f, 1532f, 18f, ink.copy(alpha = 0.9f))
+    gMoon(at(313f, 1532f), u(17f), ink)
+    bar(342f, 467f, 1532f, 18f, ink.copy(alpha = 0.9f))
+    gLyrics(at(550f, 1532f), u(17f), ink)
+    bar(580f, 625f, 1532f, 18f, ink.copy(alpha = 0.9f))
 }
 
+/** Vinyl: a silver turntable with the record, the label showing the cover, and the tonearm in the top right corner. */
 private fun DrawScope.drawVinyl(
     accent: Color,
     ink: Color,
 ) {
-    topBar(size.height * 0.085f, ink)
-    val center = Offset(size.width * 0.46f, size.height * 0.33f)
-    val radius = size.width * 0.38f
-    drawCircle(Color(0xFF151515), radius, center)
-    for (i in 1..5) {
-        drawCircle(Color.White.copy(alpha = 0.09f), radius * (1f - i * 0.13f), center, style = Stroke(0.8.dp.toPx()))
-    }
-    drawCircle(accent, radius * 0.34f, center)
-    drawCircle(Color(0xFF151515), radius * 0.07f, center)
-    // The tonearm rests on the record from the top right corner.
-    drawCircle(ink.copy(alpha = 0.7f), 5.dp.toPx(), Offset(size.width * 0.9f, size.height * 0.11f))
-    drawLine(
-        ink.copy(alpha = 0.7f),
-        Offset(size.width * 0.9f, size.height * 0.11f),
-        Offset(size.width * 0.7f, size.height * 0.36f),
-        strokeWidth = 3.dp.toPx(),
-        cap = StrokeCap.Round,
+    topRow(MockSwitcher.TEXT, accent, ink, Color.Black)
+    drawRoundRect(
+        Brush.linearGradient(listOf(Color(0xFFDDE1E2), Color(0xFFA9AFB2)), at(57f, 291f), at(663f, 897f)),
+        at(57f, 291f),
+        Size(u(606f), u(606f)),
+        CornerRadius(u(48f)),
     )
-    titleLines(size.height * 0.6f, ink, centered = true)
-    slider(size.height * 0.74f, accent, ink)
-    minimalTransport(size.height * 0.85f, accent, ink)
-    bottomActions(size.height * 0.94f, ink)
+    drawCircle(Color(0xFFB9BEC0), u(272f), at(360f, 594f))
+    drawCircle(Color(0xFF0E0E10), u(236f), at(360f, 594f))
+    for (i in 1..4) drawCircle(Color.White.copy(alpha = 0.07f), u(236f - i * 24f), at(360f, 594f), style = Stroke(u(1.5f)))
+    drawCircle(Brush.radialGradient(listOf(lighter(accent), accent, MockArtDark), at(330f, 560f), u(150f)), u(135f), at(360f, 594f))
+    drawCircle(Color(0xFF3A3A3F), u(26f), at(112f, 346f), style = Stroke(u(5f)))
+    drawCircle(Color(0xFF3A3A3F), u(7f), at(118f, 350f))
+    drawCircle(Color(0xFF3A3A3F), u(9f), at(114f, 736f))
+    drawRoundRect(Color(0xFF222226), at(104f, 758f), Size(u(20f), u(62f)), CornerRadius(u(10f)))
+    drawRoundRect(Color(0xFF222226), at(591f, 750f), Size(u(32f), u(74f)), CornerRadius(u(12f)))
+    drawRoundRect(Color(0xFFE6E8E9), at(597f, 775f), Size(u(20f), u(24f)), CornerRadius(u(5f)))
+    drawCircle(Color(0xFFD5D8D9), u(52f), at(584f, 364f))
+    drawCircle(Color(0xFF1C1C1F), u(34f), at(584f, 364f))
+    drawCircle(Color(0xFFC9CDCF), u(17f), at(584f, 364f))
+    drawLine(Color(0xFF8E9498), at(584f, 364f), at(620f, 690f), u(15f), StrokeCap.Round)
+    drawRoundRect(Color(0xFF2B2D30), at(606f, 676f), Size(u(30f), u(42f)), CornerRadius(u(8f)))
+    bar(45f, 447f, 1075f, 30f, ink.copy(alpha = 0.95f))
+    bar(45f, 130f, 1133f, 20f, ink.copy(alpha = 0.55f))
+    gShare(at(552f, 1096f), u(17f), ink)
+    gHeart(at(634f, 1096f), u(16f), ink)
+    seekRow(1220f, accent, ink)
+    gRepeat(at(112f, 1372f), u(18f), ink.copy(alpha = 0.6f))
+    gSkip(at(226f, 1372f), u(21f), ink, forward = false)
+    drawCircle(ink, u(60f), at(360f, 1372f), style = Stroke(u(4.5f)))
+    gTriangle(at(363f, 1372f), u(26f), ink)
+    gSkip(at(494f, 1372f), u(21f), ink, forward = true)
+    gShuffle(at(609f, 1372f), u(18f), ink.copy(alpha = 0.6f))
+    bottomIcons(1550f, ink, listOf(0, 1, 2, 6, 7, 5))
 }
 
-private fun DrawScope.drawGlassCard(
+/** iOS style: a wide cover, the queue name, large rewind and forward buttons, a volume bar and three plain buttons. */
+private fun DrawScope.drawIosStyle(
     accent: Color,
     ink: Color,
 ) {
-    // Colour blobs behind a frosted card, the way the iOS style shows the artwork through its glass.
-    drawCircle(accent.copy(alpha = 0.6f), size.width * 0.38f, Offset(size.width * 0.28f, size.height * 0.2f))
-    drawCircle(accent.copy(alpha = 0.35f), size.width * 0.32f, Offset(size.width * 0.8f, size.height * 0.34f))
-    val side = size.width * 0.5f
-    art(Offset((size.width - side) / 2, size.height * 0.1f), side, 14.dp.toPx(), accent)
-    val top = size.height * 0.4f
-    val card = Size(size.width * 0.88f, size.height * 0.55f)
-    drawRoundRect(ink.copy(alpha = 0.14f), Offset(size.width * 0.06f, top), card, CornerRadius(22.dp.toPx()))
-    drawRoundRect(ink.copy(alpha = 0.32f), Offset(size.width * 0.06f, top), card, CornerRadius(22.dp.toPx()), style = Stroke(1.dp.toPx()))
-    titleLines(top + 14.dp.toPx(), ink, centered = false)
-    dots(Offset(size.width * 0.82f, top + 20.dp.toPx()), ink.copy(alpha = 0.7f), count = 1)
-    slider(top + 46.dp.toPx(), ink, ink)
-    val y = top + 86.dp.toPx()
-    val cx = size.width / 2
-    skip(Offset(cx - size.width * 0.22f, y), 7.dp.toPx(), ink, forward = false)
-    pauseGlyph(Offset(cx, y), 9.dp.toPx(), ink)
-    skip(Offset(cx + size.width * 0.22f, y), 7.dp.toPx(), ink, forward = true)
-    // The volume bar with a speaker at each end.
-    val volumeY = y + 28.dp.toPx()
-    drawCircle(ink.copy(alpha = 0.5f), 2.5.dp.toPx(), Offset(size.width * 0.14f, volumeY))
-    drawRoundRect(ink.copy(alpha = 0.25f), Offset(size.width * 0.22f, volumeY - 2.dp.toPx()), Size(size.width * 0.56f, 4.dp.toPx()), CornerRadius(2.dp.toPx()))
-    drawRoundRect(ink.copy(alpha = 0.8f), Offset(size.width * 0.22f, volumeY - 2.dp.toPx()), Size(size.width * 0.3f, 4.dp.toPx()), CornerRadius(2.dp.toPx()))
-    drawCircle(ink.copy(alpha = 0.5f), 4.dp.toPx(), Offset(size.width * 0.86f, volumeY))
+    topRow(MockSwitcher.TONAL, accent, ink, Color.Black)
+    coverArt(46f, 195f, 674f, 822f, 28f, accent)
+    bar(45f, 167f, 886f, 16f, ink.copy(alpha = 0.55f))
+    bar(45f, 411f, 941f, 30f, ink.copy(alpha = 0.95f))
+    bar(45f, 130f, 999f, 20f, ink.copy(alpha = 0.55f))
+    drawCircle(ink.copy(alpha = 0.22f), u(32f), at(643f, 943f))
+    gMore(at(643f, 943f), u(19f), ink, horizontal = true)
+    seekRow(1085f, accent, ink)
+    gDouble(at(162f, 1260f), u(44f), ink, forward = false)
+    gTriangle(at(362f, 1260f), u(56f), ink)
+    gDouble(at(557f, 1260f), u(44f), ink, forward = true)
+    gSpeaker(at(62f, 1387f), u(15f), ink.copy(alpha = 0.6f), waves = false)
+    bar(102f, 618f, 1387f, 9f, ink.copy(alpha = 0.25f))
+    bar(102f, 278f, 1387f, 9f, ink)
+    gSpeaker(at(655f, 1387f), u(15f), ink.copy(alpha = 0.6f), waves = true)
+    gLyrics(at(88f, 1550f), u(19f), ink.copy(alpha = 0.7f))
+    gCast(at(360f, 1550f), u(19f), ink.copy(alpha = 0.7f))
+    gQueue(at(635f, 1550f), u(19f), ink.copy(alpha = 0.7f))
 }
-
 private fun DrawScope.drawCarousel(
     accent: Color,
     ink: Color,

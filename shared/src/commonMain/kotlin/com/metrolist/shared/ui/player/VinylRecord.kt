@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,7 +39,6 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -175,10 +173,6 @@ internal fun VinylRecord(
                 }
             }
             Canvas(Modifier.fillMaxSize()) { drawRecordSheen() }
-            Canvas(Modifier.size(9.dp)) {
-                drawCircle(Color(0xFF1D1D20))
-                drawCircle(Color(0xFFE5E5E7), radius = size.minDimension * 0.27f)
-            }
         }
         Canvas(Modifier.fillMaxSize()) {
             val pivot = Offset(size.width * 0.855f, size.height * 0.135f)
@@ -191,7 +185,7 @@ internal fun VinylRecord(
                         size.height * (0.5f + (it.y - 0.5f) * grown),
                     )
                 }
-            drawTonearm(pivot, end, slide.value)
+            drawTonearm(pivot, end)
         }
     }
 }
@@ -327,37 +321,21 @@ private fun DrawScope.drawRecordSheen() {
 private fun DrawScope.drawTonearm(
     pivot: Offset,
     end: Offset,
-    pulled: Float,
 ) {
     val m = size.minDimension
     val dx = end.x - pivot.x
     val dy = end.y - pivot.y
     val width = m * 0.017f
     drawLine(Color.Black.copy(alpha = 0.18f), pivot + Offset(m * 0.012f, m * 0.016f), end + Offset(m * 0.012f, m * 0.016f), width * 0.95f, StrokeCap.Round)
-    val deck = 1f - pulled
-    drawCircle(Color.Black.copy(alpha = 0.18f * deck), m * 0.082f, pivot)
+    // The metal base stays under the arm when the record is pulled out, so the arm never floats on a bare disc.
+    drawCircle(Color.Black.copy(alpha = 0.18f), m * 0.082f, pivot)
     drawCircle(
         Brush.linearGradient(listOf(Color(0xFFF3F4F4), Color(0xFF8E9599)), pivot - Offset(m * 0.08f, m * 0.08f), pivot + Offset(m * 0.08f, m * 0.08f)),
         m * 0.078f,
         pivot,
-        alpha = deck,
     )
-    drawCircle(Brush.radialGradient(listOf(Color(0xFF202225), Color(0xFF0C0C0E)), pivot, m * 0.062f), m * 0.062f, pivot, alpha = deck)
-    drawCircle(Color.White.copy(alpha = 0.18f * deck), m * 0.062f, pivot, style = Stroke(m * 0.004f))
-    // Off the deck the base is a large frosted disc with a thin rim, lit from the top left.
-    if (pulled > 0f) {
-        drawCircle(Color.White.copy(alpha = 0.07f * pulled), m * 0.17f, pivot + Offset(0f, m * 0.02f))
-        drawCircle(
-            Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.3f * pulled), Color.White.copy(alpha = 0.03f * pulled)),
-                pivot - Offset(m * 0.17f, m * 0.17f),
-                pivot + Offset(m * 0.17f, m * 0.17f),
-            ),
-            m * 0.17f,
-            pivot + Offset(0f, m * 0.02f),
-            style = Stroke(m * 0.004f),
-        )
-    }
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF202225), Color(0xFF0C0C0E)), pivot, m * 0.062f), m * 0.062f, pivot)
+    drawCircle(Color.White.copy(alpha = 0.18f), m * 0.062f, pivot, style = Stroke(m * 0.004f))
     drawLine(Color(0xFF3C3F43), pivot, end, width * 1.5f, StrokeCap.Round)
     drawLine(
         Brush.linearGradient(listOf(Color(0xFF8D9296), Color(0xFFF5F6F6), Color(0xFFA9AEB1)), Offset(pivot.x + width, pivot.y), Offset(pivot.x - width, pivot.y)),
