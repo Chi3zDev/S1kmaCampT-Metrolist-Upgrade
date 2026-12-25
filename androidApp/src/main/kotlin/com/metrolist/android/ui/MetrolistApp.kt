@@ -351,7 +351,9 @@ import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.UnavailableSongSnackbar
 import com.metrolist.shared.ui.components.images.AsyncImage
+import com.metrolist.shared.ui.components.lyrics.AnimatedGradientWallpaper
 import com.metrolist.shared.ui.components.lyrics.LyricsTranslationSnackbar
+import com.metrolist.shared.ui.components.lyrics.wallpaperGradientMoves
 import com.metrolist.shared.ui.components.rememberBottomSheetState
 import com.metrolist.shared.ui.design.expressive.components.ExpressiveMiniPlayerHeight
 import com.metrolist.shared.ui.haptics.HapticEvent
@@ -525,6 +527,12 @@ fun MetrolistApp(
         val appBackground = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
         val backgroundUri = Settings.shared.androidAppBackgroundUri
         var backgroundImageReady by remember(backgroundUri) { mutableStateOf(false) }
+        val wallpaperGradient = Settings.shared.androidAppBackgroundGradient
+        val wallpaperGradientDim = Settings.shared.androidAppBackgroundGradientDim
+        val gradientWallpaper = wallpaperGradient.isNotEmpty() && backgroundUri.isEmpty()
+        val wallpaperVisible = backgroundImageReady || gradientWallpaper
+        // A moving wallpaper changes under the glass every frame, so the glass has to sample it live.
+        val animatedWallpaper = gradientWallpaper && wallpaperGradientMoves(wallpaperGradient) && !Settings.shared.glassLightMode
         val horizontalSystemBars = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
         val playerBackgroundOpaque = MaterialTheme.colorScheme.surfaceContainer.alpha == 1f
         val deviceConnectState by AndroidDeviceConnect.manager.state.collectAsState()
@@ -1313,8 +1321,12 @@ fun MetrolistApp(
                     val qweThemeBackdrop =
                         if (useQweThemeGlass) {
                             qweBackdropSource?.let { source ->
-                                remember(source, backgroundUri, backgroundImageReady, appBackground) {
-                                    QweThemeGlassBackdrop(source, Triple(backgroundUri, backgroundImageReady, appBackground))
+                                remember(source, backgroundUri, backgroundImageReady, wallpaperGradient, animatedWallpaper, appBackground) {
+                                    QweThemeGlassBackdrop(
+                                        source,
+                                        listOf(backgroundUri, backgroundImageReady, wallpaperGradient, appBackground),
+                                        dynamicSource = animatedWallpaper,
+                                    )
                                 }
                             }
                         } else {
@@ -1609,7 +1621,7 @@ fun MetrolistApp(
                                 }
                             }
                         CompositionLocalProvider(
-                            LocalAppBackgroundVisible provides backgroundImageReady,
+                            LocalAppBackgroundVisible provides wallpaperVisible,
                             LocalTabContentTopPadding provides screenTopPadding,
                             LocalThemeGlassBackdrop provides qwePageBackdrop,
                             LocalContentObscured provides (isInPipMode || contentObscured),
@@ -1639,7 +1651,7 @@ fun MetrolistApp(
                                 navigationSuiteType = navigationSuiteType,
                                 navigationVisible = shouldShowNavigationBar,
                                 glasmioBackdrop = glasmioBackdrop,
-                                containerColor = if (backgroundImageReady) Color.Transparent else appBackground,
+                                containerColor = if (wallpaperVisible) Color.Transparent else appBackground,
                                 onSearchLongClick = { navigator.navigate(Screen.Recognition) },
                                 onAccountClick = { navigator.navigate(Screen.Profile) },
                                 showAccountInBottomBar = useBottomAccount,
@@ -1917,6 +1929,19 @@ fun MetrolistApp(
                                                     Box(Modifier.fillMaxSize()) {
                                                         val pageBackground: @Composable () -> Unit = {
                                                             Box(Modifier.fillMaxSize().background(appBackground)) {
+                                                                if (gradientWallpaper) {
+                                                                    AnimatedGradientWallpaper(
+                                                                        encoded = wallpaperGradient,
+                                                                        animate = animatedWallpaper && !isInPipMode && !contentObscured,
+                                                                        modifier = Modifier.fillMaxSize(),
+                                                                    )
+                                                                    // Keep text readable over whichever colours the user picked.
+                                                                    Box(
+                                                                        Modifier.fillMaxSize().background(
+                                                                            appBackground.copy(alpha = wallpaperGradientDim),
+                                                                        ),
+                                                                    )
+                                                                }
                                                                 if (backgroundUri.isNotEmpty()) {
                                                                     CoilAsyncImage(
                                                                         model = android.net.Uri.parse(backgroundUri),

@@ -2,8 +2,11 @@ package com.metrolist.android.ui.glass
 
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Canvas
 import android.os.Build
+import android.util.Log
 import android.view.View
+import android.widget.FrameLayout
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -49,25 +52,48 @@ internal fun QweBackdropSource(
     AndroidView(
         modifier = modifier,
         factory = { context ->
-            ComposeView(context).apply {
-                setParentCompositionContext(parent)
-                setContent {
-                    CompositionLocalProvider(
-                        LocalDensity provides latestDensity,
-                        LocalViewConfiguration provides latestViewConfiguration,
-                        LocalMinimumInteractiveComponentSize provides latestMinimumInteractiveSize,
-                    ) {
-                        Box(latestContentModifier) { latestContent() }
+            val composeView =
+                ComposeView(context).apply {
+                    setParentCompositionContext(parent)
+                    setContent {
+                        CompositionLocalProvider(
+                            LocalDensity provides latestDensity,
+                            LocalViewConfiguration provides latestViewConfiguration,
+                            LocalMinimumInteractiveComponentSize provides latestMinimumInteractiveSize,
+                        ) {
+                            Box(latestContentModifier) { latestContent() }
+                        }
                     }
                 }
-                latestCallback(this)
-            }
+            latestCallback(composeView)
+            GuardedSourceHost(context, composeView)
         },
-        onRelease = { view ->
+        onRelease = { host ->
             latestCallback(null)
-            view.disposeComposition()
+            host.composeView.disposeComposition()
         },
     )
+}
+
+/**
+ * Hosts the nested source ComposeView. Its layout runs while the outer window draws it, and Compose can throw
+ * from there while a navigation transition is changing the page. That must cost one frame of the backdrop, not the app.
+ */
+private class GuardedSourceHost(
+    context: Context,
+    val composeView: ComposeView,
+) : FrameLayout(context) {
+    init {
+        addView(composeView, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        try {
+            super.dispatchDraw(canvas)
+        } catch (error: NullPointerException) {
+            Log.w("QweBackdropSource", "Skipped a frame of the backdrop source", error)
+        }
+    }
 }
 
 @Composable

@@ -74,6 +74,8 @@ import com.metrolist.android.viewmodels.SearchViewModel
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.app_background_choose
 import com.metrolist.shared.generated.resources.app_background_error
+import com.metrolist.shared.generated.resources.app_background_gradient
+import com.metrolist.shared.generated.resources.app_background_gradient_remove
 import com.metrolist.shared.generated.resources.app_background_reset
 import com.metrolist.shared.generated.resources.app_font_active
 import com.metrolist.shared.generated.resources.app_font_applied
@@ -103,6 +105,7 @@ import com.metrolist.shared.settings.FontOption
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.applyContentRegion
 import com.metrolist.shared.state.contentCountryCodes
+import com.metrolist.shared.ui.components.lyrics.WallpaperGradientDialog
 import com.metrolist.shared.ui.screens.HelpScreen
 import com.metrolist.shared.ui.settings.LocalSettingsPageHasTopBar
 import com.metrolist.shared.ui.settings.PlayerLyricsSettingsPreview
@@ -164,6 +167,8 @@ fun SettingsScreen(
                     resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }.onSuccess {
                     SharedPreferences.shared.androidAppBackgroundUri = uri.toString()
+                    // A photo and a gradient never share the wallpaper.
+                    SharedPreferences.shared.androidAppBackgroundGradient = ""
                     if (previous.isNotEmpty() && previous != uri.toString()) {
                         runCatching { resolver.releasePersistableUriPermission(Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     }
@@ -172,12 +177,43 @@ fun SettingsScreen(
                 }
             }
         }
+    var showGradientDialog by remember { mutableStateOf(false) }
+    if (showGradientDialog) {
+        WallpaperGradientDialog(
+            encoded = SharedPreferences.shared.androidAppBackgroundGradient,
+            dim = SharedPreferences.shared.androidAppBackgroundGradientDim,
+            onDismiss = { showGradientDialog = false },
+            onApply = { encoded, dim ->
+                val previous = SharedPreferences.shared.androidAppBackgroundUri
+                SharedPreferences.shared.androidAppBackgroundGradient = encoded
+                SharedPreferences.shared.androidAppBackgroundGradientDim = dim
+                SharedPreferences.shared.androidAppBackgroundUri = ""
+                if (previous.isNotEmpty()) {
+                    runCatching {
+                        context.contentResolver.releasePersistableUriPermission(Uri.parse(previous), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
+                showGradientDialog = false
+            },
+        )
+    }
     val backgroundActions =
         listOf(
             SettingsHostAction(
                 id = "chooseAppBackground",
                 title = stringResource(Res.string.app_background_choose),
                 onClick = { backgroundPicker.launch(arrayOf("image/*")) },
+            ),
+            SettingsHostAction(
+                id = "animatedGradientBackground",
+                title = stringResource(Res.string.app_background_gradient),
+                onClick = { showGradientDialog = true },
+            ),
+            SettingsHostAction(
+                id = "resetGradientBackground",
+                title = stringResource(Res.string.app_background_gradient_remove),
+                enabled = SharedPreferences.shared.androidAppBackgroundGradient.isNotEmpty(),
+                onClick = { SharedPreferences.shared.androidAppBackgroundGradient = "" },
             ),
             SettingsHostAction(
                 id = "resetAppBackground",

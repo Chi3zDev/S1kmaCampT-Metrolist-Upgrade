@@ -16,15 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
@@ -51,6 +57,8 @@ import com.metrolist.shared.generated.resources.enter_fullscreen
 import com.metrolist.shared.generated.resources.enter_pip
 import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.experimental_video_live
+import com.metrolist.shared.generated.resources.experimental_video_playback_off
+import com.metrolist.shared.generated.resources.experimental_video_stalled
 import com.metrolist.shared.generated.resources.music_video_quality
 import com.metrolist.shared.generated.resources.music_video_quality_auto
 import com.metrolist.shared.generated.resources.music_video_quality_resolution
@@ -58,6 +66,7 @@ import com.metrolist.shared.generated.resources.next
 import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.previous
+import com.metrolist.shared.generated.resources.try_again
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.settings.MusicVideoQuality
@@ -93,10 +102,32 @@ fun GeneralVideoPlayer(
     val isInMultiWindowMode = LocalIsInMultiWindowMode.current
     val loading by connection.isPlaybackLoading.collectAsState()
     val playing by connection.isPlaying.collectAsState()
+    val wantsPlayback by connection.wantsPlaybackState.collectAsState()
+    val playbackState by connection.playbackState.collectAsState()
     val position by connection.currentPosition.collectAsState()
     val duration by connection.duration.collectAsState()
     var dragPosition by remember(song.id) { mutableFloatStateOf(-1f) }
     val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    // The icon follows what the button will do: playback that is requested and still loading counts as playing.
+    val showPause = playing || (wantsPlayback && loading)
+    val videoEnabled = Settings.shared.musicVideoPlaybackEnabled
+    val stoppedEarly =
+        playbackState == PlayerConnection.PlaybackState.IDLE || playbackState == PlayerConnection.PlaybackState.ENDED
+    // With video playback off only the thumbnail shows, even while the sound plays.
+    val stalled = !loading && (!videoEnabled || (!playing && (!hasVideo || (wantsPlayback && stoppedEarly))))
+    var showRetry by remember(song.id) { mutableStateOf(false) }
+    LaunchedEffect(stalled, song.id) {
+        showRetry = false
+        if (stalled) {
+            // Loading briefly looks like a stall; only offer a retry when it lasts.
+            delay(3000)
+            showRetry = true
+        }
+    }
+    val retry: () -> Unit = {
+        showRetry = false
+        connection.playSong(song, "", if (song.isLive) 0L else position, startVideo = true)
+    }
 
     LaunchedEffect(isExpanded, isInPipMode) {
         if (!isExpanded || isInPipMode) fullscreen = false
@@ -144,7 +175,7 @@ fun GeneralVideoPlayer(
     }
     val seekBar: @Composable () -> Unit = {
         if (song.isLive) {
-            Text(stringResource(Res.string.experimental_video_live), color = MaterialTheme.colorScheme.primary)
+            LivePill()
         } else {
             Slider(
                 value = if (dragPosition >= 0f) dragPosition else progress,
@@ -177,8 +208,8 @@ fun GeneralVideoPlayer(
                 interactionCount++
             }, modifier = Modifier.size(64.dp)) {
                 Icon(
-                    if (playing) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
-                    stringResource(if (playing) Res.string.pause else Res.string.play),
+                    if (showPause) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
+                    stringResource(if (showPause) Res.string.pause else Res.string.play),
                     modifier = Modifier.size(32.dp),
                 )
             }
@@ -219,6 +250,27 @@ fun GeneralVideoPlayer(
                     )
                 },
             )
+            if (loading) {
+                CircularProgressIndicator(color = Color.White, modifier = Modifier.size(40.dp))
+            } else if (showRetry) {
+                Column(
+                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.6f)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val message =
+                        if (!videoEnabled) Res.string.experimental_video_playback_off else Res.string.experimental_video_stalled
+                    Text(stringResource(message), color = Color.White, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+                    if (!videoEnabled) {
+                        Switch(checked = false, onCheckedChange = {
+                            Settings.shared.musicVideoPlaybackEnabled = true
+                            retry()
+                        })
+                    } else {
+                        FilledTonalButton(onClick = retry) { Text(stringResource(Res.string.try_again)) }
+                    }
+                }
+            }
             if (!fullscreen) {
                 IconButton(onClick = {
                     fullscreen = true
@@ -252,7 +304,7 @@ fun GeneralVideoPlayer(
                     }
                     Box(Modifier.align(Alignment.Center).widthIn(max = 300.dp).fillMaxWidth()) {
                         PlayerPrimaryControls(
-                            isPlaying = playing,
+                            isPlaying = showPause,
                             isLoading = loading,
                             playText = stringResource(Res.string.play),
                             pauseText = stringResource(Res.string.pause),
@@ -284,18 +336,18 @@ fun GeneralVideoPlayer(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text(
-                                if (song.isLive) {
-                                    stringResource(Res.string.experimental_video_live)
-                                } else {
+                            if (song.isLive) {
+                                Box(Modifier.weight(1f)) { LivePill() }
+                            } else {
+                                Text(
                                     "${formatDuration(
                                         if (dragPosition >= 0f) (duration * dragPosition).toLong() else position,
-                                    )} / ${formatDuration(duration)}"
-                                },
-                                color = Color.White.copy(alpha = 0.8f),
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.weight(1f),
-                            )
+                                    )} / ${formatDuration(duration)}",
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                             if (platform.supportsPictureInPicture) {
                                 IconButton(onClick = { platform.enterPictureInPicture(isPlaying = playing, hasVideo = hasVideo) }) {
                                     Icon(MetrolistIcons.Filled.PictureInPicture, stringResource(Res.string.enter_pip), tint = Color.White)
@@ -353,5 +405,24 @@ fun GeneralVideoPlayer(
                 }
             }
         }
+    }
+}
+
+/** A red dot and the word Live, so a live stream is told apart from a video at a glance. */
+@Composable
+private fun LivePill() {
+    Row(
+        Modifier
+            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.error, CircleShape))
+        Text(
+            stringResource(Res.string.experimental_video_live),
+            color = MaterialTheme.colorScheme.onErrorContainer,
+            style = MaterialTheme.typography.labelLarge,
+        )
     }
 }

@@ -2,7 +2,9 @@ package com.metrolist.android.ui.glass
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.os.Build
+import android.util.Log
 import android.view.MotionEvent
 import android.view.View
 import com.example.liquidglass.GlassMaterial
@@ -89,6 +91,15 @@ internal class QweGlassView(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean = false
+
+    override fun draw(canvas: Canvas) {
+        try {
+            super.draw(canvas)
+        } catch (error: NullPointerException) {
+            // Sampling a Compose source can fail while a page is still being laid out; skip this frame of glass.
+            Log.w("QweGlassView", "Skipped a frame of glass", error)
+        }
+    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
