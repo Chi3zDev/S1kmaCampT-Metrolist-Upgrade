@@ -2873,4 +2873,10 @@
     <string name="share_glass_builtin">Kaca: bawaan (QWEA0 dimatikan)</string>
     <string name="share_glass_failed">Kaca: QWEA0 gagal menggambar di sini, memakai kaca bawaan</string>
     <string name="share_glass_unsupported">Kaca: bawaan (kaca QWEA0 butuh Android 12+, mode normal, dan RAM cukup)</string>
+    <string name="experimental_video_stalled">Video berhenti atau belum mulai.</string>
+    <string name="experimental_video_playback_off">Pemutaran video mati, jadi hanya thumbnail yang tampil. Aktifkan agar video terlihat.</string>
+    <string name="app_background_gradient">Wallpaper gradasi animasi</string>
+    <string name="app_background_gradient_remove">Hapus wallpaper gradasi</string>
+    <string name="app_background_gradient_dim">Redupkan agar terbaca</string>
+    <string name="app_background_gradient_preview">Pratinjau</string>
 </resources>

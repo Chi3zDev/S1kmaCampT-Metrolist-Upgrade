@@ -122,6 +122,8 @@ import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
+private const val SHARE_WIDTH = 1080
+
 @Composable
 fun RecapScreen(
     onBack: () -> Unit,
@@ -467,7 +469,9 @@ private fun RecapStory(
                     scope.launch {
                         try {
                             val captured = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                            val bitmap = Bitmap.createScaledBitmap(captured, 1080, 1920, true).asImageBitmap()
+                            // Keep the screen's own proportions; forcing 9:16 squashed every tall phone screen.
+                            val shareHeight = (SHARE_WIDTH.toLong() * captured.height / captured.width).toInt().coerceAtLeast(1)
+                            val bitmap = Bitmap.createScaledBitmap(captured, SHARE_WIDTH, shareHeight, true).asImageBitmap()
                             shareImage(context, bitmap, shareLabel)
                         } catch (error: CancellationException) {
                             throw error

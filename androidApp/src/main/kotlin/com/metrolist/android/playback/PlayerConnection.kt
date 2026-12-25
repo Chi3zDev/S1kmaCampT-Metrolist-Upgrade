@@ -712,7 +712,8 @@ class PlayerConnection(
                 listOf(song),
                 finite = true,
                 startPositionMs = startPositionMs,
-                startPlaying = localSongChangeStartsPlayback(),
+                // Picking a video on purpose must start it even when songs are kept paused after a change.
+                startPlaying = startVideo || localSongChangeStartsPlayback(),
                 startVideo = startVideo,
             )
         } else {
@@ -983,7 +984,7 @@ class PlayerConnection(
         val service = musicService ?: return
         if (_castState.value.isConnected) {
             service.toggleCastPlayback()
-        } else if (service.player.wantsPlayback) {
+        } else if (service.player.wantsPlayback && !service.player.isStalledWithoutPlayback(service.isPlaybackLoading.value)) {
             service.player.pause()
         } else if (service.player.retryPendingQueuePlayback()) {
             return
@@ -1647,3 +1648,8 @@ class PlayerConnection(
         musicService?.player?.setVolume(volume)
     }
 }
+
+/** Playback is requested but nothing plays, loads or buffers, so a tap has to start it again instead of pausing it. */
+private fun AndroidPlaybackPlayer.isStalledWithoutPlayback(resolving: Boolean): Boolean =
+    wantsPlayback && !resolving && !isPlaying.value &&
+        playbackStateFlow.value.let { it == Player.STATE_IDLE || it == Player.STATE_ENDED }

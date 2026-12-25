@@ -449,6 +449,8 @@ class Settings(
     // Independent of light/dark and of the existing floating glass controls.
     var liquidGlassTheme by preference(false)
     var androidAppBackgroundUri by preference("")
+    var androidAppBackgroundGradient by preference("")
+    var androidAppBackgroundGradientDim by preference(0.45f)
     var glassNavigation by preference(false)
     var glassStyle by preference("BLUR")
     var glassBlurStrength by preference(65f)

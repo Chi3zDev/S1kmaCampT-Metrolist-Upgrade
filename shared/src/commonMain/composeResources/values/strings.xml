@@ -5955,4 +5955,10 @@
     <string name="share_glass_builtin">Glass: built-in (QWEA0 is off)</string>
     <string name="share_glass_failed">Glass: QWEA0 could not draw here, the built-in glass is used</string>
     <string name="share_glass_unsupported">Glass: built-in (QWEA0 glass needs Android 12 or newer, normal mode and enough memory)</string>
+    <string name="experimental_video_stalled">The video stopped or did not start.</string>
+    <string name="experimental_video_playback_off">Music video playback is off, so only the thumbnail shows. Turn it on to see the video.</string>
+    <string name="app_background_gradient">Animated gradient wallpaper</string>
+    <string name="app_background_gradient_remove">Remove gradient wallpaper</string>
+    <string name="app_background_gradient_dim">Dim for readability</string>
+    <string name="app_background_gradient_preview">Preview</string>
 </resources>
