@@ -1,56 +1,35 @@
 package com.metrolist.android.recap
 
-import android.graphics.Bitmap
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.widget.Toast
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,22 +37,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -82,13 +51,24 @@ import com.metrolist.android.utils.shareImage
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.generated.resources.Res
+import com.metrolist.shared.generated.resources.app_name
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.recap_empty
 import com.metrolist.shared.generated.resources.recap_error
 import com.metrolist.shared.generated.resources.recap_month_filter
+import com.metrolist.shared.generated.resources.recap_px_days
+import com.metrolist.shared.generated.resources.recap_px_discovery_short
+import com.metrolist.shared.generated.resources.recap_px_next_year
+import com.metrolist.shared.generated.resources.recap_px_plays
+import com.metrolist.shared.generated.resources.recap_px_previous_year
+import com.metrolist.shared.generated.resources.recap_px_songs
+import com.metrolist.shared.generated.resources.recap_px_streak
+import com.metrolist.shared.generated.resources.recap_px_top_song
+import com.metrolist.shared.generated.resources.recap_px_total_time
 import com.metrolist.shared.generated.resources.recap_story_title
 import com.metrolist.shared.generated.resources.recap_thirty_filter
 import com.metrolist.shared.generated.resources.recap_title
+import com.metrolist.shared.generated.resources.recap_top_artists
 import com.metrolist.shared.generated.resources.recap_year_filter
 import com.metrolist.shared.generated.resources.share
 import com.metrolist.shared.generated.resources.statistics_share_failed
@@ -97,32 +77,26 @@ import com.metrolist.shared.generated.resources.story_next_month
 import com.metrolist.shared.generated.resources.story_previous_month
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.ui.LocalPlayerEffectsAllowed
-import com.metrolist.shared.ui.PolishMotion
 import com.metrolist.shared.ui.components.AlertDialog
-import com.metrolist.shared.ui.components.LiquidGlassIconButton
-import com.metrolist.shared.ui.components.LiquidGlassSurface
 import com.metrolist.shared.ui.components.LiquidGlassTextButton
-import com.metrolist.shared.ui.components.appPageBackground
-import com.metrolist.shared.ui.components.glassCardBorder
-import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.navigation.LocalContentObscured
 import com.metrolist.shared.ui.navigation.LocalRootContentActive
+import com.metrolist.shared.utils.highResolutionArtworkUrl
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import java.time.Instant
-import java.time.LocalDate
 import java.time.Year
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-private const val SHARE_WIDTH = 1080
+private const val SECTION_TOP_SONG = "top"
 
 @Composable
 fun RecapScreen(
@@ -135,18 +109,18 @@ fun RecapScreen(
     var period by remember {
         mutableStateOf(if (auto?.kind == AutoRecapKind.MONTH) RecapPeriod.MONTH else RecapPeriod.YEAR)
     }
-    var data by remember { mutableStateOf<RecapData?>(null) }
+    var report by remember { mutableStateOf<RecapReport?>(null) }
     var failed by remember { mutableStateOf(false) }
     var showPeriods by remember { mutableStateOf(false) }
     var month by remember { mutableStateOf(auto?.let { found -> found.month?.let { YearMonth.of(found.year, it) } } ?: YearMonth.now()) }
     var year by remember { mutableIntStateOf(auto?.year ?: Year.now().value) }
     LaunchedEffect(auto) { auto?.let(::markAutoRecapSeen) }
     LaunchedEffect(database, period, month, year) {
-        data = null
+        report = null
         failed = false
         try {
-            data =
-                database.loadRecap(
+            report =
+                database.loadRecapReport(
                     period,
                     Instant.now(),
                     ZoneId.systemDefault(),
@@ -159,136 +133,211 @@ fun RecapScreen(
             failed = true
         }
     }
+    LightSystemBarIcons()
     if (showPeriods) {
-        AlertDialog(
-            onDismissRequest = { showPeriods = false },
-            title = { Text(stringResource(Res.string.recap_title)) },
-            text = {
-                Column {
-                    listOf(RecapPeriod.YEAR, RecapPeriod.MONTH, RecapPeriod.LAST_30_DAYS).forEach { choice ->
-                        val label =
-                            when (choice) {
-                                RecapPeriod.YEAR -> Res.string.recap_year_filter
-                                RecapPeriod.MONTH -> Res.string.recap_month_filter
-                                else -> Res.string.recap_thirty_filter
-                            }
-                        LiquidGlassTextButton(onClick = {
-                            period = choice
-                            if (choice == RecapPeriod.YEAR) year = Year.now().value
-                            if (choice == RecapPeriod.MONTH) month = YearMonth.now()
-                            showPeriods = false
-                        }) { Text(stringResource(label)) }
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = {
-                            month = month.minusMonths(1)
-                            period = RecapPeriod.MONTH
-                        }) {
-                            Icon(
-                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = stringResource(Res.string.story_previous_month),
-                            )
-                        }
-                        Text(
-                            text = month.format(DateTimeFormatter.ofPattern("MMM yyyy")),
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        IconButton(onClick = {
-                            month = month.plusMonths(1)
-                            period = RecapPeriod.MONTH
-                        }, enabled = month < YearMonth.now()) {
-                            Icon(
-                                imageVector = MetrolistIcons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = stringResource(Res.string.story_next_month),
-                            )
-                        }
-                    }
-                }
+        PeriodDialog(
+            year = year,
+            month = month,
+            onDismiss = { showPeriods = false },
+            onThirtyDays = {
+                period = RecapPeriod.LAST_30_DAYS
+                showPeriods = false
             },
-            confirmButton = {},
+            onYear = {
+                year = it
+                period = RecapPeriod.YEAR
+            },
+            onMonth = {
+                month = it
+                period = RecapPeriod.MONTH
+            },
         )
     }
-    Box(Modifier.fillMaxSize().background(appPageBackground(MaterialTheme.colorScheme.surface)), contentAlignment = Alignment.Center) {
-        val recap = data
+    Box(Modifier.fillMaxSize().background(RecapBackground), contentAlignment = Alignment.Center) {
+        val current = report
         when {
-            failed -> {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(stringResource(Res.string.recap_error))
-                    LiquidGlassTextButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
-                }
-            }
-
-            recap == null -> {
-                CircularProgressIndicator()
-            }
-
-            recap.songs.isEmpty() -> {
-                Column {
-                    Text(stringResource(Res.string.recap_empty))
-                    LiquidGlassTextButton(onClick = { showPeriods = true }) { Text(stringResource(Res.string.recap_title)) }
-                    LiquidGlassTextButton(onClick = onBack) { Text(stringResource(Res.string.back)) }
-                }
-            }
-
-            else -> {
-                val locale = LocalConfiguration.current.locales[0]
-                val periodLabel =
-                    when (period) {
-                        RecapPeriod.YEAR -> year.toString()
-                        RecapPeriod.MONTH -> month.format(DateTimeFormatter.ofPattern("LLLL yyyy", locale))
-                        else -> stringResource(Res.string.recap_thirty_filter)
-                    }
-                RecapStory(recap, stringResource(Res.string.recap_story_title, periodLabel), onBack, { showPeriods = true }, showPeriods)
-            }
+            failed -> RecapMessage(stringResource(Res.string.recap_error), null, onBack)
+            current == null -> CircularProgressIndicator(color = RecapAccent)
+            current.data.songs.isEmpty() -> RecapMessage(stringResource(Res.string.recap_empty), { showPeriods = true }, onBack)
+            else -> RecapContent(current, onBack, { showPeriods = true }, showPeriods)
         }
     }
 }
 
 @Composable
-private fun RecapStory(
-    data: RecapData,
-    periodTitle: String,
+private fun RecapMessage(
+    message: String,
+    onPeriod: (() -> Unit)?,
+    onBack: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(message, style = RecapBodyStyle, textAlign = TextAlign.Center)
+        if (onPeriod != null) RecapButton(stringResource(Res.string.story_change_period), onPeriod)
+        RecapButton(stringResource(Res.string.back), onBack, primary = false)
+    }
+}
+
+/** The recap is always dark, so the status and navigation bar icons must be light while it is open. */
+@Composable
+private fun LightSystemBarIcons() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = view.context.findActivity()?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val status = controller?.isAppearanceLightStatusBars
+        val navigation = controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightStatusBars = false
+        controller?.isAppearanceLightNavigationBars = false
+        onDispose {
+            if (status != null) controller.isAppearanceLightStatusBars = status
+            if (navigation != null) controller.isAppearanceLightNavigationBars = navigation
+        }
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? =
+    when (this) {
+        is Activity -> this
+        is ContextWrapper -> baseContext.findActivity()
+        else -> null
+    }
+
+@Composable
+private fun PeriodDialog(
+    year: Int,
+    month: YearMonth,
+    onDismiss: () -> Unit,
+    onThirtyDays: () -> Unit,
+    onYear: (Int) -> Unit,
+    onMonth: (YearMonth) -> Unit,
+) {
+    val locale = recapLocale()
+    val thisYear = Year.now().value
+    val thisMonth = YearMonth.now()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.recap_title)) },
+        text = {
+            Column {
+                LiquidGlassTextButton(onClick = {
+                    onYear(thisYear)
+                    onDismiss()
+                }) { Text(stringResource(Res.string.recap_year_filter)) }
+                PeriodStepper(
+                    label = year.toString(),
+                    previous = stringResource(Res.string.recap_px_previous_year),
+                    next = stringResource(Res.string.recap_px_next_year),
+                    nextEnabled = year < thisYear,
+                    onPrevious = { onYear(year - 1) },
+                    onNext = { onYear(year + 1) },
+                )
+                LiquidGlassTextButton(onClick = {
+                    onMonth(thisMonth)
+                    onDismiss()
+                }) { Text(stringResource(Res.string.recap_month_filter)) }
+                PeriodStepper(
+                    label = month.format(DateTimeFormatter.ofPattern("MMM yyyy", locale)),
+                    previous = stringResource(Res.string.story_previous_month),
+                    next = stringResource(Res.string.story_next_month),
+                    nextEnabled = month < thisMonth,
+                    onPrevious = { onMonth(month.minusMonths(1)) },
+                    onNext = { onMonth(month.plusMonths(1)) },
+                )
+                LiquidGlassTextButton(onClick = onThirtyDays) { Text(stringResource(Res.string.recap_thirty_filter)) }
+            }
+        },
+        confirmButton = {},
+    )
+}
+
+@Composable
+private fun PeriodStepper(
+    label: String,
+    previous: String,
+    next: String,
+    nextEnabled: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onPrevious) { Icon(MetrolistIcons.AutoMirrored.Filled.ArrowBack, previous) }
+        Text(label, Modifier.weight(1f), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        IconButton(onClick = onNext, enabled = nextEnabled) { Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, next) }
+    }
+}
+
+@Composable
+private fun recapShareCard(report: RecapReport): RecapShareCard {
+    val locale = recapLocale()
+    val data = report.data
+    val top = data.songs.first()
+    val streak = report.insights.streak
+    val figures = mutableListOf<Pair<String, String>>()
+    if (streak != null) {
+        figures +=
+            stringResource(Res.string.recap_px_streak).uppercase(locale) to
+                pluralStringResource(Res.plurals.recap_px_days, streak.days, streak.days)
+    }
+    figures += stringResource(Res.string.recap_px_songs).uppercase(locale) to data.songCount.toString()
+    report.insights.discoveryPercent?.let {
+        figures += stringResource(Res.string.recap_px_discovery_short).uppercase(locale) to "$it%"
+    }
+    return RecapShareCard(
+        title = stringResource(Res.string.recap_story_title, recapPeriodLabel(report)).uppercase(locale),
+        subtitle = recapSubtitle(report),
+        totalValue = if (data.minutes > 0) recapDuration(data.minutes * 60_000L) else data.playCount.toString(),
+        totalLabel =
+            stringResource(if (data.minutes > 0) Res.string.recap_px_total_time else Res.string.recap_px_plays).uppercase(locale),
+        topSongLabel = stringResource(Res.string.recap_px_top_song).uppercase(locale),
+        topSongTitle = top.title,
+        topSongArtist = top.artists,
+        topSongArtwork = top.thumbnailUrl?.let(::highResolutionArtworkUrl),
+        artistsLabel = stringResource(Res.string.recap_top_artists).uppercase(locale),
+        artists = data.artists.take(5).map { it.name },
+        figures = figures,
+        personality = recapPersonalityTitle(report),
+        footer = stringResource(Res.string.app_name).uppercase(locale),
+    )
+}
+
+@Composable
+private fun RecapContent(
+    report: RecapReport,
     onBack: () -> Unit,
     onPeriod: () -> Unit,
     paused: Boolean,
 ) {
-    val pages =
-        buildList {
-            add(PAGE_INTRO)
-            add(PAGE_MINUTES)
-            if (data.artists.isNotEmpty()) add(PAGE_ARTISTS)
-            add(PAGE_SONGS)
-            if (data.songs.any { it.playCount > 1 }) add(PAGE_REPEAT)
-            if (data.albums.isNotEmpty()) add(PAGE_ALBUMS)
-            if (data.playlists.isNotEmpty()) add(PAGE_PLAYLIST)
-            if (data.peakDay != null) add(PAGE_DAY)
-            if (data.favoriteHour != null) add(PAGE_HOUR)
-            add(PAGE_SUMMARY)
-        }
-    var page by remember(data) { mutableIntStateOf(0) }
-    var progress by remember(data, page) { mutableFloatStateOf(0f) }
-    var pressed by remember { mutableStateOf(false) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val visible = lifecycle == Lifecycle.State.RESUMED && LocalRootContentActive.current && !LocalContentObscured.current
-    val motionScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
-    val motionEnabled = visible && motionScale > 0f && !Settings.shared.glassLightMode && LocalPlayerEffectsAllowed.current
+    val scope = rememberCoroutineScope()
+    val motionScale = scope.coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+    val motion = motionScale > 0f && !Settings.shared.glassLightMode && LocalPlayerEffectsAllowed.current
+    val listState = remember(report) { LazyListState() }
+    val seen = remember(report) { mutableStateMapOf<String, Boolean>() }
     val database: MusicDatabase = koinInject()
     val connection = LocalPlayerConnection.current
-    var previewAttempted by remember(data, connection) { mutableStateOf(false) }
+    var previewAttempted by remember(report, connection) { mutableStateOf(false) }
     DisposableEffect(connection) {
         onDispose { connection?.finishRecapPreview() }
     }
     LaunchedEffect(visible) {
         if (!visible) connection?.finishRecapPreview()
     }
-    LaunchedEffect(page, visible, paused, data, connection) {
-        if (visible && !paused && pages[page] == PAGE_SONGS && !previewAttempted && connection != null) {
+    // The top song starts playing once its section is reached.
+    val topSongSeen = seen[SECTION_TOP_SONG] == true
+    LaunchedEffect(topSongSeen, visible, paused, report, connection) {
+        if (topSongSeen && visible && !paused && !previewAttempted && connection != null) {
             previewAttempted = true
             try {
-                val topSong = withContext(Dispatchers.IO) { database.dao().getSongById(data.songs.first().songId)?.toSongItem() }
+                val songId =
+                    report.data.songs
+                        .first()
+                        .songId
+                val topSong = withContext(Dispatchers.IO) { database.dao().getSongById(songId)?.toSongItem() }
                 if (topSong != null) connection.beginRecapPreview(topSong)
             } catch (error: CancellationException) {
                 throw error
@@ -297,237 +346,118 @@ private fun RecapStory(
             }
         }
     }
-    LaunchedEffect(page, pressed, paused, visible) {
-        while (recapTimerRunning(visible, pressed, paused) && progress < 1f) {
-            delay(50)
-            progress = (progress + 1f / 120f).coerceAtMost(1f)
-        }
-        if (recapTimerRunning(visible, pressed, paused) && progress >= 1f && page < pages.lastIndex) page++
-    }
-    val glassReady = liquidGlassBackdropReady()
-    val palette = recapPalette(pages[page])
-    val top by animateColorAsState(palette.top, tween(if (motionEnabled) 600 else 0), label = "recapTop")
-    val bottom by animateColorAsState(palette.bottom, tween(if (motionEnabled) 600 else 0), label = "recapBottom")
-    val accent by animateColorAsState(palette.accent, tween(if (motionEnabled) 600 else 0), label = "recapAccent")
-    val graphicsLayer = rememberGraphicsLayer()
-    val scope = rememberCoroutineScope()
+
     val context = LocalContext.current
+    val card = recapShareCard(report)
     val shareLabel = stringResource(Res.string.share)
     val shareError = stringResource(Res.string.statistics_share_failed)
     var sharing by remember { mutableStateOf(false) }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .pointerInput(page) {
-                detectTapGestures(
-                    onPress = {
-                        pressed = true
-                        try {
-                            tryAwaitRelease()
-                        } finally {
-                            pressed = false
-                        }
-                    },
-                    onTap = { offset: Offset ->
-                        page = if (offset.x < size.width / 2) (page - 1).coerceAtLeast(0) else (page + 1).coerceAtMost(pages.lastIndex)
-                        progress = 0f
-                    },
-                )
-            }.pointerInput(Unit) {
-                var drag = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { drag = 0f },
-                    onVerticalDrag = { change, amount ->
-                        drag += amount
-                        change.consume()
-                    },
-                    onDragCancel = { drag = 0f },
-                    onDragEnd = {
-                        if (drag > 100.dp.toPx()) onBack()
-                        drag = 0f
-                    },
-                )
-            },
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawWithContent {
-                    graphicsLayer.record { this@drawWithContent.drawContent() }
-                    drawLayer(graphicsLayer)
-                }.background(Brush.verticalGradient(listOf(top, bottom))),
-        ) {
-            RecapBackdrop(pages[page], bottom, accent, top, motionEnabled)
-            AnimatedContent(
-                targetState = page,
-                modifier = Modifier.fillMaxSize().padding(start = 28.dp, end = 28.dp, top = 88.dp, bottom = 24.dp),
-                contentAlignment = Alignment.Center,
-                transitionSpec = {
-                    val duration = if (motionEnabled) PolishMotion.durationMillis else 0
-                    val direction = if (targetState >= initialState) 1 else -1
-                    val entrance =
-                        when (targetState % 3) {
-                            0 -> fadeIn(tween(duration)) + slideInHorizontally(tween(duration)) { direction * it / 7 }
-                            1 -> fadeIn(tween(duration)) + slideInVertically(tween(duration)) { it / 10 }
-                            else -> fadeIn(tween(duration)) + scaleIn(tween(duration), initialScale = if (motionEnabled) .96f else 1f)
-                        }
-                    entrance.togetherWith(fadeOut(tween(duration)) + slideOutHorizontally(tween(duration)) { -direction * it / 12 })
-                },
-                label = "recapSlide",
-            ) { slideIndex ->
-                val slide = pages[slideIndex]
-                val pageAccent = recapPalette(slide).accent
-                CompositionLocalProvider(LocalContentColor provides Color.White) {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        when (slide) {
-                            PAGE_INTRO -> RecapIntroPage(data, periodTitle, pageAccent, motionEnabled)
-                            PAGE_MINUTES -> RecapMinutesPage(data, pageAccent, motionEnabled)
-                            PAGE_ARTISTS -> RecapArtistsPage(data, pageAccent, motionEnabled)
-                            PAGE_SONGS -> RecapSongsPage(data, pageAccent, motionEnabled)
-                            PAGE_REPEAT -> RecapRepeatPage(data, pageAccent, motionEnabled)
-                            PAGE_ALBUMS -> RecapAlbumsPage(data, pageAccent, motionEnabled)
-                            PAGE_PLAYLIST -> RecapPlaylistPage(data, pageAccent, motionEnabled)
-                            PAGE_DAY -> {
-                                data.peakDay?.let { bucket ->
-                                    RecapDayPage(LocalDate.parse(bucket.bucket), bucket.playCount, pageAccent, motionEnabled)
-                                }
-                            }
-
-                            PAGE_HOUR -> {
-                                data.favoriteHour?.let { bucket ->
-                                    RecapHourPage(bucket.bucket.toInt(), bucket.playCount, pageAccent, motionEnabled)
-                                }
-                            }
-
-                            else -> RecapSummaryPage(data, periodTitle, pageAccent, motionEnabled)
-                        }
-                    }
-                }
-            }
-        }
-        Column(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(12.dp),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                pages.forEachIndexed { index, _ ->
-                    Box(
-                        Modifier
-                            .weight(
-                                1f,
-                            ).height(4.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(Color.White.copy(alpha = .25f)),
-                    ) {
-                        Box(
-                            Modifier
-                                .fillMaxWidth(
-                                    if (index <
-                                        page
-                                    ) {
-                                        1f
-                                    } else if (index == page) {
-                                        progress
-                                    } else {
-                                        0f
-                                    },
-                                ).height(4.dp)
-                                .background(Color.White),
-                        )
-                    }
-                }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                LiquidGlassIconButton(onClick = onBack) {
-                    Icon(
-                        MetrolistIcons.AutoMirrored.Filled.ArrowBack,
-                        stringResource(Res.string.back),
-                        tint = Color.White,
-                    )
-                }
-                LiquidGlassSurface(radius = 24.dp) {
-                    TextButton(
-                        onClick = onPeriod,
-                        colors =
-                            if (glassReady) {
-                                ButtonDefaults.textButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.12f),
-                                    contentColor = Color.White,
-                                )
-                            } else {
-                                ButtonDefaults.textButtonColors(contentColor = Color.White)
-                            },
-                        border = if (glassReady) glassCardBorder() else null,
-                    ) { Text(stringResource(Res.string.story_change_period)) }
-                }
-                LiquidGlassIconButton(onClick = {
-                    sharing = true
-                    pressed = true
-                    scope.launch {
-                        try {
-                            val captured = graphicsLayer.toImageBitmap().asAndroidBitmap()
-                            // Keep the screen's own proportions; forcing 9:16 squashed every tall phone screen.
-                            val shareHeight = (SHARE_WIDTH.toLong() * captured.height / captured.width).toInt().coerceAtLeast(1)
-                            val bitmap = Bitmap.createScaledBitmap(captured, SHARE_WIDTH, shareHeight, true).asImageBitmap()
-                            shareImage(context, bitmap, shareLabel)
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            Toast.makeText(context, shareError, Toast.LENGTH_SHORT).show()
-                        } finally {
-                            sharing = false
-                            pressed = false
-                        }
-                    }
-                }, enabled = !sharing) {
-                    Icon(
-                        MetrolistIcons.Outlined.Share,
-                        shareLabel,
-                        tint = Color.White,
-                    )
+    val share: () -> Unit = {
+        if (!sharing) {
+            sharing = true
+            scope.launch {
+                try {
+                    shareImage(context, renderRecapShare(context, card), shareLabel)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    Toast.makeText(context, shareError, Toast.LENGTH_SHORT).show()
+                } finally {
+                    sharing = false
                 }
             }
         }
     }
-}
 
-@Composable
-private fun RecapBackdrop(
-    slide: Int,
-    base: Color,
-    primary: Color,
-    accent: Color,
-    animate: Boolean,
-) {
-    val phaseState =
-        if (animate) {
-            val transition = rememberInfiniteTransition(label = "recapMesh")
-            transition.animateFloat(
-                0f,
-                1f,
-                infiniteRepeatable(tween(18_000, easing = LinearEasing), RepeatMode.Reverse),
-                label = "recapMeshPhase",
-            )
-        } else {
-            null
-        }
-    Canvas(Modifier.fillMaxSize()) {
-        // Keep mesh animation updates in the draw phase instead of recomposing the screen.
-        val phase = phaseState?.value ?: 0f
-        val drift = (phase - .5f) * size.width * .12f
-        val positions =
-            when (slide % 3) {
-                0 -> listOf(Offset(size.width * .85f + drift, size.height * .18f), Offset(size.width * .15f - drift, size.height * .78f))
-                1 -> listOf(Offset(size.width * .15f - drift, size.height * .25f), Offset(size.width * .85f + drift, size.height * .68f))
-                else -> listOf(Offset(size.width * .55f + drift, size.height * .10f), Offset(size.width * .35f - drift, size.height * .90f))
+    val insights = report.insights
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            RecapIconButton(MetrolistIcons.AutoMirrored.Filled.ArrowBack, stringResource(Res.string.back), onBack)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                RecapButton(
+                    stringResource(Res.string.story_change_period).uppercase(recapLocale()),
+                    onPeriod,
+                    primary = false,
+                )
             }
-        positions.forEachIndexed { i, center ->
-            val color = if (i == 0) primary else accent
-            val radius = size.width * if (i == 0) .75f else .60f
-            drawCircle(Brush.radialGradient(listOf(color.copy(alpha = .32f), base.copy(alpha = 0f)), center, radius), radius, center)
+            RecapIconButton(MetrolistIcons.Outlined.Share, shareLabel, share, enabled = !sharing)
+        }
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
+        ) {
+            item(key = "opening") {
+                RecapSection(
+                    "opening",
+                    listState,
+                    seen,
+                    motion,
+                    Modifier.fillParentMaxHeight(),
+                    Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+                ) { OpeningContent(report, it) }
+            }
+            item(key = "total") {
+                RecapSection("total", listState, seen, motion) { TotalContent(report, it, motion) }
+            }
+            insights.streak?.let { streak ->
+                item(key = "streak") {
+                    RecapSection("streak", listState, seen, motion) { StreakContent(streak, it, motion) }
+                }
+            }
+            val first = insights.first
+            val last = insights.last
+            if (first != null && last != null) {
+                item(key = "moments") {
+                    RecapSection("moments", listState, seen, motion) { MomentsContent(first, last) }
+                }
+            }
+            item(key = SECTION_TOP_SONG) {
+                RecapSection(SECTION_TOP_SONG, listState, seen, motion) { TopSongContent(report) }
+            }
+            if (report.data.artists.isNotEmpty()) {
+                item(key = "artists") {
+                    RecapSection("artists", listState, seen, motion) { TopArtistsContent(report) }
+                }
+            }
+            if (report.data.albums.isNotEmpty() || report.data.playlists.isNotEmpty()) {
+                item(key = "albums") {
+                    RecapSection("albums", listState, seen, motion) { TopAlbumsContent(report) }
+                }
+            }
+            if (insights.peakDayPart != null) {
+                item(key = "time") {
+                    RecapSection("time", listState, seen, motion) { TimeOfDayContent(report) }
+                }
+            }
+            insights.discoveryPercent?.let { percent ->
+                item(key = "discovery") {
+                    RecapSection("discovery", listState, seen, motion) { DiscoveryContent(report, percent, it, motion) }
+                }
+            }
+            item(key = "heatmap") {
+                RecapSection("heatmap", listState, seen, motion) { HeatmapContent(report) }
+            }
+            insights.bigDay?.let { day ->
+                item(key = "bigDay") {
+                    RecapSection("bigDay", listState, seen, motion) { BigDayContent(day) }
+                }
+            }
+            item(key = "personality") {
+                RecapSection("personality", listState, seen, motion) { PersonalityContent(report) }
+            }
+            report.previous?.let { previous ->
+                item(key = "compare") {
+                    RecapSection("compare", listState, seen, motion) { CompareContent(report, previous) }
+                }
+            }
+            item(key = "closing") {
+                RecapSection("closing", listState, seen, motion) { ClosingContent(report, sharing, share, onBack) }
+            }
         }
     }
 }

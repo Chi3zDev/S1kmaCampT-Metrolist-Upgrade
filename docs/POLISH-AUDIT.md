@@ -16,9 +16,9 @@ Basis: `main` 70eb9763 (Upgrade 1 beta 1). Audit kode awal; bukan hasil uji visu
 
 ## 2. Recap (story)
 - [x] P2 · Implementasi mesh berbasis warna tema, variasi masuk dan transisi geser/fade, serta pergeseran elemen latar; animasi berat digerbang oleh lifecycle, mode ringan dan sistem. Perlu uji visual dan performa perangkat.
-- [x] P1 · Timer Recap berhenti saat layar tertutup/background, dipegang atau dialog terbuka; logika gerbang punya unit test. Verifikasi TalkBack, gesture dan perhitungan waktu masih terbuka.
+- [x] P1 · Recap kini satu halaman gulir tanpa timer; preview lagu teratas tetap berhenti saat layar tertutup atau di latar. Verifikasi TalkBack, gesture dan perhitungan waktu masih terbuka.
 - [x] P2 · Hari puncak/jam favorit memakai bucket harian dan per jam yang sudah tersedia dalam snapshot statistik; bucket jam tak presisi sudah difilter oleh statistik existing. Kosong atau tidak valid tidak ditampilkan. Pengguna mengizinkan pembacaan riwayat; tidak ada query baru atau perubahan skema.
-- [ ] P1 · `RecapScreen.kt` membagikan tangkapan graphics layer layar, sedangkan `RecapShare.kt` adalah renderer terpisah yang tidak ditemukan pemanggilnya dalam source. Verifikasi ekspor hasil tangkapan, resolusi, font dan pemotongan teks; jangan hapus renderer lama tanpa memeriksa pemakai lainnya.
+- [ ] P1 · `RecapShare.kt` menggambar kartu bagikan 1080×1920 sendiri, tidak lagi dari tangkapan layar. Verifikasi font, artwork dan pemotongan teks di perangkat.
 
 ## 3. Navbar dan kaca
 - [ ] P2 · Bubble dan morph sudah memakai bahasa gerak bersama; warna Profil dan tombol melayang disejajarkan dengan kartu serta chip dapat bertambah tinggi. Audit konsistensi tint/border/padding pada seluruh layar masih terbuka. Risiko perubahan utama navigasi: **tanya sebelum mengubah perilaku navigasi**, fokus, urutan atau rute.

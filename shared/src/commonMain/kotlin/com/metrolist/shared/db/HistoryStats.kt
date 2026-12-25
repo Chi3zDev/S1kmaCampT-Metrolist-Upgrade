@@ -240,6 +240,48 @@ suspend fun MusicDatabase.historySongStatistics(
     catalogArtistIds: Boolean = false,
 ): List<HistoryStatGroup> = withHistoryStatExclusions(sinceMs, untilMs) { statGroups(sinceMs, untilMs, catalogArtistIds, songsOnly = true) }
 
+/** One play, with only what a recap needs. */
+data class HistoryPlay(
+    val songId: String,
+    val timestamp: Long,
+    val playTimeMs: Long,
+    /** False for imports that carry a date label but no time of day. */
+    val hourKnown: Boolean,
+    /** Whether the play is long enough to count towards a listening streak. */
+    val qualifies: Boolean,
+)
+
+suspend fun MusicDatabase.historyPlays(
+    sinceMs: Long,
+    untilMs: Long,
+): List<HistoryPlay> =
+    withHistoryStatExclusions(sinceMs, untilMs) {
+        dao().historyPlays(
+            historyStatsQuery(
+                """SELECT e.songId, e.timestamp,
+                CASE WHEN e.playTimeKnown THEN e.playTime ELSE 0 END AS playTimeMs,
+                (e.remoteDateLabel IS NULL AND (e.source != 'YOUTUBE' OR e.playTimeKnown = 1)) AS hourKnown,
+                (e.playTimeKnown = 1 AND e.playTime >= 30000) AS qualifies""",
+                sinceMs,
+                untilMs,
+                true,
+                "ORDER BY e.timestamp, e.id",
+            ),
+        )
+    }
+
+/** The songs that were played at least once in the range. */
+suspend fun MusicDatabase.historyPlayedSongIds(
+    sinceMs: Long,
+    untilMs: Long,
+): Set<String> =
+    withHistoryStatExclusions(sinceMs, untilMs) {
+        dao()
+            .historySongCounts(
+                historyStatsQuery("SELECT e.songId, COUNT(*) AS playCount", sinceMs, untilMs, true, "GROUP BY e.songId"),
+            ).mapTo(HashSet()) { it.songId }
+    }
+
 private suspend fun MusicDatabase.statCredits(
     groups: List<HistoryStatGroup>,
     catalogArtistIds: Boolean,
