@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,13 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.recap_ready_action
 import com.metrolist.shared.generated.resources.recap_ready_title
@@ -92,8 +90,8 @@ fun RecapReadyCard(
     Box(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF6A3DE8), Color(0xFFE8503D))))
+            .background(RecapBackground, RecapShape)
+            .border(1.dp, RecapAccent, RecapShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
@@ -101,7 +99,7 @@ fun RecapReadyCard(
             Icon(
                 MetrolistIcons.Outlined.AutoAwesome,
                 contentDescription = null,
-                tint = Color.White,
+                tint = RecapAccent,
                 modifier =
                     Modifier.size(32.dp).graphicsLayer {
                         val scale = pulse?.value ?: 1f
@@ -109,25 +107,12 @@ fun RecapReadyCard(
                         scaleY = scale
                     },
             )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(Res.string.recap_ready_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                )
-                Text(
-                    stringResource(Res.string.recap_story_title, label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.9f),
-                )
-                Text(
-                    stringResource(Res.string.recap_ready_action),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.75f),
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(Res.string.recap_ready_title), style = RecapTitleStyle.copy(fontSize = 16.sp, lineHeight = 22.sp))
+                Text(stringResource(Res.string.recap_story_title, label), style = RecapItemStyle.copy(fontSize = 13.sp))
+                Text(stringResource(Res.string.recap_ready_action), style = RecapBodyStyle.copy(fontSize = 12.sp))
             }
-            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White)
+            Icon(MetrolistIcons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = RecapTextPrimary)
         }
     }
 }

@@ -12,6 +12,7 @@ import com.metrolist.shared.db.HistoryArtistCredit
 import com.metrolist.shared.db.HistoryBucket
 import com.metrolist.shared.db.HistoryCatalogNames
 import com.metrolist.shared.db.HistoryOrderRow
+import com.metrolist.shared.db.HistoryPlay
 import com.metrolist.shared.db.HistorySnapshotCredit
 import com.metrolist.shared.db.HistorySongCount
 import com.metrolist.shared.db.HistoryStatGroup
@@ -54,6 +55,9 @@ interface HistoryDao {
 
     @RawQuery
     suspend fun historyStatsTotals(query: RoomRawQuery): HistoryTotals
+
+    @RawQuery
+    suspend fun historyPlays(query: RoomRawQuery): List<HistoryPlay>
 
     @RawQuery
     suspend fun historyStatBuckets(query: RoomRawQuery): List<HistoryBucket>
