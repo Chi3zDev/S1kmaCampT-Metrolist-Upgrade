@@ -185,20 +185,33 @@ fun StreakScreen(onBack: () -> Unit) {
     if (showShare) {
         var shareBackground by remember { mutableIntStateOf(0) }
         var sharing by remember { mutableStateOf(false) }
-        val levelLabel = stringResource(shownLevel.title)
-        val daysLabel = stringResource(Res.string.streak_days)
-        val weekLabel = stringResource(Res.string.streak_week)
-        val longestLabel = stringResource(Res.string.streak_longest, streak.longest)
         val shareLabel = stringResource(Res.string.streak_share)
         val errorLabel = stringResource(Res.string.streak_share_error)
-        val accent = flameColor.toArgb()
-        val themeBackground = MaterialTheme.colorScheme.surface.toArgb()
-        val themeForeground = MaterialTheme.colorScheme.onSurface.toArgb()
+        val nextLabel = next?.let { stringResource(Res.string.streak_next, stringResource(it.title)) }
         val weekdays =
             (0..6).map { index ->
                 val day = today.minusDays((today.dayOfWeek.value - 1).toLong()).plusDays(index.toLong())
-                day.dayOfWeek.getDisplayName(TextStyle.NARROW_STANDALONE, locale) to (day in allDays)
+                StreakShareDay(day.dayOfWeek.getDisplayName(TextStyle.NARROW_STANDALONE, locale), day in allDays, day == today)
             }
+        val content =
+            StreakShareContent(
+                title = stringResource(Res.string.streak_page_title),
+                current = streak.current,
+                daysLabel = stringResource(Res.string.streak_days),
+                level = stringResource(shownLevel.title),
+                nextLevel = nextLabel,
+                levelProgress = progress,
+                weekLabel = stringResource(Res.string.streak_week),
+                weekdays = weekdays,
+                longest = streak.longest,
+                longestLabel = stringResource(Res.string.streak_share_longest),
+                total = listened.size,
+                totalLabel = stringResource(Res.string.streak_share_total),
+                todayCounted = streak.todayCounted,
+            )
+        val accent = flameColor.toArgb()
+        val themeBackground = MaterialTheme.colorScheme.surface.toArgb()
+        val themeForeground = MaterialTheme.colorScheme.onSurface.toArgb()
         val backgrounds =
             listOf(
                 stringResource(Res.string.streak_share_level),
@@ -226,42 +239,24 @@ fun StreakScreen(onBack: () -> Unit) {
                             sharing = true
                             scope.launch {
                                 try {
-                                    val background =
+                                    val (background, glow) =
                                         when (shareBackground) {
-                                            0 -> {
-                                                android.graphics.Color.rgb(
-                                                    android.graphics.Color.red(accent) / 5,
-                                                    android.graphics.Color.green(accent) / 5,
-                                                    android.graphics.Color.blue(accent) / 5,
-                                                )
-                                            }
-
-                                            1 -> {
-                                                themeBackground
-                                            }
-
-                                            else -> {
-                                                android.graphics.Color.rgb(20, 20, 24)
-                                            }
+                                            0 -> android.graphics.Color.rgb(18, 10, 12) to 0.34f
+                                            1 -> themeBackground to 0.18f
+                                            else -> android.graphics.Color.rgb(20, 20, 24) to 0.1f
                                         }
-                                    val foreground = if (shareBackground == 1) themeForeground else android.graphics.Color.WHITE
+                                    val style =
+                                        StreakShareStyle(
+                                            accent = accent,
+                                            variant = shownLevel.flameVariant,
+                                            extinguished = extinguished,
+                                            background = background,
+                                            foreground = if (shareBackground == 1) themeForeground else android.graphics.Color.WHITE,
+                                            glowStrength = glow,
+                                        )
                                     val image =
                                         withContext(Dispatchers.Default) {
-                                            renderStreakShare(
-                                                context,
-                                                streak.current,
-                                                longestLabel,
-                                                levelLabel,
-                                                daysLabel,
-                                                weekLabel,
-                                                weekdays,
-                                                accent,
-                                                shownLevel.flameVariant,
-                                                extinguished,
-                                                background,
-                                                foreground,
-                                                story,
-                                            )
+                                            renderStreakShare(context, content, style, story)
                                         }
                                     shareImage(context, image, shareLabel)
                                     showShare = false

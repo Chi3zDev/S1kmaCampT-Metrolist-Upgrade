@@ -2938,4 +2938,18 @@
     <plurals name="recap_px_played">
         <item quantity="other">Diputar %1$d kali</item>
     </plurals>
+    <string name="streak_share_longest">Streak terpanjang</string>
+    <string name="streak_share_total">Hari mendengarkan</string>
+    <string name="widget_streak">Streak</string>
+    <string name="widget_streak_description">Streak mendengarkanmu di layar utama</string>
+    <string name="experimental_video_idle">Cari sesuatu untuk ditonton</string>
+    <string name="experimental_video_beta">Beta</string>
+    <string name="experimental_video_channel">Channel</string>
+    <plurals name="library_item_count">
+        <item quantity="other">%1$d item</item>
+    </plurals>
+    <string name="home_greeting_morning">Selamat pagi</string>
+    <string name="home_greeting_day">Selamat siang</string>
+    <string name="home_greeting_afternoon">Selamat sore</string>
+    <string name="home_greeting_evening">Selamat malam</string>
 </resources>

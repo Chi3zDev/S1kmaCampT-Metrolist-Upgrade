@@ -6022,4 +6022,19 @@
         <item quantity="one">Played %1$d time</item>
         <item quantity="other">Played %1$d times</item>
     </plurals>
+    <string name="streak_share_longest">Longest streak</string>
+    <string name="streak_share_total">Days listened</string>
+    <string name="widget_streak">Streak</string>
+    <string name="widget_streak_description">Your listening streak on the home screen</string>
+    <string name="experimental_video_idle">Search for something to watch</string>
+    <string name="experimental_video_beta">Beta</string>
+    <string name="experimental_video_channel">Channel</string>
+    <plurals name="library_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_day">Good afternoon</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
 </resources>

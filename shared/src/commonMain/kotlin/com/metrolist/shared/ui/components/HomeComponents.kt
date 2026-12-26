@@ -2,6 +2,7 @@
 
 package com.metrolist.shared.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -77,6 +79,20 @@ fun GenreCard(
     }
 }
 
+/** The short gradient bar that opens a page section. */
+@Composable
+fun SectionAccent(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .padding(end = 10.dp)
+            .size(width = 5.dp, height = 24.dp)
+            .background(
+                Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)),
+                RoundedCornerShape(3.dp),
+            ),
+    )
+}
+
 @Composable
 fun SectionTitle(
     title: String,
@@ -128,6 +144,8 @@ fun SectionTitle(
                 contentScale = ContentScale.Crop,
             )
             Spacer(modifier = Modifier.width(10.dp))
+        } else {
+            SectionAccent()
         }
 
         Column(modifier = Modifier.weight(1f)) {
@@ -147,7 +165,7 @@ fun SectionTitle(
                 style = titleStyle,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
 
