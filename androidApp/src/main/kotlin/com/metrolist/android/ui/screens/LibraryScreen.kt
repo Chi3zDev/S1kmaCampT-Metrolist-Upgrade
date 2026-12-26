@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -79,6 +80,8 @@ import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.extensions.isInternetConnected
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.LocalPlayerConnection
+import com.metrolist.android.playlistimport.PlaylistImportProvider
+import com.metrolist.android.playlistimport.PlaylistImportSourceSheet
 import com.metrolist.android.streak.StreakCard
 import com.metrolist.android.streak.rememberListeningStreak
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
@@ -92,6 +95,7 @@ import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.ui.menu.SongMenu
+import com.metrolist.android.ui.screens.settings.BackupRestoreScreen
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.utils.startActivitySafely
 import com.metrolist.android.viewmodels.LibraryViewModel
@@ -130,6 +134,7 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
+import com.metrolist.shared.playlistimport.PlaylistImportStatusManager
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.settings.HiddenLibraryItem
 import com.metrolist.shared.settings.HiddenLibraryItems
@@ -188,7 +193,6 @@ fun LibraryScreen(
     onNavigateToArtist: (String) -> Unit = {},
     onNavigateToPodcast: (String) -> Unit = {},
     onNavigateToAutoPlaylist: ((String) -> Unit)? = null,
-    onNavigateToPlaylistImport: () -> Unit = {},
     onNavigateToStreak: () -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
     scrollToTopEvents: Flow<Long> = emptyFlow(),
@@ -273,6 +277,11 @@ fun LibraryScreen(
     val hiddenItemVersion by HiddenLibraryItems.version.collectAsStateWithLifecycle()
     var menuItem by remember { mutableStateOf<Pair<HiddenLibraryItem, YTItem?>?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var showImportSources by remember { mutableStateOf(false) }
+    var requestedImportProvider by remember { mutableStateOf<PlaylistImportProvider?>(null) }
+    // Saveable so a file picker or login result still finds its host after the activity is recreated.
+    var importFlowHosted by rememberSaveable { mutableStateOf(false) }
+    val activeImport by PlaylistImportStatusManager.activeImport.collectAsState()
     var createName by remember { mutableStateOf("") }
     var remoteCreationAvailable by remember { mutableStateOf(false) }
     var createLocally by remember { mutableStateOf(true) }
@@ -842,13 +851,33 @@ fun LibraryScreen(
                             shape = groupedMenuItemShapes(1, 2).shape,
                             onClick = {
                                 showNewPlaylistMenu = false
-                                onNavigateToPlaylistImport()
+                                showImportSources = true
                             },
                         )
                     }
                 }
             }
         }
+    }
+
+    if (rootActive && showImportSources) {
+        PlaylistImportSourceSheet(
+            enabled = activeImport?.isRunning != true,
+            onPick = { provider ->
+                showImportSources = false
+                requestedImportProvider = provider
+                importFlowHosted = true
+            },
+            onDismiss = { showImportSources = false },
+        )
+    }
+    if (rootActive && importFlowHosted) {
+        BackupRestoreScreen(
+            onNavigateBack = {},
+            importOnly = true,
+            requestedProvider = requestedImportProvider,
+            onProviderOpened = { requestedImportProvider = null },
+        )
     }
 
     PopupVisibility(visible = rootActive && showCreateDialog) {

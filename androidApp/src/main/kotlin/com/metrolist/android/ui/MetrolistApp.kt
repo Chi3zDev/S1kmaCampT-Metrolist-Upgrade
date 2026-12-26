@@ -1465,6 +1465,10 @@ fun MetrolistApp(
                                 navigator.navigate(Screen.LastFm)
                             }
 
+                            IncomingDestination.Streak -> {
+                                navigator.navigate(Screen.Streak)
+                            }
+
                             IncomingDestination.Player -> {
                                 pendingOpenPlayer = true
                             }
@@ -2687,6 +2691,8 @@ sealed class IncomingDestination {
 
     object LastFm : IncomingDestination()
 
+    object Streak : IncomingDestination()
+
     object Player : IncomingDestination()
 
     data class Search(
@@ -2771,6 +2777,7 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
         MainActivity.ACTION_BACKUP_RESTORE -> IncomingDestination.BackupRestore
         MainActivity.ACTION_RECOGNITION -> IncomingDestination.Recognition
         MainActivity.ACTION_LASTFM -> IncomingDestination.LastFm
+        MainActivity.ACTION_STREAK -> IncomingDestination.Streak
         else -> null
     }
 }
@@ -2990,7 +2997,6 @@ fun getEntryProvider(
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
                 onNavigateToPlaylist = { id, thumbnail -> navigator.navigate(Screen.Playlist(id, thumbnailHint = thumbnail)) },
                 onNavigateToPodcast = { podcastId -> navigator.navigate(Screen.Podcast(podcastId)) },
-                onNavigateToPlaylistImport = { navigator.navigate(Screen.PlaylistImport) },
                 onNavigateToAutoPlaylist = { type ->
                     // Keep podcast auto playlists on the Library stack so Back returns to the podcast library.
                     navigator.navigate(Screen.Library)

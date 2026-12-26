@@ -431,6 +431,8 @@ Every platform passes reports and breadcrumbs through `redactDiagnosticText` and
 
 ### Imports and scrobbling
 
+**New playlist > Import playlist** on Android opens a source picker over the Library and runs the dialogs of the Backup & import page there, without navigating to that page.
+
 Android account imports from Deezer, Tidal and Amazon Music handle one playlist or liked-songs collection at a time. Back from destination selection returns to the previous step, keeping CSV rows and mappings. Batches over `PlaylistImportManager.MAX_PLAYLIST_TRACKS` fail instead of truncating; Spotify reports skipped playlists. The desktop Spotify import can target Favorites, a new synced playlist or an editable synced playlist. On Android, a CSV, TSV, M3U, M3U8, JSON or TXT file picked from **Restore** opens the playlist file import instead of failing as a backup. When importing a named `.m3u` or `.m3u8` file, paths and URLs are read one per line even without an extended M3U header. Playlist file imports keep explicitly supplied titles as local custom metadata; bare URLs and filenames do not become titles, and local edits win on reimport. Persisted import matches distinguish supplied albums as well as explicit video IDs, so reimporting same-title tracks from different albums preserves their resolved versions. Old album-ambiguous entries are resolved again rather than reused.
 
 The existing 15-second request deadlines in Deezer, Apple Music, Tidal and Amazon Music imports report incomplete-source failures, not user cancellations. Cancel and parent deadlines still cancel the import.
@@ -460,6 +462,8 @@ Turntable requests a fixed 2x2 placement with 110 dp minimums and draws artwork 
 Music layouts order Previous, Play/Pause, Next and Like. Play/Pause shows a localized label and follows requested playback during buffering. Colors come from a Material 3 Tonal Spot scheme of the cached album art, else the system Material You scheme: primary for Play/Pause, secondary for Previous, Next and unselected Like, tertiary for selected Like. Android 12+ publications carry light and dark colors. Before Android 12, missing artwork uses the day/night XML colors, and tintable ImageViews keep background shapes without the Android 12 tint APIs. Turntable, playlist and recognizer colors come from `androidApp/src/main/res/values*/widget_colors.xml`.
 
 `MusicService` runs one 10-second progress sampler while a track with a known duration plays, the screen is on and unlocked, and a music or expanded playlist widget has a progress layout. Screen return, seeks and resizes refresh immediately. Progress requires a full publication for the current song first. Music widgets republish full cached RemoteViews because Android does not merge child actions in size wrappers; playlist widgets use partial updates. Neither reloads artwork for progress.
+
+The 2x2 Streak widget renders one bitmap with the current streak, its level flame and this week's days. It reads qualifying listening events and recovered days without writing them, redraws when either changes and every 30 minutes, and opens the Streak page when tapped.
 
 ## Troubleshooting
 

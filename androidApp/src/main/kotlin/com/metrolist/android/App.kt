@@ -56,6 +56,8 @@ import com.metrolist.android.widget.MusicWidgetReceiver
 import com.metrolist.android.widget.PlaylistWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgets
+import com.metrolist.android.widget.StreakWidgetReceiver
+import com.metrolist.android.widget.StreakWidgets
 import com.metrolist.android.widget.TurntableWidgetReceiver
 import com.metrolist.android.widget.WidgetThemeConfig
 import com.metrolist.shared.api.lastfm.LastFM
@@ -85,6 +87,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -216,6 +219,26 @@ class App :
         }
     }
 
+    /** Redraws the streak widget when a listening session is saved, history changes or days are recovered. */
+    private fun observeStreakWidgets() {
+        get<CoroutineScope>().launch {
+            combine(
+                get<MusicDatabase>().dao().qualifyingStreakTimestamps(),
+                snapshotFlow { Settings.shared.streakRecoveryJson },
+            ) { timestamps, recovery -> timestamps to recovery }
+                .distinctUntilChanged()
+                .collectLatest {
+                    try {
+                        StreakWidgets.update(this@App)
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Timber.tag(TAG).w(error, "Failed to update streak widgets")
+                    }
+                }
+        }
+    }
+
     private var wallpaperColorsListener: WallpaperManager.OnColorsChangedListener? = null
     private var widgetThemeObservationStarted = false
 
@@ -227,6 +250,7 @@ class App :
             PlaylistWidgetReceiver::class.java,
             TurntableWidgetReceiver::class.java,
             RecognizerWidgetReceiver::class.java,
+            StreakWidgetReceiver::class.java,
         ).forEach { receiver ->
             val component = ComponentName(this, receiver)
             val ids = manager.getAppWidgetIds(component)
@@ -453,6 +477,7 @@ class App :
                 RecognizerWidgets.update(this@App)
             }
         }
+        observeStreakWidgets()
         observeWidgetThemeChanges()
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<SongDownloadManager>().observeTrackedPlaylists(get<CoroutineScope>())

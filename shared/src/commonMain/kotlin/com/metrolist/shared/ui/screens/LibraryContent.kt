@@ -81,6 +81,7 @@ import com.metrolist.shared.constants.gridTileColumns
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.display_density
 import com.metrolist.shared.generated.resources.filter_downloaded
+import com.metrolist.shared.generated.resources.library_item_count
 import com.metrolist.shared.generated.resources.library_load_failed
 import com.metrolist.shared.generated.resources.playlist_direction_ascending
 import com.metrolist.shared.generated.resources.playlist_direction_descending
@@ -125,6 +126,7 @@ import com.metrolist.shared.ui.components.LiquidGlassTextButton
 import com.metrolist.shared.ui.components.ListCard
 import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.ReorderMenu
+import com.metrolist.shared.ui.components.SectionAccent
 import com.metrolist.shared.ui.components.albumPlayOverlay
 import com.metrolist.shared.ui.components.glassCardBorder
 import com.metrolist.shared.ui.components.glassCardColor
@@ -491,6 +493,18 @@ fun LibraryContent(
                                 placeholder = text.searchPlaceholder,
                                 modifier = Modifier.padding(top = 8.dp),
                             )
+                        }
+                    }
+                    val itemCount = searchedItems.size + searchedAutoPlaylists.size
+                    if (itemCount > 0) {
+                        item(key = "library_count", contentType = "count", span = { GridItemSpan(maxLineSpan) }) {
+                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                SectionAccent()
+                                Text(
+                                    pluralStringResource(Res.plurals.library_item_count, itemCount, itemCount),
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                            }
                         }
                     }
                     if (!isLoading && error) {

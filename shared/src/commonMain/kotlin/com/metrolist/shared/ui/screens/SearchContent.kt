@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -84,6 +85,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -133,6 +135,7 @@ import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.PlaylistCoverImage
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
+import com.metrolist.shared.ui.components.SectionAccent
 import com.metrolist.shared.ui.components.SongThumbnailPlayingIndicator
 import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTListItem
@@ -491,7 +494,7 @@ private fun SearchEmptyState(
                         )
                         Spacer(Modifier.height(12.dp))
                         Column(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).searchCard().padding(vertical = 4.dp),
                             verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             searchHistory.forEach { historyItem ->
@@ -509,12 +512,17 @@ private fun SearchEmptyState(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
-                                    Icon(
-                                        MetrolistIcons.Outlined.History,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(24.dp),
-                                    )
+                                    Box(
+                                        Modifier.size(36.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            MetrolistIcons.Outlined.History,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
                                     Text(
                                         text = historyItem,
                                         style = MaterialTheme.typography.titleMedium,
@@ -545,15 +553,66 @@ private fun SearchEmptyState(
                     modifier = Modifier.fillParentMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = text.startTypingToSearch,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Column(
+                        modifier = Modifier.padding(horizontal = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        Box(
+                            Modifier.size(96.dp).background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primaryContainer,
+                                        MaterialTheme.colorScheme.tertiaryContainer,
+                                    ),
+                                ),
+                                CircleShape,
+                            ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                MetrolistIcons.Outlined.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(44.dp),
+                            )
+                        }
+                        Text(
+                            text = text.startTypingToSearch,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SearchHeading(
+    title: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        SectionAccent()
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmallEmphasized,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** The rounded card that groups related search rows. */
+@Composable
+private fun Modifier.searchCard(): Modifier {
+    val shape = RoundedCornerShape(20.dp)
+    val border = glassCardBorder()
+    return clip(shape)
+        .background(glassCardColor(MaterialTheme.colorScheme.surfaceContainerLow))
+        .then(if (border != null) Modifier.border(border, shape) else Modifier)
 }
 
 @Composable
@@ -568,12 +627,14 @@ private fun RecentSectionTitle(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.headlineMediumEmphasized,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-        )
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            SectionAccent()
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         if (clearing) {
             ContainedLoadingIndicator(
                 modifier = Modifier.size(48.dp),
@@ -713,10 +774,8 @@ private fun SearchSuggestionsList(
         if (querySuggestions.isNotEmpty()) {
             item {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    Text(
-                        text = text.suggestions,
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
-                        color = MaterialTheme.colorScheme.primary,
+                    SearchHeading(
+                        title = text.suggestions,
                         modifier =
                             Modifier
                                 .widthIn(
@@ -744,10 +803,8 @@ private fun SearchSuggestionsList(
         if (recommendedItems.isNotEmpty()) {
             item {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                    Text(
-                        text = text.recommended,
-                        style = MaterialTheme.typography.headlineMediumEmphasized,
-                        color = MaterialTheme.colorScheme.primary,
+                    SearchHeading(
+                        title = text.recommended,
                         modifier =
                             Modifier
                                 .widthIn(
@@ -2039,21 +2096,33 @@ private fun SearchResultGroup(
                 }
             }
         } else {
-            items.forEach { item ->
-                itemContainer(item) {
-                    SearchResultItem(
-                        item = item,
-                        textData = text,
-                        currentSongId = currentSongId,
-                        isPlaying = isPlaying,
-                        onClick = { onItemClick(item) },
-                        onMenuClick = { onItemLongClick(item) },
-                        onArtistClick = onArtistClick,
-                        onAlbumClick = onAlbumClick,
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        isWide = isWide,
-                        onAlbumPlay = onAlbumPlay?.let { play -> { (item as? AlbumItem)?.let(play) } },
-                    )
+            // Titled sections sit in one card; a paged, filtered list stays as plain rows.
+            val grouped = !title.isNullOrBlank()
+            Column(
+                modifier =
+                    if (grouped) {
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp).searchCard().padding(vertical = 4.dp)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    },
+                verticalArrangement = Arrangement.spacedBy(if (grouped) 4.dp else 8.dp),
+            ) {
+                items.forEach { item ->
+                    itemContainer(item) {
+                        SearchResultItem(
+                            item = item,
+                            textData = text,
+                            currentSongId = currentSongId,
+                            isPlaying = isPlaying,
+                            onClick = { onItemClick(item) },
+                            onMenuClick = { onItemLongClick(item) },
+                            onArtistClick = onArtistClick,
+                            onAlbumClick = onAlbumClick,
+                            modifier = Modifier.padding(horizontal = if (grouped) 0.dp else 8.dp),
+                            isWide = isWide,
+                            onAlbumPlay = onAlbumPlay?.let { play -> { (item as? AlbumItem)?.let(play) } },
+                        )
+                    }
                 }
             }
         }
@@ -2194,11 +2263,13 @@ private fun SectionHeader(
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        SectionAccent()
         Text(
             text = title,
             style = titleStyle,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
