@@ -2,7 +2,6 @@
 
 package com.metrolist.shared.ui.screens
 
-import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -94,6 +93,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -106,8 +106,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.constants.CarouselItemCornerRadius
@@ -193,7 +196,6 @@ import com.metrolist.shared.ui.icons.SongStatusIcons
 import com.metrolist.shared.ui.menu.artworkMenuActions
 import com.metrolist.shared.ui.menu.onSecondaryClick
 import com.metrolist.shared.ui.navigation.AlbumArtworkSource
-import com.metrolist.shared.ui.navigation.LocalNavSharedTransitionScope
 import com.metrolist.shared.ui.navigation.navigationPageSource
 import com.metrolist.shared.ui.navigation.navigationPopupSource
 import com.metrolist.shared.ui.theme.uiEnhanced
@@ -1098,7 +1100,7 @@ private fun ArtistHeaderDetails(
 
 private enum class ArtistActionSize { Compact, Medium, Expanded }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ArtistActionRow(
     isPlaceholder: Boolean,
@@ -1147,11 +1149,10 @@ private fun ArtistActionRow(
         },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
     )
-    // BoxWithConstraints composes at the lookahead width; keep ButtonGroup and its menu at that width in both passes.
-    val actionSizing = LocalNavSharedTransitionScope.current?.run { Modifier.skipToLookaheadSize { true } } ?: Modifier
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            modifier = Modifier.fillMaxWidth().then(actionSizing),
+            // BoxWithConstraints composes at the lookahead width; keep ButtonGroup and its menu at that width in both passes.
+            modifier = Modifier.fillMaxWidth().keepLookaheadConstraints(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1971,4 +1972,24 @@ private fun ArtistAbout(
             )
         }
     }
+}
+
+/**
+ * Measures with the lookahead constraints in both passes, like `skipToLookaheadSize`. That modifier
+ * crashes when a lazy list item is measured before any lookahead pass; this one then uses the constraints it was given.
+ */
+@Composable
+private fun Modifier.keepLookaheadConstraints(): Modifier {
+    val lookahead = remember { LookaheadConstraints() }
+    return layout { measurable, constraints ->
+        if (isLookingAhead) lookahead.value = constraints
+        val placeable = measurable.measure(lookahead.value ?: constraints)
+        layout(constraints.constrainWidth(placeable.width), constraints.constrainHeight(placeable.height)) {
+            placeable.placeRelative(0, 0)
+        }
+    }
+}
+
+private class LookaheadConstraints {
+    var value: Constraints? = null
 }
