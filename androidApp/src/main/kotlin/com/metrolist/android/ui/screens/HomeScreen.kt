@@ -84,6 +84,7 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.glassScreenViewport
 import com.metrolist.android.ui.component.tabContentTopPadding
 import com.metrolist.android.ui.components.ErrorBox
+import com.metrolist.android.ui.components.HomeGreeting
 import com.metrolist.android.ui.components.handleItemClick
 import com.metrolist.android.ui.utils.playSong
 import com.metrolist.android.viewmodels.HomeViewModel
@@ -333,6 +334,9 @@ fun HomeScreen(
                     }.focusGroup()
                     .focusRestorer(),
             header = {
+                item(key = "greeting") {
+                    HomeGreeting(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                }
                 item(key = "listening_streak") {
                     StreakCard(streak, onNavigateToStreak, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 }

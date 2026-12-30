@@ -73,6 +73,7 @@ import com.metrolist.shared.ui.components.LocalThemeGlassBackdrop
 import com.metrolist.shared.ui.components.appPageBackground
 import com.metrolist.shared.ui.components.glassCardBorder
 import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.glassGroupBorder
 import com.metrolist.shared.ui.components.glassScaffoldViewport
 import com.metrolist.shared.ui.components.liquidGlassBackdropReady
 import com.metrolist.shared.ui.components.singleLineMarquee
@@ -240,6 +241,7 @@ fun SettingsSubScreenGroup(
                         item = item,
                         isFirst = index == 0,
                         isLast = index == items.lastIndex,
+                        joined = true,
                     )
                 }
             }
@@ -253,6 +255,8 @@ internal fun SettingsSubScreenItemRow(
     item: SettingsSubScreenItem,
     isFirst: Boolean = false,
     isLast: Boolean = false,
+    /** True when the neighbouring rows touch this one, so they share a single card rim. */
+    joined: Boolean = false,
 ) {
     val isTv = LocalIsTv.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -276,12 +280,12 @@ internal fun SettingsSubScreenItemRow(
     )
 
     val glass = liquidGlassBackdropReady()
-    val glassBorder = if (glass) glassCardBorder() else null
+    val glassBorder = if (joined) null else glassCardBorder()
     val tint =
-        when {
-            glass && isPressed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
-            glass -> glassCardColor(backgroundColor)
-            else -> backgroundColor
+        if (glass && isPressed) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.32f)
+        } else {
+            glassCardColor(backgroundColor)
         }
     Box(item.modifier) {
         if (glass) {
@@ -306,6 +310,7 @@ internal fun SettingsSubScreenItemRow(
                             drawLine(dividerColor, Offset(inset, size.height), Offset(size.width, size.height), strokeWidth = 1f)
                         }
                     }.then(if (glassBorder != null) Modifier.border(glassBorder, shape) else Modifier)
+                    .then(if (joined) Modifier.glassGroupBorder(isFirst, isLast, IosGroupRadius) else Modifier)
                     .tvFocusHighlight(shape)
                     .then(
                         if (item.checked != null) {

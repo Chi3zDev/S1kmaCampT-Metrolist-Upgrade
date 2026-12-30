@@ -9,9 +9,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.metrolist.shared.settings.Settings
 
@@ -92,6 +100,48 @@ fun glassCardBorder(): BorderStroke? {
     if (settings.liquidGlassTheme && !liquidGlassBackdropReady()) return null
     if (!glassListMaterialEnabled(settings.liquidGlassTheme, settings.glassNavigation, settings.glassCards)) return null
     return BorderStroke(1.dp, glassEdgeBrush(settings.glassStyle == "CLEAR"))
+}
+
+/**
+ * The [glassCardBorder] rim for a card that is split into separate (often lazy) rows: every row draws only its own part
+ * of the outline, so the rows read as one bordered card.
+ */
+@Composable
+fun Modifier.glassGroupBorder(
+    first: Boolean,
+    last: Boolean,
+    radius: Dp,
+): Modifier {
+    val border = glassCardBorder() ?: return this
+    val colors = MaterialTheme.colorScheme
+    val (highlight, edge) =
+        glassEdgeColors(colors.surface, colors.onSurface, colors.outlineVariant, Settings.shared.glassStyle == "CLEAR")
+    val brush =
+        remember(border, highlight, edge, first, last) {
+            when {
+                first && last -> border.brush
+                first -> Brush.linearGradient(0f to highlight, 0.6f to edge, 1f to edge)
+                last -> Brush.linearGradient(0f to edge, 0.4f to edge, 1f to highlight.copy(alpha = highlight.alpha * 0.8f))
+                else -> SolidColor(edge)
+            }
+        }
+    return drawWithContent {
+        drawContent()
+        val stroke = border.width.toPx()
+        val corner = radius.toPx()
+        // Edges shared with a neighbouring row are pushed outside the clip so only the sides remain.
+        val top = if (first) stroke / 2 else -corner * 2
+        val bottom = if (last) size.height - stroke / 2 else size.height + corner * 2
+        clipRect {
+            drawRoundRect(
+                brush = brush,
+                topLeft = Offset(stroke / 2, top),
+                size = Size(size.width - stroke, bottom - top),
+                cornerRadius = CornerRadius(corner),
+                style = Stroke(stroke),
+            )
+        }
+    }
 }
 
 @Composable

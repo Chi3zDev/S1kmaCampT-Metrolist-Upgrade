@@ -209,8 +209,8 @@ private fun StorageTile(
                     },
                 ),
             shape = shape,
-            color = if (glass) glassCardColor(MaterialTheme.colorScheme.surfaceContainer) else MaterialTheme.colorScheme.surfaceContainer,
-            border = if (glass) glassCardBorder() else null,
+            color = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
+            border = glassCardBorder(),
         ) {
             Box(Modifier.heightIn(min = 56.dp).padding(16.dp)) { content() }
         }

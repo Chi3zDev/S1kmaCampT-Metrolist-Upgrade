@@ -16,13 +16,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,12 +42,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import coil3.compose.AsyncImage
 import com.metrolist.android.playback.PlayerConnection
+import com.metrolist.android.ui.video.PixelButton
+import com.metrolist.android.ui.video.PixelShape
+import com.metrolist.android.ui.video.PixelTelevision
+import com.metrolist.android.ui.video.VideoCyan
+import com.metrolist.android.ui.video.VideoDisplayFont
+import com.metrolist.android.ui.video.VideoInk
+import com.metrolist.android.ui.video.VideoRed
+import com.metrolist.android.ui.video.VideoTheme
+import com.metrolist.android.ui.video.VideoYellow
+import com.metrolist.android.ui.video.pixelPanel
+import com.metrolist.android.ui.video.videoBackdrop
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.enter_fullscreen
@@ -59,6 +69,7 @@ import com.metrolist.shared.generated.resources.exit_fullscreen
 import com.metrolist.shared.generated.resources.experimental_video_live
 import com.metrolist.shared.generated.resources.experimental_video_playback_off
 import com.metrolist.shared.generated.resources.experimental_video_stalled
+import com.metrolist.shared.generated.resources.experimental_video_title
 import com.metrolist.shared.generated.resources.music_video_quality
 import com.metrolist.shared.generated.resources.music_video_quality_auto
 import com.metrolist.shared.generated.resources.music_video_quality_resolution
@@ -136,7 +147,8 @@ fun GeneralVideoPlayer(
     platform.PlayerWindowEffects(
         hideSystemBars = fullscreen && isExpanded && !isInPipMode && !isInMultiWindowMode,
         lockLandscape = !isTv && fullscreen && isExpanded && !isInPipMode && !isInMultiWindowMode,
-        lightStatusBars = null,
+        // The portrait video page is always dark, so its status bar icons must stay light.
+        lightStatusBars = if (isExpanded && !isInPipMode) false else null,
     )
     LaunchedEffect(fullscreen, showControls, playing, interactionCount, qualityMenu) {
         if (fullscreen && showControls && playing && !qualityMenu) {
@@ -196,27 +208,36 @@ fun GeneralVideoPlayer(
         }
     }
     val playControls: @Composable () -> Unit = {
-        Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PixelButton(onClick = {
                 connection.skipToPrevious()
                 interactionCount++
-            }) {
+            }, modifier = Modifier.size(56.dp)) {
                 Icon(MetrolistIcons.Rounded.SkipPrevious, stringResource(Res.string.previous))
             }
-            FilledIconButton(onClick = {
-                connection.togglePlayPause()
-                interactionCount++
-            }, modifier = Modifier.size(64.dp)) {
+            PixelButton(
+                onClick = {
+                    connection.togglePlayPause()
+                    interactionCount++
+                },
+                fill = VideoYellow,
+                contentColor = VideoInk,
+                border = VideoYellow,
+                modifier = Modifier.size(76.dp),
+            ) {
                 Icon(
                     if (showPause) MetrolistIcons.Rounded.Pause else MetrolistIcons.Rounded.PlayArrow,
                     stringResource(if (showPause) Res.string.pause else Res.string.play),
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(36.dp),
                 )
             }
-            IconButton(onClick = {
+            PixelButton(onClick = {
                 connection.skipToNext()
                 interactionCount++
-            }) {
+            }, modifier = Modifier.size(56.dp)) {
                 Icon(MetrolistIcons.Rounded.SkipNext, stringResource(Res.string.next))
             }
         }
@@ -377,30 +398,61 @@ fun GeneralVideoPlayer(
             }
         }
     } else {
-        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        VideoTheme {
             Column(
                 modifier =
                     Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surface)
+                        .videoBackdrop()
                         .statusBarsPadding()
                         .navigationBarsPadding()
                         .verticalScroll(rememberScrollState()),
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(MetrolistIcons.Rounded.KeyboardArrowDown, stringResource(Res.string.back)) }
-                    Box(Modifier.weight(1f))
-                    qualityButton()
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    PixelButton(onClick = onClose, modifier = Modifier.size(44.dp)) {
+                        Icon(MetrolistIcons.Rounded.KeyboardArrowDown, stringResource(Res.string.back))
+                    }
+                    PixelTelevision(Modifier.size(30.dp))
+                    Text(
+                        stringResource(Res.string.experimental_video_title),
+                        fontFamily = VideoDisplayFont,
+                        fontSize = 20.sp,
+                        color = VideoYellow,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box(Modifier.size(44.dp).pixelPanel(), contentAlignment = Alignment.Center) { qualityButton() }
                 }
                 // Keep only one attached surface while fullscreen is visible.
-                if (!fullscreen) videoSurface(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
-                Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(song.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    song.artists
-                        .firstOrNull()
-                        ?.name
-                        ?.let { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                    seekBar()
+                if (!fullscreen) {
+                    // The frame stays outside the picture: a video surface cannot be clipped to a shape.
+                    Box(Modifier.padding(horizontal = 10.dp).pixelPanel(border = VideoYellow).padding(6.dp)) {
+                        videoSurface(Modifier.fillMaxWidth().aspectRatio(16f / 9f))
+                    }
+                }
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().pixelPanel().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (song.isLive) LivePill()
+                        Text(
+                            song.title,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        song.artists
+                            .firstOrNull()
+                            ?.name
+                            ?.let { Text(it, style = MaterialTheme.typography.bodyLarge, color = VideoCyan) }
+                    }
+                    if (!song.isLive) Column { seekBar() }
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { playControls() }
                 }
             }
@@ -413,15 +465,16 @@ fun GeneralVideoPlayer(
 private fun LivePill() {
     Row(
         Modifier
-            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(50))
+            .background(VideoRed, PixelShape(2.dp))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.error, CircleShape))
+        Box(Modifier.size(8.dp).background(VideoInk))
         Text(
             stringResource(Res.string.experimental_video_live),
-            color = MaterialTheme.colorScheme.onErrorContainer,
+            fontFamily = VideoDisplayFont,
+            color = VideoInk,
             style = MaterialTheme.typography.labelLarge,
         )
     }

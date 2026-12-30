@@ -19,6 +19,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -113,6 +114,7 @@ import com.metrolist.shared.ui.components.appPageBackground
 import com.metrolist.shared.ui.components.focusOutline
 import com.metrolist.shared.ui.components.glassCardBorder
 import com.metrolist.shared.ui.components.glassCardColor
+import com.metrolist.shared.ui.components.glassGroupBorder
 import com.metrolist.shared.ui.components.singleLineMarquee
 import com.metrolist.shared.ui.equalizer.MetroEqScreen
 import com.metrolist.shared.ui.haptics.rememberMetrolistHaptics
@@ -733,10 +735,19 @@ private fun SettingsPageList(
                             enter = expandVertically() + fadeIn(),
                             exit = shrinkVertically() + fadeOut(),
                         ) {
+                            val isFirst = index == 0
+                            val isLast = index == group.items.lastIndex
                             Column(
                                 Modifier
                                     .padding(horizontal = 16.dp)
-                                    .clip(connectedShape(index == 0, index == group.items.lastIndex, 14.dp, 0.dp)),
+                                    .clip(connectedShape(isFirst, isLast, 14.dp, 0.dp))
+                                    .then(
+                                        if (item.control == SettingsControl.MAIN_SWITCH) {
+                                            Modifier
+                                        } else {
+                                            Modifier.glassGroupBorder(isFirst, isLast, 14.dp)
+                                        },
+                                    ),
                             ) {
                             Box {
                                 // Each lazy row is composed only while visible; never capture the scrolling host itself.
@@ -899,7 +910,6 @@ private fun SettingsRootGroup(
     customPageIcons: Map<SettingsPageId, @Composable (Color) -> Unit>,
     onPageSelected: (SettingsPageId) -> Unit,
 ) {
-    val groupShape = RoundedCornerShape(14.dp)
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = group.title,
@@ -907,23 +917,18 @@ private fun SettingsRootGroup(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 12.dp, bottom = 8.dp),
         )
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            if (Settings.shared.liquidGlassTheme) {
-                LocalThemeGlassBackdrop.current?.Background(radius = 14.dp, modifier = Modifier.matchParentSize())
-            }
-            Column(modifier = Modifier.fillMaxWidth().clip(groupShape)) {
-                val pages = group.pages.filter { registry[it] != null }
-                pages.forEachIndexed { index, pageId ->
-                    registry[pageId]?.let { page ->
-                        SettingsRootRow(
-                            title = page.title,
-                            icon = page.icon,
-                            customIcon = customPageIcons[pageId],
-                            badgeColor = SettingsBadgePalette[pageId.name.hashCode().absoluteValue % SettingsBadgePalette.size],
-                            showDivider = index != pages.lastIndex,
-                            onClick = { onPageSelected(pageId) },
-                        )
-                    }
+        IosListGroup(Modifier.padding(horizontal = 16.dp)) {
+            val pages = group.pages.filter { registry[it] != null }
+            pages.forEachIndexed { index, pageId ->
+                registry[pageId]?.let { page ->
+                    SettingsRootRow(
+                        title = page.title,
+                        icon = page.icon,
+                        customIcon = customPageIcons[pageId],
+                        badgeColor = SettingsBadgePalette[pageId.name.hashCode().absoluteValue % SettingsBadgePalette.size],
+                        showDivider = index != pages.lastIndex,
+                        onClick = { onPageSelected(pageId) },
+                    )
                 }
             }
         }
@@ -942,10 +947,7 @@ private fun SettingsRootRow(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val rowColor = if (pressed) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer
-    val containerColor by animateColorAsState(
-        if (Settings.shared.liquidGlassTheme) glassCardColor(rowColor) else rowColor,
-        label = "settingsRootRow",
-    )
+    val containerColor by animateColorAsState(glassCardColor(rowColor), label = "settingsRootRow")
     Column(Modifier.fillMaxWidth().background(containerColor)) {
         Row(
             modifier =
@@ -1093,13 +1095,19 @@ internal fun SettingsItemGroup(
                 }
             }
         }
-        val rowColor = MaterialTheme.colorScheme.settingsRowContainerColor().let { if (Settings.shared.liquidGlassTheme) glassCardColor(it) else it }
+        val rowColor = glassCardColor(MaterialTheme.colorScheme.settingsRowContainerColor())
+        // A master switch is a pill with its own rim, and an empty group is only a heading.
+        val border =
+            glassCardBorder().takeIf {
+                group.items.isNotEmpty() && group.items.none { item -> item.control == SettingsControl.MAIN_SWITCH }
+            }
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = horizontalPadding)
-                    .clip(RoundedCornerShape(IosGroupRadius)),
+                    .clip(RoundedCornerShape(IosGroupRadius))
+                    .then(if (border != null) Modifier.border(border, RoundedCornerShape(IosGroupRadius)) else Modifier),
         ) {
             group.items.forEachIndexed { index, item ->
                 if (index > 0) IosInsetDivider(rowColor)
@@ -1152,7 +1160,6 @@ private fun SettingsItemRow(
                 modifier = Modifier.fillMaxWidth(),
                 shape = connectedShape(first, last, outer = IosGroupRadius, inner = 0.dp),
                 color = glassCardColor(MaterialTheme.colorScheme.settingsRowContainerColor()),
-                border = glassCardBorder(),
             ) {
                 Box(Modifier.alpha(if (item.enabled) 1f else 0.38f)) {
                     item.customContent?.invoke(onSettingValueChanged)
@@ -1167,11 +1174,7 @@ private fun SettingsItemRow(
     val rowColor = MaterialTheme.colorScheme.settingsRowContainerColor(pressed)
     val background by animateColorAsState(
         targetValue =
-            when {
-                highlighted -> MaterialTheme.colorScheme.primaryContainer
-                Settings.shared.liquidGlassTheme -> glassCardColor(rowColor)
-                else -> rowColor
-            },
+            if (highlighted) MaterialTheme.colorScheme.primaryContainer else glassCardColor(rowColor),
         label = "settingsItemRow",
     )
     val titleColor by animateColorAsState(

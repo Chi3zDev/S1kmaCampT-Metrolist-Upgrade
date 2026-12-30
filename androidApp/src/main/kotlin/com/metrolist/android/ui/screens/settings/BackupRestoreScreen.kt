@@ -64,6 +64,7 @@ import com.metrolist.android.playlistimport.AndroidPlaylistImportTransfer
 import com.metrolist.android.playlistimport.AppleMusicLoginScreen
 import com.metrolist.android.playlistimport.DeezerLoginScreen
 import com.metrolist.android.playlistimport.PlaylistImportPreparationType
+import com.metrolist.android.playlistimport.PlaylistImportProvider
 import com.metrolist.android.playlistimport.TidalLoginScreen
 import com.metrolist.android.playlistimport.containsAndroidInaccessibleReference
 import com.metrolist.android.playlistimport.preparePlaylistBatch
@@ -157,13 +158,11 @@ import com.metrolist.shared.generated.resources.import_provider_apple_music_desc
 import com.metrolist.shared.generated.resources.import_provider_deezer
 import com.metrolist.shared.generated.resources.import_provider_deezer_desc
 import com.metrolist.shared.generated.resources.import_provider_file
-import com.metrolist.shared.generated.resources.import_provider_file_desc
 import com.metrolist.shared.generated.resources.import_provider_spotify
 import com.metrolist.shared.generated.resources.import_provider_spotify_desc
 import com.metrolist.shared.generated.resources.import_provider_tidal
 import com.metrolist.shared.generated.resources.import_provider_tidal_desc
 import com.metrolist.shared.generated.resources.import_provider_youtube
-import com.metrolist.shared.generated.resources.import_provider_youtube_desc
 import com.metrolist.shared.generated.resources.import_review_playlists
 import com.metrolist.shared.generated.resources.import_spotify_account_playlists
 import com.metrolist.shared.generated.resources.imported_playlist
@@ -289,7 +288,13 @@ private suspend fun resolveImportError(throwable: Throwable?): String {
 
 @Composable
 @Suppress("FunctionName")
-fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
+fun BackupRestoreScreen(
+    onNavigateBack: () -> Unit,
+    /** Hosts only the import dialogs and sheets over the calling screen instead of drawing the settings page. */
+    importOnly: Boolean = false,
+    requestedProvider: PlaylistImportProvider? = null,
+    onProviderOpened: () -> Unit = {},
+) {
     val importedPlaylistText = stringResource(Res.string.imported_playlist)
     val playlistText = stringResource(Res.string.playlist)
     val unknownText = stringResource(Res.string.unknown)
@@ -1866,6 +1871,57 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         )
     }
 
+    fun openProvider(provider: PlaylistImportProvider) {
+        when (provider) {
+            PlaylistImportProvider.SPOTIFY -> {
+                spotifyInputUrl = ""
+                showSpotifyProviderDialog = true
+            }
+
+            PlaylistImportProvider.APPLE_MUSIC -> {
+                appleMusicInputUrl = ""
+                showAppleMusicProviderDialog = true
+            }
+
+            PlaylistImportProvider.YOUTUBE_MUSIC -> {
+                openLinkOrTextInput(
+                    titleRes = Res.string.import_provider_youtube,
+                    promptRes = Res.string.import_paste_youtube_link,
+                    hintRes = Res.string.import_paste_youtube_hint,
+                    isMultiline = false,
+                    onSubmit = ::handleLinkOrTextSubmitted,
+                )
+            }
+
+            PlaylistImportProvider.DEEZER -> {
+                deezerInputUrl = ""
+                showDeezerProviderDialog = true
+            }
+
+            PlaylistImportProvider.TIDAL -> {
+                tidalInputUrl = ""
+                showTidalProviderDialog = true
+            }
+
+            PlaylistImportProvider.AMAZON_MUSIC -> {
+                amazonInputUrl = ""
+                showAmazonProviderDialog = true
+            }
+
+            PlaylistImportProvider.FILE -> {
+                openPlaylistFile()
+            }
+        }
+    }
+
+    LaunchedEffect(requestedProvider) {
+        requestedProvider?.let {
+            openProvider(it)
+            onProviderOpened()
+        }
+    }
+    if (importOnly) return
+
     SettingsSubScreen(
         title = stringResource(Res.string.backup_restore_title),
         onNavigateBack = onNavigateBack,
@@ -1972,75 +2028,14 @@ fun BackupRestoreScreen(onNavigateBack: () -> Unit) {
         SettingsSubScreenGroup(
             title = stringResource(Res.string.playlist_imports_title),
             items =
-                listOf(
+                PlaylistImportProvider.entries.map { provider ->
                     SettingsSubScreenItem(
-                        title = stringResource(Res.string.import_provider_spotify),
-                        description = stringResource(Res.string.import_provider_spotify_desc),
+                        title = stringResource(provider.title),
+                        description = stringResource(provider.description),
                         enabled = controlsEnabled,
-                        onClick = {
-                            spotifyInputUrl = ""
-                            showSpotifyProviderDialog = true
-                        },
-                    ),
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.import_provider_apple_music),
-                        description = stringResource(Res.string.import_provider_apple_music_desc),
-                        enabled = controlsEnabled,
-                        onClick = {
-                            appleMusicInputUrl = ""
-                            showAppleMusicProviderDialog = true
-                        },
-                    ),
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.import_provider_youtube),
-                        description = stringResource(Res.string.import_provider_youtube_desc),
-                        enabled = controlsEnabled,
-                        onClick = {
-                            openLinkOrTextInput(
-                                titleRes = Res.string.import_provider_youtube,
-                                promptRes = Res.string.import_paste_youtube_link,
-                                hintRes = Res.string.import_paste_youtube_hint,
-                                isMultiline = false,
-                                onSubmit = ::handleLinkOrTextSubmitted,
-                            )
-                        },
-                    ),
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.import_provider_deezer),
-                        description = stringResource(Res.string.import_provider_deezer_desc),
-                        enabled = controlsEnabled,
-                        onClick = {
-                            deezerInputUrl = ""
-                            showDeezerProviderDialog = true
-                        },
-                    ),
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.import_provider_tidal),
-                        description = stringResource(Res.string.import_provider_tidal_desc),
-                        enabled = controlsEnabled,
-                        onClick = {
-                            tidalInputUrl = ""
-                            showTidalProviderDialog = true
-                        },
-                    ),
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.import_provider_amazon),
-                        description = stringResource(Res.string.import_provider_amazon_desc),
-                        enabled = controlsEnabled,
-                        onClick = {
-                            amazonInputUrl = ""
-                            showAmazonProviderDialog = true
-                        },
-                    ),
-                    SettingsSubScreenItem(
-                        title = stringResource(Res.string.import_provider_file),
-                        description = stringResource(Res.string.import_provider_file_desc),
-                        enabled = controlsEnabled,
-                        onClick = {
-                            openPlaylistFile()
-                        },
-                    ),
-                ),
+                        onClick = { openProvider(provider) },
+                    )
+                },
         )
     }
 }

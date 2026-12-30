@@ -120,13 +120,8 @@ internal fun SettingsSearchField(
         Surface(
             modifier = Modifier.fillMaxSize().focusOutline(CircleShape, focused = isFocused),
             shape = CircleShape,
-            color =
-                if (Settings.shared.liquidGlassTheme) {
-                    glassCardColor(MaterialTheme.colorScheme.surfaceContainerHighest)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                },
-            border = if (Settings.shared.liquidGlassTheme) glassCardBorder() else null,
+            color = glassCardColor(MaterialTheme.colorScheme.surfaceContainerHighest),
+            border = glassCardBorder(),
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -269,13 +264,8 @@ internal fun SearchResultRow(
             onClick = { onResultSelected(result.page.id, result.item?.id) },
             modifier = Modifier.fillMaxWidth(),
             shape = connectedShape(first, last, outer = 20.dp, inner = 5.dp),
-            color =
-                if (Settings.shared.liquidGlassTheme) {
-                    glassCardColor(MaterialTheme.colorScheme.surfaceContainer)
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainer
-                },
-            border = if (Settings.shared.liquidGlassTheme) glassCardBorder() else null,
+            color = glassCardColor(MaterialTheme.colorScheme.surfaceContainer),
+            border = glassCardBorder(),
         ) {
             Row(
                 modifier = Modifier.heightIn(min = 72.dp).padding(horizontal = 16.dp, vertical = 16.dp),
