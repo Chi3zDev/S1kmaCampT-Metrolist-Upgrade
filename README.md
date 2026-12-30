@@ -22,8 +22,8 @@ Metrolist Upgrade adalah versi modifikasi dari [Metrolist](https://github.com/Me
 ## Unduh dan pasang
 
 - [Lihat semua rilis Upgrade](https://github.com/Chi3zDev/S1kmaCampT-Metrolist-Upgrade/releases)
-- [Unduh APK stable Upgrade 2](https://github.com/Chi3zDev/S1kmaCampT-Metrolist-Upgrade/releases/download/v14.0.1-upgrade.2/Metrolist-fork-release-universal.apk)
-- [Catatan rilis stable Upgrade 2](https://github.com/Chi3zDev/S1kmaCampT-Metrolist-Upgrade/releases/tag/v14.0.1-upgrade.2)
+- [Unduh APK stable Upgrade 3](https://github.com/Chi3zDev/S1kmaCampT-Metrolist-Upgrade/releases/download/v14.0.1-upgrade.3/Metrolist-fork-release-universal.apk)
+- [Catatan rilis stable Upgrade 3](https://github.com/Chi3zDev/S1kmaCampT-Metrolist-Upgrade/releases/tag/v14.0.1-upgrade.3)
 
 Unduh APK dari halaman rilis, buka berkasnya di Android, lalu ikuti petunjuk pemasangan. Android mungkin meminta izin untuk memasang aplikasi dari sumber tersebut. Buat cadangan data terlebih dahulu; pembaruan langsung hanya dapat dipasang jika ID paket dan tanda tangan APK kompatibel dengan aplikasi yang sudah terpasang. Jangan menghapus aplikasi lama sebelum memastikan cadangan dapat dipulihkan.
 

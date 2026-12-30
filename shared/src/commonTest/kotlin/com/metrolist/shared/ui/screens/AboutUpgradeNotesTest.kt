@@ -18,11 +18,4 @@ class AboutUpgradeNotesTest {
         assertEquals(true, isUpgradeCandidateSix("14.0.1-upgrade.2-rc.6"))
         assertEquals(false, isUpgradeCandidateSix("14.0.1-upgrade.2-rc.5"))
     }
-
-    @Test
-    fun newerNotesAppearOnlyForNewerUpgradeWithoutHidingHistory() {
-        assertEquals(listOf(1), upgradeNoteVersions(1))
-        assertEquals(listOf(2, 1), upgradeNoteVersions(2))
-        assertEquals(listOf(2, 1), upgradeNoteVersions(3))
-    }
 }

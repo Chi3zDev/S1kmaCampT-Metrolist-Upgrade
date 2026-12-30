@@ -2618,6 +2618,12 @@
     <string name="about_github_metrolist">GitHub Metrolist</string>
     <string name="about_upgrade_developer">Pengembang Upgrade</string>
     <string name="about_upgrade_version">Upgrade %1$d</string>
+    <string name="about_upgrade_three_player">Gaya pemutar baru: iOS, Piringan Hitam, Modern, dan Carousel.</string>
+    <string name="about_upgrade_three_share">Video lirik dengan suara, serta Poster Musik hingga enam lagu.</string>
+    <string name="about_upgrade_three_recap">Recap bulanan dan tahunan otomatis, serta halaman Streak baru.</string>
+    <string name="about_upgrade_three_interface">Beranda, Pencarian, Koleksi, dan Pengaturan disegarkan, plus wallpaper gradasi beranimasi.</string>
+    <string name="about_upgrade_three_widgets">Widget Streak baru dan desain baru widget pemutar.</string>
+    <string name="about_upgrade_three_fixes">Perbaikan pemutaran video, fitur bagikan, split screen, dan crash.</string>
     <string name="about_upgrade_two_motion">Gerak Streak dan Recap diperhalus, dengan pembatasan mode ringan dan visibilitas.</string>
     <string name="about_upgrade_two_player_poster">Tampilan pemutar dan lirik dipoles, serta ukuran dan penyesuaian teks poster ditingkatkan.</string>
     <string name="about_upgrade_two_interface">Kaca navigasi, Profil, Tentang, dan Pengaturan diperbaiki tanpa menghapus kredit atau preferensi yang ada.</string>

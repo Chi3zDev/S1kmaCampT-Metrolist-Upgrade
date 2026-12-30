@@ -5,6 +5,8 @@ on:
     tags:
       - "v*.*.*"
       - "!v*-beta.*"
+      # Fork releases are built by the Fork debug APK workflow.
+      - "!v*-upgrade.*"
 
 permissions:
   contents: read

@@ -9,6 +9,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      draft_release:
+        description: 'Create a draft GitHub release from the signed APK (main only)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -104,6 +109,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.repository == 'Chi3zDev/S1kmaCampT-Metrolist-Upgrade' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/permanent-release' || github.ref == 'refs/heads/feature/polish' || github.ref == 'refs/heads/feature/video-experiment')
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
     steps:
       - name: Check out source and submodules
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -184,3 +191,23 @@ jobs:
             Metrolist-fork-release-universal.apk
             Metrolist-fork-release-universal.apk.sha256
           if-no-files-found: error
+
+      - name: Create draft release
+        if: inputs.draft_release && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          app_version=$(sed -n 's/^appVersion=//p' gradle.properties)
+          upgrade=$(sed -n 's/^upgradeNumber=//p' gradle.properties)
+          tag="v$app_version-upgrade.$upgrade"
+          notes="docs/release-notes-upgrade-$upgrade.md"
+          test -s "$notes" || { echo "ERROR: missing $notes"; exit 1; }
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "ERROR: release $tag already exists"
+            exit 1
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" \
+            --title "Metrolist $app_version Upgrade $upgrade" --notes-file "$notes" \
+            Metrolist-fork-release-universal.apk Metrolist-fork-release-universal.apk.sha256
