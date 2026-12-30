@@ -265,7 +265,7 @@ android {
         applicationId = "com.chi3zdev.metrolist"
         minSdk = 24
         targetSdk = 37
-        versionCode = 167
+        versionCode = 168
         versionName = "$appVersion-upgrade.$upgradeNumber"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

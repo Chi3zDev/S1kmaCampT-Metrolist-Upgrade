@@ -5703,6 +5703,12 @@
     <string name="about_github_metrolist">GitHub Metrolist</string>
     <string name="about_upgrade_developer">Upgrade developer</string>
     <string name="about_upgrade_version">Upgrade %1$d</string>
+    <string name="about_upgrade_three_player">New iOS, Vinyl, Modern and Carousel player styles.</string>
+    <string name="about_upgrade_three_share">Lyrics videos with sound, and music posters with up to six songs.</string>
+    <string name="about_upgrade_three_recap">Automatic monthly and yearly recaps, and a new Streak page.</string>
+    <string name="about_upgrade_three_interface">Refreshed Home, Search, Library and Settings, with an animated gradient wallpaper.</string>
+    <string name="about_upgrade_three_widgets">A new Streak widget and redesigned player widgets.</string>
+    <string name="about_upgrade_three_fixes">Fixes for video playback, sharing, split screen and crashes.</string>
     <string name="about_upgrade_two_motion">Refined Streak and Recap motion, with lightweight mode and visibility safeguards.</string>
     <string name="about_upgrade_two_player_poster">Polished player and lyrics visuals, and improved poster sizing and text fitting.</string>
     <string name="about_upgrade_two_interface">Improved navigation glass, Profile, About and Settings while retaining existing credits and preferences.</string>

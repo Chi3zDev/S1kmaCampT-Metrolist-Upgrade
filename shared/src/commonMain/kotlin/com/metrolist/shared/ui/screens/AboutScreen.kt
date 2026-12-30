@@ -96,6 +96,12 @@ import com.metrolist.shared.generated.resources.about_upgrade_note_poster
 import com.metrolist.shared.generated.resources.about_upgrade_note_profile
 import com.metrolist.shared.generated.resources.about_upgrade_note_recap
 import com.metrolist.shared.generated.resources.about_upgrade_note_streak
+import com.metrolist.shared.generated.resources.about_upgrade_three_fixes
+import com.metrolist.shared.generated.resources.about_upgrade_three_interface
+import com.metrolist.shared.generated.resources.about_upgrade_three_player
+import com.metrolist.shared.generated.resources.about_upgrade_three_recap
+import com.metrolist.shared.generated.resources.about_upgrade_three_share
+import com.metrolist.shared.generated.resources.about_upgrade_three_widgets
 import com.metrolist.shared.generated.resources.about_upgrade_two_interface
 import com.metrolist.shared.generated.resources.about_upgrade_two_motion
 import com.metrolist.shared.generated.resources.about_upgrade_two_player_poster
@@ -576,11 +582,21 @@ private val upgradeTwoNotes =
         Res.string.about_upgrade_two_interface,
     )
 
+private val upgradeThreeNotes =
+    listOf(
+        Res.string.about_upgrade_three_player,
+        Res.string.about_upgrade_three_share,
+        Res.string.about_upgrade_three_recap,
+        Res.string.about_upgrade_three_interface,
+        Res.string.about_upgrade_three_widgets,
+        Res.string.about_upgrade_three_fixes,
+    )
+
 internal fun isUpgradeCandidateTwo(version: String): Boolean = version.endsWith("-upgrade.2-rc.2")
 
 internal fun isUpgradeCandidateThree(version: String): Boolean = version.endsWith("-upgrade.2-rc.3")
 
-internal fun upgradeNoteVersions(upgradeNumber: Int): List<Int> = if (upgradeNumber >= 2) listOf(2, 1) else listOf(1)
+internal fun upgradeNoteVersions(upgradeNumber: Int): List<Int> = (minOf(upgradeNumber, 3) downTo 1).toList()
 
 @Composable
 private fun UpgradeNotesScreen(
@@ -626,7 +642,12 @@ private fun UpgradeNotesScreen(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    val notes = if (version == 2) upgradeTwoNotes else upgradeOneNotes
+                    val notes =
+                        when (version) {
+                            3 -> upgradeThreeNotes
+                            2 -> upgradeTwoNotes
+                            else -> upgradeOneNotes
+                        }
                     notes.forEach { note ->
                         LiquidGlassSurface(radius = 16.dp, modifier = Modifier.fillMaxWidth()) {
                             Surface(

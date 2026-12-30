@@ -2,6 +2,10 @@
 
 Change `appVersion` only with release authorization. Workflows own signing, checksums, publication and cleanup. Package names and download channels are in [installation](install/README.md#get-the-package).
 
+## Upgrade fork releases
+
+This fork does not use the stable tag workflow described below. To release an Upgrade, merge a change that raises `upgradeNumber` in `gradle.properties` and `versionCode` in `androidApp/build.gradle.kts` and adds `docs/release-notes-upgrade-N.md`. Then run the `Fork debug APK` workflow on `main` with `draft_release` enabled. It signs the APK, checks the certificate and application ID, and creates a draft release. Install the draft APK on a device before publishing it.
+
 ## Reuse verification
 
 Keep release commits to `appVersion`, `versionCode` and release metadata. `.github/scripts/release_verification.py` follows first-parent history to find the source commit whose tree differs only in `gradle.properties` version assignments, `docs/changelog.md` and `fastlane/metadata/android/*/changelogs/*.txt`. Any other Gradle property or source change ends that search. Manual retries with release fixes must verify those fixes too.
