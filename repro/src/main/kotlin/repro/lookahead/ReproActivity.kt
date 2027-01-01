@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -51,6 +52,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
+private var headerPrefix = "art"
+
 private val LocalShared = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
 class ReproActivity : ComponentActivity() {
@@ -58,7 +61,10 @@ class ReproActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val own = intent.getStringExtra("mode") == "own"
         val seed = intent.getIntExtra("seed", 1)
-        setContent { Root(own, seed) }
+        val variant = intent.getStringExtra("variant") ?: "match"
+        headerPrefix = if (variant.startsWith("nomatch")) "header" else "art"
+        val nestedLookahead = variant.endsWith("lookahead")
+        setContent { Root(own, seed, nestedLookahead) }
     }
 }
 
@@ -108,13 +114,22 @@ private fun NestedSource(content: @Composable () -> Unit) {
 private fun Root(
     own: Boolean,
     seed: Int,
+    nestedLookahead: Boolean,
 ) {
     SharedLayout {
         NestedSource {
-            if (own) {
-                CompositionLocalProvider(LocalShared provides null) { Pages(seed) }
+            val pages =
+                @Composable {
+                    if (own) {
+                        CompositionLocalProvider(LocalShared provides null) { Pages(seed) }
+                    } else {
+                        Pages(seed)
+                    }
+                }
+            if (nestedLookahead) {
+                LookaheadScope { Box(Modifier.fillMaxSize()) { pages() } }
             } else {
-                Pages(seed)
+                pages()
             }
         }
     }
@@ -180,7 +195,7 @@ private fun Page(
                     Column(Modifier.fillMaxWidth()) {
                         Box(
                             Modifier
-                                .sharedElement(rememberSharedContentState("art$page"), visibility)
+                                .sharedElement(rememberSharedContentState("$headerPrefix$page"), visibility)
                                 .size(280.dp)
                                 .background(Color.Red),
                         )
