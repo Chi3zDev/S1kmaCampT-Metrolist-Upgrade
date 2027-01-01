@@ -7,6 +7,7 @@ import android.os.Build
 import android.util.Log
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -27,9 +28,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.metrolist.shared.ui.navigation.LocalNavOverlayCoordinates
+import com.metrolist.shared.ui.navigation.LocalNavSharedTransitionScope
 
-/** A single dedicated source; do not wrap every row or sample the host containing glass views. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A single dedicated source; do not wrap every row or sample the host containing glass views.
+ *
+ * The source is a separate ComposeView, so it is a separate layout tree. A SharedTransitionScope from outside
+ * cannot measure nodes in it and crashes, so the content creates its own with NavSharedTransitionLayout.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun QweBackdropSource(
     onViewChanged: (View?) -> Unit,
@@ -60,6 +68,8 @@ internal fun QweBackdropSource(
                             LocalDensity provides latestDensity,
                             LocalViewConfiguration provides latestViewConfiguration,
                             LocalMinimumInteractiveComponentSize provides latestMinimumInteractiveSize,
+                            LocalNavSharedTransitionScope provides null,
+                            LocalNavOverlayCoordinates provides null,
                         ) {
                             Box(latestContentModifier) { latestContent() }
                         }
